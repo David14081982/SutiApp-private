@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "base": "9e7920f7ee3a4a76050d6b18518dca7008c0ad5f",
+  "sourceFiles": 13,
+  "sourceDeltaExclusive": true,
+  "unrelatedChunksPreserved": 169,
+  "cacheVersionsOnly": true,
+  "bundleSha256": "c83f3850eea89c2dc2813efc38a0b6b8cbc8dac23a66fa12999cedb0ec2c430c",
+  "buildMatchesPackage": true,
+  "isolatedCases": 70,
+  "pageErrors": [],
+  "saveChecks": 46,
+  "cancelChecks": 48,
+  "xChecks": 26
+}

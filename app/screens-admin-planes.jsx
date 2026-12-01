@@ -149,7 +149,7 @@
     const [busy, setBusy] = useState(false);
     const [payment,setPayment]=useState({reference:'',received:false,email:''});
     const plans = store.plans().filter((p) => p.activo !== false || p.id === co.plan);
-    return React.createElement('div', { style: { position: 'absolute', inset: 0, zIndex: 76, background: 'rgba(10,14,22,.5)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }, onClick: onClose },
+    return React.createElement('div', { style: { position: 'absolute', inset: 0, zIndex: 76, background: 'rgba(10,14,22,.5)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' } },
       React.createElement('div', { onClick: (e) => e.stopPropagation(), style: { background: 'var(--bg)', borderRadius: '22px 22px 0 0', padding: '18px 16px calc(16px + env(safe-area-inset-bottom))', maxHeight: '86%', overflowY: 'auto' } },
         React.createElement('div', { style: { width: 42, height: 5, borderRadius: 999, background: 'var(--hairline-strong)', margin: '0 auto 14px' } }),
         React.createElement('div', { style: { fontSize: 17, fontWeight: 900, color: 'var(--ink)', letterSpacing: '-.01em' } }, co.name),

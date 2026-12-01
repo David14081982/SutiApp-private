@@ -78,9 +78,9 @@
     return {current,previous};
   }
 
-  function Overlay({title,description,onClose,children,wide}){
+  function Overlay({title,description,onClose,children,wide,dismissOnBackdrop=false}){
     React.useEffect(()=>{const close=(event)=>{if(event.key==='Escape')onClose();};document.addEventListener('keydown',close);return()=>document.removeEventListener('keydown',close);},[onClose]);
-    return h('div',{'data-admin-affiliate-modal':'true',className:'aff-overlay',onMouseDown:(event)=>{if(event.target===event.currentTarget)onClose();}},h('section',{role:'dialog','aria-modal':'true','aria-label':title,className:'aff-modal '+(wide?'is-wide':'')},h('header',null,h('div',null,h('h2',null,title),description&&h('p',null,description)),h('button',{type:'button','aria-label':'Cerrar',onClick:onClose},h(I,{name:'close',size:19}))),children));
+    return h('div',{'data-admin-affiliate-modal':'true',className:'aff-overlay',onMouseDown:(event)=>{if(dismissOnBackdrop&&event.target===event.currentTarget)onClose();}},h('section',{role:'dialog','aria-modal':'true','aria-label':title,className:'aff-modal '+(wide?'is-wide':'')},h('header',null,h('div',null,h('h2',null,title),description&&h('p',null,description)),h('button',{type:'button','aria-label':'Cerrar',onClick:onClose},h(I,{name:'close',size:19}))),children));
   }
 
   function trimEmployeeNumber(value){return String(value??'').replace(/^ +| +$/g,'');}
@@ -401,7 +401,7 @@
   function AccessIssuesModal({onClose,onOpen}){
     const[rows,setRows]=React.useState(null),[error,setError]=React.useState('');
     React.useEffect(()=>{let active=true;window.AdminAffiliatesRepository.accessIssues().then((value)=>{if(active)setRows(value);}).catch(()=>{if(active)setError('No fue posible revisar el padrón. Intenta de nuevo.');});return()=>{active=false;};},[]);
-    return h(Overlay,{title:'Problemas de acceso',description:'Afiliados que hoy no pueden activar su cuenta o entrar a la app',onClose,wide:true},
+    return h(Overlay,{dismissOnBackdrop:true,title:'Problemas de acceso',description:'Afiliados que hoy no pueden activar su cuenta o entrar a la app',onClose,wide:true},
       h('div',{className:'aff-modal-body'},error?h('div',{role:'alert',className:'aff-alert'},error):rows===null?h('div',{className:'aff-loading'},'Revisando padrón…'):!rows.length?h(Empty,{title:'Sin problemas de acceso',sub:'Todos los afiliados con correo pueden activar su cuenta o entrar.'}):
         h('div',{className:'aff-access-list'},h('small',null,rows.length+' afiliado(s) · abre uno para ver el diagnóstico y repararlo'),
           rows.map((row)=>h('button',{key:row.id,type:'button','data-access-issue-row':row.id,onClick:()=>onOpen(row.id)},

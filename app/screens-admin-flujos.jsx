@@ -59,7 +59,7 @@
     const toggleEstado = (id) => set('estadoRefs',(d.estadoRefs||[]).includes(id)?(d.estadoRefs||[]).filter((value)=>value!==id):(d.estadoRefs||[]).concat(id));
     const save = async () => { try{setError('');await S().saveEtapa(flow.id, Object.assign({}, d, { servicios: todos ? [] : (d.servicios || []) })); onClose();}catch(_){setError('No fue posible guardar: revisa el orden, los estados mapeados y que el flujo conserve etapas activas.');} };
 
-    return React.createElement('div', { onClick: onClose, 'data-workflow-stage-editor':etapa.id||'new', style: { position: 'absolute', inset: 0, zIndex: 78, background: 'rgba(16,12,14,.5)', display: 'flex', alignItems: 'flex-end' } },
+    return React.createElement('div', { 'data-workflow-stage-editor':etapa.id||'new', style: { position: 'absolute', inset: 0, zIndex: 78, background: 'rgba(16,12,14,.5)', display: 'flex', alignItems: 'flex-end' } },
       React.createElement('div', { onClick: (e) => e.stopPropagation(), className: 'su-app-scroll', style: { width: '100%', maxHeight: '92%', overflowY: 'auto', background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: '10px 18px calc(18px + env(safe-area-inset-bottom))' } },
         React.createElement('div', { style: { width: 40, height: 4.5, borderRadius: 999, background: 'var(--hairline-strong)', margin: '4px auto 14px' } }),
         React.createElement('div', { style: { fontSize: 17, fontWeight: 900, marginBottom: 14 } }, etapa.nombre ? 'Editar etapa' : 'Nueva etapa'),

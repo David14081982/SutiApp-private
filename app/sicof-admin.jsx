@@ -255,7 +255,7 @@
         }
       } finally { lock.current = false; if (active.current) setBusy(false); }
     }
-    return h(window.SicofModal, { title: 'Identificar periodos de origen', subtitle: 'La clasificaci\u00f3n documenta un movimiento existente; no abona ni retira dinero nuevamente.', onClose: () => { if (!lock.current) onClose(); } }, h('div', { className: 'sicof', 'data-sicof-attribution': transactionId },
+    return h(window.SicofModal, { dismissOnBackdrop: false, title: 'Identificar periodos de origen', subtitle: 'La clasificaci\u00f3n documenta un movimiento existente; no abona ni retira dinero nuevamente.', onClose: () => { if (!lock.current) onClose(); } }, h('div', { className: 'sicof', 'data-sicof-attribution': transactionId },
       state.phase === 'loading' && h('p', { role: 'status' }, 'Consultando composici\u00f3n actual\u2026'),
       state.phase === 'error' && h('p', { role: 'alert' }, 'No fue posible consultar el saldo.', h(Button, { onClick: () => setRevision(value => value + 1) }, 'Reintentar consulta')),
       state.phase === 'denied' && h('p', { role: 'alert' }, 'Este movimiento ya tiene una clasificaci\u00f3n o tu cuenta no tiene permiso para registrarla.'),

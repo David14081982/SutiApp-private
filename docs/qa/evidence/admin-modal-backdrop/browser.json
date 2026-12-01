@@ -1,0 +1,579 @@
+{
+  "status": "PASS",
+  "cases": 70,
+  "results": [
+    {
+      "id": "alta-afiliado",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "estado-afiliado",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "archivo-afiliado",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "restaurar-afiliado",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "cargar-documento",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": false,
+      "xTested": true
+    },
+    {
+      "id": "retirar-eliminar-documento",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "numero-control",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "motivo-acceso",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "plantilla",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "configuracion-documental",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "firmante",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "diseno-documental",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "recomendacion",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "producto-financiero",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "etapa",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "membresia",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "acceso-pantalla",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "asignar-plan",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": false,
+      "xTested": false
+    },
+    {
+      "id": "pregunta-votacion",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "origen-sicof",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "atencion-farma",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": false,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "retiro-ahorro-protegido",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "antecedente-ahorro-protegido",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "inversionista-protegido",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "finanzas-protegido",
+      "mode": "mouse",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "problemas-acceso-consulta",
+      "mode": "mouse",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "documento-preview",
+      "mode": "mouse",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "votos-busqueda",
+      "mode": "mouse",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "sicof-consulta",
+      "mode": "mouse",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "recomendacion-consulta",
+      "mode": "mouse",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "producto-consulta",
+      "mode": "mouse",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "pantalla-consulta",
+      "mode": "mouse",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "farma-afiliado-consulta",
+      "mode": "mouse",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "farma-final-consulta",
+      "mode": "mouse",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "sheet-filtro-no-admin",
+      "mode": "mouse",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "alta-afiliado",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "estado-afiliado",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "archivo-afiliado",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "restaurar-afiliado",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "cargar-documento",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": false,
+      "xTested": true
+    },
+    {
+      "id": "retirar-eliminar-documento",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "numero-control",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "motivo-acceso",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "plantilla",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "configuracion-documental",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "firmante",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "diseno-documental",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "recomendacion",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "producto-financiero",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "etapa",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "membresia",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "acceso-pantalla",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "asignar-plan",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": false,
+      "xTested": false
+    },
+    {
+      "id": "pregunta-votacion",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "origen-sicof",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": true
+    },
+    {
+      "id": "atencion-farma",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": false,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "retiro-ahorro-protegido",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "antecedente-ahorro-protegido",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "inversionista-protegido",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "finanzas-protegido",
+      "mode": "touch",
+      "status": "PASS",
+      "valuesPreserved": true,
+      "cancelTested": true,
+      "saveTested": true,
+      "xTested": false
+    },
+    {
+      "id": "problemas-acceso-consulta",
+      "mode": "touch",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "documento-preview",
+      "mode": "touch",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "votos-busqueda",
+      "mode": "touch",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "sicof-consulta",
+      "mode": "touch",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "recomendacion-consulta",
+      "mode": "touch",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "producto-consulta",
+      "mode": "touch",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "pantalla-consulta",
+      "mode": "touch",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "farma-afiliado-consulta",
+      "mode": "touch",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "farma-final-consulta",
+      "mode": "touch",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    },
+    {
+      "id": "sheet-filtro-no-admin",
+      "mode": "touch",
+      "status": "PASS",
+      "infoDismissPreserved": true
+    }
+  ],
+  "pageErrors": [],
+  "productionDataMutations": 0,
+  "network": "blocked"
+}

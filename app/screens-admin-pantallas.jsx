@@ -62,7 +62,7 @@
     const guardar = () => { store.saveScreenAccess(screen, d); toast && toast('Acceso actualizado'); onClose(); };
     const inputBase = { width: '100%', border: 'none', outline: 'none', background: 'var(--surface-2)', boxShadow: 'var(--neo-inset)', borderRadius: 12, padding: '11px 13px', fontSize: 13.5, fontFamily: 'inherit', color: 'var(--ink)', boxSizing: 'border-box' };
 
-    return React.createElement('div', { onClick: onClose, style: { position: 'absolute', inset: 0, zIndex: 78, background: 'rgba(16,12,14,.5)', display: 'flex', alignItems: 'flex-end' } },
+    return React.createElement('div', { onClick: editable ? undefined : onClose, style: { position: 'absolute', inset: 0, zIndex: 78, background: 'rgba(16,12,14,.5)', display: 'flex', alignItems: 'flex-end' } },
       React.createElement('div', { onClick: (e) => e.stopPropagation(), className: 'su-app-scroll', style: { width: '100%', maxHeight: '88%', overflowY: 'auto', background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: '10px 18px calc(18px + env(safe-area-inset-bottom))' } },
         React.createElement('div', { style: { width: 40, height: 4.5, borderRadius: 999, background: 'var(--hairline-strong)', margin: '4px auto 14px' } }),
         React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 11, marginBottom: 16 } },

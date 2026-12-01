@@ -303,7 +303,7 @@
   }
 
   // ---------- Sheet (bottom modal) ----------
-  function Sheet({ open, onClose, children, title, height = 'auto' }) {
+  function Sheet({ open, onClose, children, title, height = 'auto', dismissOnBackdrop = true }) {
     const [mounted, setMounted] = React.useState(open);
     React.useEffect(() => { if (open) setMounted(true); }, [open]);
     // Drag-to-dismiss (M3): seguimiento 1:1 del dedo, decisión por distancia o
@@ -340,7 +340,7 @@
     };
     if (!mounted && !open) return null;
     const overlay = React.createElement('div', {
-      onClick: onClose,
+      onClick: dismissOnBackdrop ? onClose : undefined,
       style: {
         position: 'absolute', inset: 0, zIndex: 60, display: 'flex', alignItems: 'flex-end',
         background: open ? 'rgba(20,8,12,.42)' : 'rgba(20,8,12,0)', transition: 'background .28s',

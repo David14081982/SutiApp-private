@@ -17,7 +17,7 @@
     React.useEffect(() => window.AffiliateAuth ? window.AffiliateAuth.subscribe(() => setKey(contextKey())) : undefined, []);
     return key;
   }
-  function Modal({ title, subtitle, children, onClose }) {
+  function Modal({ title, subtitle, children, onClose, dismissOnBackdrop = true }) {
     const ref = React.useRef(null), closing = React.useRef(onClose);
     closing.current = onClose;
     React.useEffect(() => {
@@ -36,7 +36,7 @@
       element.addEventListener('keydown', keyboard);
       return () => { element.removeEventListener('keydown', keyboard); if (previous && previous.isConnected) previous.focus(); };
     }, []);
-    return h('div', { className: 'sicof-overlay', onMouseDown: event => { if (event.target === event.currentTarget) onClose(); } }, h('style', null, CSS),
+    return h('div', { className: 'sicof-overlay', onMouseDown: event => { if (dismissOnBackdrop && event.target === event.currentTarget) onClose(); } }, h('style', null, CSS),
       h('section', { className: 'sicof-dialog', ref, role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabIndex: -1 },
         h('header', { className: 'sicof-dialog-head' }, h('div', null, h('h2', null, title), subtitle && h('p', null, subtitle)), h('button', { type: 'button', className: 'sicof-dialog-close', onClick: onClose, 'aria-label': 'Cerrar detalle' }, '×')),
         h('div', { className: 'sicof-dialog-body' }, children)));

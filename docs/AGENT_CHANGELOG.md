@@ -4862,3 +4862,8 @@ H-AFFILIATE-SENIORITY-001 cierre: PASS, v2026112503, deploy d535e60baeb0f3d5491b
 H-CASH-FLOW-APPROVALS-20261125: conteo y capital colocado del flujo de efectivo desde HISTORIAL DE PRESTAMOS (E, H, J). 0 diferencias contra la hoja 2025-2026 con datos reales; pruebas focales PASS. Publicación pendiente: Edge reports-jc (token de gestión 401) y luego frontend v2026112504. Evidencia: docs/audits/H-CASH-FLOW-APPROVALS-20261125.md.
 
 H-SENIORITY-SEARCH-20261126: a petición del propietario, «Agremiados por antigüedad» (1) pierde el botón de descarga CSV del encabezado; un espacio invisible del ancho del botón de regreso (44 px, 48 px con la capa de tamaño de texto) mantiene el título centrado; y (2) gana un buscador que filtra SOLO por módulo de trabajo (incluida el área antes de «/»), nunca por nombre de persona. Ignora acentos, mayúsculas y puntuación; cada palabra escrita debe aparecer. Al buscar, la pantalla lee las páginas restantes del mismo RPC get_affiliate_seniority (100 por llamada, solo lectura); el contador muestra «N módulos · M agremiados» y sin coincidencias «No hay módulos con ese nombre.». Sin cambios en datos, RPC, permisos ni SeniorityModel (csv queda sin consumidor en la UI). Prueba aislada y navegador con backend real PASS (309 agremiados, 25 módulos, 0 errores de página, 0 escrituras). v2026112602.
+
+
+## H-ADMIN-MODAL-BACKDROP-001
+
+Formularios administrativos protegidos contra backdrop. Consultas, Guardar/Cancelar/X, diseño, validaciones, permisos y negocio conservados. Release aislado: 13 módulos y 169 chunks preservados. Build, paquete, 70 casos y global local HTTPS PASS. Publicación autorizada. Sin cambios de datos, SQL, Auth/RLS/Storage ni Google. [Reporte](audits/H-ADMIN-MODAL-BACKDROP-001.md).

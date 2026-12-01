@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "base": "9e7920f7ee3a4a76050d6b18518dca7008c0ad5f",
+  "version": "2026112702",
+  "files": [
+    "app/document-layout-designer.jsx",
+    "app/screens-admin-fincat.jsx",
+    "app/screens-admin-flujos.jsx",
+    "app/screens-admin-membresias.jsx",
+    "app/screens-admin-pantallas.jsx",
+    "app/screens-admin-planes.jsx",
+    "app/screens-voting.jsx",
+    "app/ui.jsx",
+    "app/screens-farma.jsx",
+    "app/sicof-payment-behavior.jsx",
+    "app/sicof-admin.jsx",
+    "app/screens-admin-affiliates.jsx",
+    "app/screens-admin-document-generation.jsx"
+  ],
+  "sourceChangesOnlyAuditedReplacements": true,
+  "documentDialogPreservesWrapFooter": true,
+  "serviceWorkerLogicUnchanged": true,
+  "bundleSha256": "c83f3850eea89c2dc2813efc38a0b6b8cbc8dac23a66fa12999cedb0ec2c430c",
+  "canonicalBundleLineEndings": "LF (same as Git blob and Pages)"
+}

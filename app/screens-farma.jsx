@@ -34,7 +34,7 @@
   const transitions={received:['in_progress','unavailable','cancelled'],in_progress:['ready','unavailable','cancelled'],ready:['delivered','unavailable','cancelled']};
   const options=transitions[row.status]||[];
   const submit=async()=>{if(sending.current)return;sending.current=true;setBusy(true);setError('');key.current=key.current||crypto.randomUUID();try{const updated=await R().transition({request_id:row.id,version:row.version,status,quantity,note,action_id:key.current});setStatus('');setNote('');key.current=null;onUpdated(updated);}catch(e){setError(R().message(e));}finally{sending.current=false;setBusy(false);}};
-  return h(window.Sheet,{open:true,onClose:()=>{if(!busy)onClose();},title:'Solicitud Suti Farma'},h('div',{'data-farma-detail':true,style:{padding:16}},
+  return h(window.Sheet,{open:true,dismissOnBackdrop:!(admin&&options.length>0),onClose:()=>{if(!busy)onClose();},title:'Solicitud Suti Farma'},h('div',{'data-farma-detail':true,style:{padding:16}},
    h('h3',null,row.product.name),h('p',null,row.product.presentation),h('p',{style:{overflowWrap:'anywhere'}},row.folio),h(window.Badge,{tone:'green'},R().states[row.status]),
    h('p',null,h('strong',null,row.contact.name),h('br'),'Número de control: '+row.contact.numero_control,h('br'),'Teléfono: '+row.contact.phone),
    admin&&h('div',{style:{display:'flex',gap:12,marginBottom:16}},h('a',{href:'tel:'+row.contact.phone},'Llamar'),h('a',{href:'https://wa.me/52'+row.contact.phone,target:'_blank',rel:'noopener noreferrer'},'Abrir WhatsApp')),

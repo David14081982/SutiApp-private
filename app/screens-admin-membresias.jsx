@@ -78,7 +78,7 @@
     const pickFile = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return;setLogoFile(f); const r = new FileReader(); r.onload = () => set('logo', r.result); r.readAsDataURL(f); };
     const save = async() => {let asset=null;setBusy(true);try{const rec=Object.assign({},d);delete rec._new;if(logoFile){asset=await store.uploadLogo(logoFile);rec.logo_asset_id=asset.id;}await store.save(rec);app.toast&&app.toast(isNew?'Membresía creada':'Cambios guardados');onClose();}catch(_){if(asset)await window.AdminRepository.discardAsset(asset).catch(()=>{});app.toast&&app.toast('No se pudo guardar');}finally{setBusy(false);} };
 
-    return React.createElement('div', { onClick: onClose, style: { position: 'fixed', inset: 0, zIndex: 76, background: 'rgba(16,12,14,.5)', display: 'flex', alignItems: 'flex-end' } },
+    return React.createElement('div', { style: { position: 'fixed', inset: 0, zIndex: 76, background: 'rgba(16,12,14,.5)', display: 'flex', alignItems: 'flex-end' } },
       React.createElement('div', { onClick: (e) => e.stopPropagation(), style: { width: '100%', background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: '10px 18px calc(18px + env(safe-area-inset-bottom))', maxHeight: '90%', overflowY: 'auto' } },
         React.createElement('div', { style: { width: 40, height: 4.5, borderRadius: 999, background: 'var(--hairline-strong)', margin: '4px auto 14px' } }),
         React.createElement('div', { style: { fontSize: 18, fontWeight: 900 } }, isNew ? 'Nueva membresía' : 'Editar membresía'),

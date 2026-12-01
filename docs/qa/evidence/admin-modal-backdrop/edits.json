@@ -1,0 +1,143 @@
+{
+  "document-layout-designer.jsx": [
+    {
+      "from": "<Dialog title=\"Diseñar documento\"",
+      "to": "<Dialog dismissOnBackdrop={data?.can_write===false} title=\"Diseñar documento\"",
+      "count": 1
+    }
+  ],
+  "screens-admin-fincat.jsx": [
+    {
+      "from": "return React.createElement('div', { onClick: onClose, style:",
+      "to": "return React.createElement('div', { onClick: editable ? undefined : onClose, style:",
+      "count": 2
+    }
+  ],
+  "screens-admin-flujos.jsx": [
+    {
+      "from": "{ onClick: onClose, 'data-workflow-stage-editor'",
+      "to": "{ 'data-workflow-stage-editor'",
+      "count": 1
+    }
+  ],
+  "screens-admin-membresias.jsx": [
+    {
+      "from": "return React.createElement('div', { onClick: onClose, style:",
+      "to": "return React.createElement('div', { style:",
+      "count": 1
+    }
+  ],
+  "screens-admin-pantallas.jsx": [
+    {
+      "from": "return React.createElement('div', { onClick: onClose, style:",
+      "to": "return React.createElement('div', { onClick: editable ? undefined : onClose, style:",
+      "count": 1
+    }
+  ],
+  "screens-admin-planes.jsx": [
+    {
+      "from": "justifyContent: 'flex-end' }, onClick: onClose }",
+      "to": "justifyContent: 'flex-end' } }",
+      "count": 1
+    }
+  ],
+  "screens-voting.jsx": [
+    {
+      "from": "function Sheet({admin=false,title,close,busy,children,textSize='normal',error})",
+      "to": "function Sheet({admin=false,title,close,busy,children,textSize='normal',error,dismissOnBackdrop=true})",
+      "count": 1
+    },
+    {
+      "from": "e=>e.target===e.currentTarget&&!busy&&close()",
+      "to": "e=>dismissOnBackdrop&&e.target===e.currentTarget&&!busy&&close()",
+      "count": 1
+    },
+    {
+      "from": "{question&&<Sheet ",
+      "to": "{question&&<Sheet dismissOnBackdrop={false} ",
+      "count": 1
+    }
+  ],
+  "ui.jsx": [
+    {
+      "from": "function Sheet({ open, onClose, children, title, height = 'auto' })",
+      "to": "function Sheet({ open, onClose, children, title, height = 'auto', dismissOnBackdrop = true })",
+      "count": 1
+    },
+    {
+      "from": "      onClick: onClose,",
+      "to": "      onClick: dismissOnBackdrop ? onClose : undefined,",
+      "count": 1
+    }
+  ],
+  "screens-farma.jsx": [
+    {
+      "from": "h(window.Sheet,{open:true,onClose:",
+      "to": "h(window.Sheet,{open:true,dismissOnBackdrop:!(admin&&options.length>0),onClose:",
+      "count": 1
+    }
+  ],
+  "sicof-payment-behavior.jsx": [
+    {
+      "from": "function Modal({ title, subtitle, children, onClose })",
+      "to": "function Modal({ title, subtitle, children, onClose, dismissOnBackdrop = true })",
+      "count": 1
+    },
+    {
+      "from": "if (event.target === event.currentTarget) onClose();",
+      "to": "if (dismissOnBackdrop && event.target === event.currentTarget) onClose();",
+      "count": 1
+    }
+  ],
+  "sicof-admin.jsx": [
+    {
+      "from": "h(window.SicofModal, { title: 'Identificar periodos de origen'",
+      "to": "h(window.SicofModal, { dismissOnBackdrop: false, title: 'Identificar periodos de origen'",
+      "count": 1
+    }
+  ],
+  "screens-admin-affiliates.jsx": [
+    {
+      "from": "function Overlay({title,description,onClose,children,wide})",
+      "to": "function Overlay({title,description,onClose,children,wide,dismissOnBackdrop=false})",
+      "count": 1
+    },
+    {
+      "from": "if(event.target===event.currentTarget)onClose();",
+      "to": "if(dismissOnBackdrop&&event.target===event.currentTarget)onClose();",
+      "count": 1
+    },
+    {
+      "from": "h(Overlay,{title:'Problemas de acceso'",
+      "to": "h(Overlay,{dismissOnBackdrop:true,title:'Problemas de acceso'",
+      "count": 1
+    }
+  ],
+  "screens-admin-document-generation.jsx": [
+    {
+      "from": "function Dialog({title,description,onClose,side,children,footer,wrapFooter=false})",
+      "to": "function Dialog({title,description,onClose,side,children,footer,wrapFooter=false,dismissOnBackdrop=true})",
+      "count": 1
+    },
+    {
+      "from": "if(e.target===e.currentTarget)onClose();",
+      "to": "if(dismissOnBackdrop&&e.target===e.currentTarget)onClose();",
+      "count": 1
+    },
+    {
+      "from": "modal==='upload'&&<Dialog ",
+      "to": "modal==='upload'&&<Dialog dismissOnBackdrop={false} ",
+      "count": 1
+    },
+    {
+      "from": "modal==='config'&&<Dialog ",
+      "to": "modal==='config'&&<Dialog dismissOnBackdrop={false} ",
+      "count": 1
+    },
+    {
+      "from": "modal==='signer'&&<Dialog ",
+      "to": "modal==='signer'&&<Dialog dismissOnBackdrop={false} ",
+      "count": 1
+    }
+  ]
+}

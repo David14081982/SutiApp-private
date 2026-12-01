@@ -1,0 +1,36 @@
+{
+  "status": "PASS",
+  "changedChunks": [
+    "screens-admin-affiliates.jsx",
+    "screens-admin-document-generation.jsx",
+    "document-layout-designer.jsx",
+    "screens-admin-fincat.jsx",
+    "screens-admin-flujos.jsx",
+    "screens-admin-membresias.jsx",
+    "screens-admin-pantallas.jsx",
+    "screens-admin-planes.jsx",
+    "screens-voting.jsx",
+    "ui.jsx",
+    "screens-farma.jsx",
+    "sicof-payment-behavior.jsx",
+    "sicof-admin.jsx"
+  ],
+  "unrelatedChunksPreserved": 169,
+  "bundleSha256": "c83f3850eea89c2dc2813efc38a0b6b8cbc8dac23a66fa12999cedb0ec2c430c",
+  "productionPublished": false,
+  "sources": {
+    "screens-admin-affiliates.jsx": "adbae8ec27a23b19b70cb1d4217c6d1d9adb3cd0e833a7f2e5b3dc456468698a",
+    "screens-admin-document-generation.jsx": "9d552e4e127c9555299d093036db0a1325ee2a25aac99a7ebaefe0c942355e45",
+    "document-layout-designer.jsx": "d36d76cb641ebd0993637dd23ffffc6812119301e72cd446f9b3c81ba8a76d39",
+    "screens-admin-fincat.jsx": "44208052a4fd052492c77666931b38e6dc6e3ddaa4dbca48528effcea5b1f9ea",
+    "screens-admin-flujos.jsx": "2362feb2b956854e47e8440d14fe50a8ffa569194e8bce68ac9a19c1c4ebd30e",
+    "screens-admin-membresias.jsx": "bb6921f25324b2e9343ce84a82f46dab26f72ae39c2b1e3d1c8568e679785035",
+    "screens-admin-pantallas.jsx": "52da28a520fa53f14dd60bcf5c88a54faf3608d0a198ba2805dcc84c4fef9c17",
+    "screens-admin-planes.jsx": "a50fc7498b7b465f1bb907103d1633dd73ed54098db28d2c80596ae64e009a6b",
+    "screens-voting.jsx": "9e0de53458bf0ce4a2b6610bd1909d772a92ee333d0ff4c9a982f080391bb204",
+    "ui.jsx": "68009a34e90b08b88c5e7ad03d42d0130343e9172bd7619800d62b635a2e2dbb",
+    "screens-farma.jsx": "2d88e4f8338c6c31f3b32e778ba5d0c6d3ba7bc63309354e3f3253a1c6f28fe8",
+    "sicof-payment-behavior.jsx": "f15f88eb4dfd3f3ffa3a67f378b51d01c45b1c76254139a21817a563a5f9ec9e",
+    "sicof-admin.jsx": "78aac0484f86bce70d276b826604a34fdeda6b2234545eaa5efadbe7ebfe299f"
+  }
+}

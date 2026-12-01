@@ -5892,7 +5892,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     title,
     subtitle,
     children,
-    onClose
+    onClose,
+    dismissOnBackdrop = true
   }) {
     const ref = React.useRef(null),
       closing = React.useRef(onClose);
@@ -5934,7 +5935,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     return h('div', {
       className: 'sicof-overlay',
       onMouseDown: event => {
-        if (event.target === event.currentTarget) onClose();
+        if (dismissOnBackdrop && event.target === event.currentTarget) onClose();
       }
     }, h('style', null, CSS), h('section', {
       className: 'sicof-dialog',
@@ -7559,6 +7560,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
       }
     }
     return h(window.SicofModal, {
+      dismissOnBackdrop: false,
       title: 'Identificar periodos de origen',
       subtitle: 'La clasificaci\u00f3n documenta un movimiento existente; no abona ni retira dinero nuevamente.',
       onClose: () => {
@@ -10368,6 +10370,7 @@ window.DocumentGenerationDesign=Object.freeze({"css": "\n/* ====================
     return /*#__PURE__*/React.createElement("div", {
       className: "dl-host"
     }, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement(Dialog, {
+      dismissOnBackdrop: data?.can_write === false,
       title: "Dise\xF1ar documento",
       description: (window.DocumentGenerationTypes?.[scope.document_type] || 'Documento') + ' · ' + programName(program) + '. El diseño distribuye el contenido; las personas que firman se eligen en Configurar.',
       onClose: () => {
@@ -11307,7 +11310,8 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     side,
     children,
     footer,
-    wrapFooter = false
+    wrapFooter = false,
+    dismissOnBackdrop = true
   }) {
     const ref = useRef(null);
     useEffect(() => {
@@ -11345,7 +11349,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       "aria-modal": "true",
       "aria-label": title,
       onMouseDown: e => {
-        if (e.target === e.currentTarget) onClose();
+        if (dismissOnBackdrop && e.target === e.currentTarget) onClose();
       }
     }, /*#__PURE__*/React.createElement("div", {
       className: "df-ov__p",
@@ -12442,6 +12446,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }, "Reintentar generaci\xF3n"))), !recent.length && /*#__PURE__*/React.createElement(Empty, {
       title: allow('read') ? 'Sin documentos recientes' : 'Lectura administrativa restringida'
     }, "Los documentos aparecer\xE1n despu\xE9s de la autorizaci\xF3n final y su generaci\xF3n.")))), modal === 'upload' && /*#__PURE__*/React.createElement(Dialog, {
+      dismissOnBackdrop: false,
       title: "Subir nueva plantilla",
       description: "Carga la hoja membretada institucional y revisa c\xF3mo quedar\xE1 el documento.",
       onClose: close,
@@ -12576,6 +12581,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       Button: Button,
       Field: Field
     }), modal === 'config' && /*#__PURE__*/React.createElement(Dialog, {
+      dismissOnBackdrop: false,
       side: true,
       wrapFooter: true,
       title: 'Configurar · ' + (PROGRAMS[draft.program] || draft.program) + ' · ' + TYPES[draft.document_type],
@@ -12764,6 +12770,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         height: '70vh'
       }
     }))), modal === 'signer' && /*#__PURE__*/React.createElement(Dialog, {
+      dismissOnBackdrop: false,
       side: true,
       title: draft.previous_id ? 'Editar firmante' : 'Nuevo firmante',
       description: "Los datos aparecer\xE1n tal cual debajo de la firma en el documento.",
@@ -13306,6 +13313,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     };
     return h(window.Sheet, {
       open: true,
+      dismissOnBackdrop: !(admin && options.length > 0),
       onClose: () => {
         if (!busy) onClose();
       },
@@ -14011,7 +14019,8 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     busy,
     children,
     textSize = 'normal',
-    error
+    error,
+    dismissOnBackdrop = true
   }) {
     const ref = useRef(null),
       label = React.useId();
@@ -14051,7 +14060,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       style: {
         zIndex: 10000
       },
-      onClick: e => e.target === e.currentTarget && !busy && close()
+      onClick: e => dismissOnBackdrop && e.target === e.currentTarget && !busy && close()
     }, /*#__PURE__*/React.createElement("section", {
       ref: ref,
       className: "sheet",
@@ -15790,6 +15799,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }, /*#__PURE__*/React.createElement(Icon, {
       name: "check"
     }), busy ? 'Guardando…' : !d.title.trim() ? 'Falta el título' : d.has_close && !d.closes_on ? 'Falta la fecha de cierre' : 'Guardar consulta')), question && /*#__PURE__*/React.createElement(Sheet, {
+      dismissOnBackdrop: false,
       textSize: app?.textPreference?.value,
       admin: true,
       title: "Pregunta",
@@ -20930,7 +20940,8 @@ if (typeof window !== 'undefined') window.qrcode = qrcode;
     onClose,
     children,
     title,
-    height = 'auto'
+    height = 'auto',
+    dismissOnBackdrop = true
   }) {
     const [mounted, setMounted] = React.useState(open);
     React.useEffect(() => {
@@ -20980,7 +20991,7 @@ if (typeof window !== 'undefined') window.qrcode = qrcode;
     };
     if (!mounted && !open) return null;
     const overlay = React.createElement('div', {
-      onClick: onClose,
+      onClick: dismissOnBackdrop ? onClose : undefined,
       style: {
         position: 'absolute',
         inset: 0,
@@ -63926,7 +63937,7 @@ Object.assign(window, {
       onClose();
     };
     return React.createElement('div', {
-      onClick: onClose,
+      onClick: editable ? undefined : onClose,
       style: {
         position: 'absolute',
         inset: 0,
@@ -64403,7 +64414,7 @@ Object.assign(window, {
       glow: false
     }));
     return React.createElement('div', {
-      onClick: onClose,
+      onClick: editable ? undefined : onClose,
       style: {
         position: 'absolute',
         inset: 0,
@@ -64902,7 +64913,6 @@ Object.assign(window, {
       }
     };
     return React.createElement('div', {
-      onClick: onClose,
       'data-workflow-stage-editor': etapa.id || 'new',
       style: {
         position: 'absolute',
@@ -78200,7 +78210,7 @@ Object.assign(window, {
       boxSizing: 'border-box'
     };
     return React.createElement('div', {
-      onClick: onClose,
+      onClick: editable ? undefined : onClose,
       style: {
         position: 'absolute',
         inset: 0,
@@ -80581,7 +80591,8 @@ Object.assign(window, {
     description,
     onClose,
     children,
-    wide
+    wide,
+    dismissOnBackdrop = false
   }) {
     React.useEffect(() => {
       const close = event => {
@@ -80594,7 +80605,7 @@ Object.assign(window, {
       'data-admin-affiliate-modal': 'true',
       className: 'aff-overlay',
       onMouseDown: event => {
-        if (event.target === event.currentTarget) onClose();
+        if (dismissOnBackdrop && event.target === event.currentTarget) onClose();
       }
     }, h('section', {
       role: 'dialog',
@@ -82202,6 +82213,7 @@ Object.assign(window, {
       };
     }, []);
     return h(Overlay, {
+      dismissOnBackdrop: true,
       title: 'Problemas de acceso',
       description: 'Afiliados que hoy no pueden activar su cuenta o entrar a la app',
       onClose,
@@ -95089,8 +95101,7 @@ Object.assign(window, {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'flex-end'
-      },
-      onClick: onClose
+      }
     }, React.createElement('div', {
       onClick: e => e.stopPropagation(),
       style: {
@@ -96580,7 +96591,6 @@ Object.assign(window, {
       }
     };
     return React.createElement('div', {
-      onClick: onClose,
       style: {
         position: 'fixed',
         inset: 0,

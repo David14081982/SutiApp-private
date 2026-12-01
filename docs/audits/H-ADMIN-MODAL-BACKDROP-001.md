@@ -1,5 +1,7 @@
 # H-ADMIN-MODAL-BACKDROP-001
 
+Estado final: **PASS — publicado en https://sutiapp.com/**. Commit funcional 81e1c3f1363af66560b3a7594bee1f26e837b0ce; versión 2026112702. [Despliegue exitoso](https://github.com/David14081982/SutiApp-private/actions/runs/46686660345).
+
 ## Solicitud y auditoría
 
 Proteger todos los formularios modales del panel administrativo contra clic/toque exterior; conservar Guardar, Cancelar, X, diseño, validaciones, permisos y reglas de negocio. Excluir consultas sin captura. Sin autoguardado, borradores ni confirmaciones nuevas. El propietario autorizó expresamente commit, push y publicación el 2026-12-01.
@@ -41,7 +43,7 @@ Ya protegidos y conservados: Finanzas, operaciones y retiros de Ahorro, Inversor
 - Tres clics/toques exteriores y eventos pointer/mouse/touch/click por formulario; estado conservado. Guardar: 46 checks; Cancelar/Cerrar: 48; X: 26. Cero errores de navegador.
 - Se montan componentes reales con repositorios sintéticos y red bloqueada. Las variantes del mismo contenedor se conectan mediante inspección de llamadas. La carga documental utiliza un fallo controlado del repositorio aislado para comprobar que conserva el archivo; no se sube ningún documento de prueba.
 - Equivalencia: los 13 archivos coinciden con main más los reemplazos auditados; 169 chunks ajenos conservados; únicamente versiones cambian en HTML/service worker. CSS, validaciones, permisos, lectores y writers permanecen iguales.
-- Global local HTTPS: PASS; 241 app assets, 226 imágenes de catálogo, 28 imágenes legacy, 8 miniaturas, sello/perfil, expediente, Membership, Préstamo, Marketplace, galería, fullscreen, PDF HTTP 200, refresh y con/sin service worker. Caché sutiapp-v2026112702. Cero errores o mutaciones de negocio. Verificación publicada pendiente.
+- Global local HTTPS: PASS; 241 app assets, 226 imágenes de catálogo, 28 imágenes legacy, 8 miniaturas, sello/perfil, expediente, Membership, Préstamo, Marketplace, galería, fullscreen, PDF HTTP 200, refresh y con/sin service worker. Caché sutiapp-v2026112702. Cero errores o mutaciones de negocio. Verificación publicada PASS; véase cierre final.
 
 Comandos:
 
@@ -69,6 +71,33 @@ UI preservation: PASS, sin controles/secciones añadidos ni rediseño. Source of
 
 Localhost no permitió completar la operación documental. La regresión completa pasó con HTTPS local bajo sutiapp.com, resuelto sólo en el navegador QA mediante host-resolver-rules. Certificado efímero excluido del commit. Sin cambios DNS del sistema, backend o certificados productivos.
 
-H-ADMIN-MODAL-BACKDROP-001 RESULT: PASS para publicar; comprobación publicada pendiente. Build/paquete, 70 casos y global local PASS. Fuentes de verdad/invariantes/UI PASS. Seguridad backend NOT APPLICABLE al delta. Legacy/datos sin cambios. Ningún archivo inesperado. Móvil emulado; sin guardados reales.
+H-ADMIN-MODAL-BACKDROP-001 RESULT: PASS para publicar; comprobación publicada completada en el cierre final. Build/paquete, 70 casos y global local PASS. Fuentes de verdad/invariantes/UI PASS. Seguridad backend NOT APPLICABLE al delta. Legacy/datos sin cambios. Ningún archivo inesperado. Móvil emulado; sin guardados reales.
 
 SUTIAPP ARCHITECT REVIEW: APPROVED. 169 chunks ajenos preservados; hash probado coincide con Git staged. Owner decision required: NO. RESPONSE TO CODEX: commit y push normal a main; esperar Pages, verificar hash/caché, repetir global y smoke publicados, registrar evidencia y cerrar esta H. No avanzar otras tareas.
+
+## Publicación y cierre final
+
+Commit y push normal a main realizados desde el checkout aislado. Workflow Pages exitoso, incluidas compatibilidad Auth, backend de solicitudes, empaquetado, despliegue y contrato de solicitudes en producción. El sitio público sirve exactamente el hash probado localmente y usa la caché sutiapp-v2026112702.
+
+Regresión global publicada: PASS para todas las superficies, PDF legítimo HTTP 200, refresh y con/sin service worker; cero errores de navegador y cero mutaciones de negocio. Smoke real: 6 casos PASS (mouse/touch); Nuevo afiliado conserva captura tras tres clics/toques exteriores, Cancelar y X cierran, Problemas de acceso conserva cierre exterior. No se guardó ningún afiliado de prueba.
+
+```text
+H-ADMIN-MODAL-BACKDROP-001 RESULT
+Status: PASS
+Files changed: 13 JSX, bundle derivado, versiones HTML/SW, 7 scripts, reporte, changelog y evidencia sanitizada.
+Source-of-truth verdict: PASS, sin cambios de autoridad, lectores ni writers.
+Invariant verdict: PASS; diseño, validación, permisos, negocio e históricos preservados.
+Build: PASS focal, paquete oficial local y workflow Pages.
+Tests: PASS 70 casos aislados; PASS 6 casos reales; PASS global local y publicado.
+Security: sin cambios Auth/RLS/Storage; secretos, certificado QA y referencias privadas excluidos.
+Legacy impact: ninguno en Google, importes, cálculos ni datos.
+Unexpected files changed: ninguno en los commits de esta H.
+Known limitations: móvil emulado; no guardados de negocio en producción; workspace ajeno conservado.
+Evidence: deployment.json, published-global-proof.json, live-published.json, result.json y evidencia previa en docs/qa/evidence/admin-modal-backdrop/.
+```
+
+## SUTIAPP ARCHITECT REVIEW final
+
+Verdict: **APPROVED**. Solicitud cumplida: política compartida donde existe contenedor común y handlers focales donde no; consultas excluidas; sin rediseño, validación o negocio modificado. Build, 70 casos, 6 comprobaciones reales y regresiones globales local/Pages verificadas con hash y caché coincidentes. Sin nueva autoridad ni mutaciones productivas. Owner decision required: NO. Recommended next action: cerrar esta H, sin avanzar otras tareas ni alterar el workspace pendiente.
+
+RESPONSE TO CODEX: registrar y subir únicamente esta evidencia final; informar commit, publicación y pruebas. No modificar producto ni ejecutar trabajo adicional de la cola.

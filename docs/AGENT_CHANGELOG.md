@@ -4867,3 +4867,8 @@ H-SENIORITY-SEARCH-20261126: a petición del propietario, «Agremiados por antig
 ## H-ADMIN-MODAL-BACKDROP-001
 
 Formularios administrativos protegidos contra backdrop. Consultas, Guardar/Cancelar/X, diseño, validaciones, permisos y negocio conservados. Release aislado: 13 módulos y 169 chunks preservados. Build, paquete, 70 casos y global local HTTPS PASS. Publicación autorizada. Sin cambios de datos, SQL, Auth/RLS/Storage ni Google. [Reporte](audits/H-ADMIN-MODAL-BACKDROP-001.md).
+
+
+### H-ADMIN-MODAL-BACKDROP-001 — publicación verificada
+
+PASS. Commit 81e1c3f1363af66560b3a7594bee1f26e837b0ce desplegado mediante Pages run 46686660345. Versión 2026112702, hash exacto validado en producción. Global local/Pages PASS, 70 casos aislados y 6 comprobaciones reales mouse/touch PASS. Sin mutaciones de negocio. [Reporte final](audits/H-ADMIN-MODAL-BACKDROP-001.md).

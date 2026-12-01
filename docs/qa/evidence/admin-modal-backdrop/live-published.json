@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "target": "PUBLISHED",
+  "results": [
+    {
+      "mode": "mouse",
+      "form": "Nuevo afiliado",
+      "closer": "Cancelar",
+      "status": "PASS",
+      "draftPreserved": true
+    },
+    {
+      "mode": "mouse",
+      "form": "Nuevo afiliado",
+      "closer": "Cerrar",
+      "status": "PASS",
+      "draftPreserved": true
+    },
+    {
+      "mode": "mouse",
+      "form": "Problemas de acceso (consulta)",
+      "status": "PASS",
+      "backdropPreserved": true
+    },
+    {
+      "mode": "touch",
+      "form": "Nuevo afiliado",
+      "closer": "Cancelar",
+      "status": "PASS",
+      "draftPreserved": true
+    },
+    {
+      "mode": "touch",
+      "form": "Nuevo afiliado",
+      "closer": "Cerrar",
+      "status": "PASS",
+      "draftPreserved": true
+    },
+    {
+      "mode": "touch",
+      "form": "Problemas de acceso (consulta)",
+      "status": "PASS",
+      "backdropPreserved": true
+    }
+  ],
+  "businessSaveActions": 0,
+  "pageErrors": []
+}

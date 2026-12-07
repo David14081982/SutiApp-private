@@ -568,3 +568,14 @@ version; applied and recorded in `supabase_migrations.schema_migrations` in one 
 savings row counts unchanged (tx 2179, requests 82, participants 405, review records 1425). No table,
 grant, RLS, writer or Google change. Recovery: `supabase/recovery/20261127000100_savings_jc_report.sql`
 after reverting the frontend and deleting the `savings-jc-report` Edge.
+
+## 20261207000100 - H-SAVINGS-JC-EDITABLE-001 - PREPARED (NOT APPLIED)
+
+Private schema `savings_jc_private` (backup of 14 reviewed definitions with md5/ACL, drift guard,
+exact single-occurrence patch helper dropped at the end). Three append-only tables with forced RLS
+and the shared mutation-rejecting trigger; five SECURITY DEFINER functions (empty search_path,
+EXECUTE only `authenticated`, permissions checked in the backend). Captures add new ledger rows
+only; no existing row, grant or policy changes. Apply only with `scripts/release-savings-jc-editable.js`
+(db-preflight, db-apply, db-verify). Recovery: `supabase/recovery/20261207000100_savings_jc_capture.sql`
+after reverting the frontend; restores the 14 definitions byte for byte and keeps all data. Both SQL
+files are `-text` in `.gitattributes`.

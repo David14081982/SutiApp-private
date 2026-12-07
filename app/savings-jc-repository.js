@@ -1,4 +1,4 @@
-/* Reporte JC de Ahorro (H-SAVINGS-JC-REPORT-001). Excel generated server-side; no browser cache, financial writes or email. */
+/* Reporte JC de Ahorro (H-SAVINGS-JC-REPORT-001, H-SAVINGS-JC-EDITABLE-001). Excel generated server-side; grid captures are server writes. No browser cache or email. */
 (function(){
  'use strict';
  const messages={SAVINGS_REPORT_DENIED:'No tienes permiso para generar reportes de Ahorro.',SAVINGS_JC_UNSUPPORTED_MOVEMENT:'Hay movimientos de Ahorro (por ejemplo, rendimientos) que este reporte todavía no muestra. No se generó el archivo.',SAVINGS_JC_RECONCILIATION_FAILED:'Los saldos no cuadran con los movimientos registrados. No se generó el archivo.',SAVINGS_JC_WITHDRAWAL_INVALID:'Hay un retiro sin fecha o importe válido. No se generó el archivo.',SAVINGS_CONTEXT_CHANGED:'Cambió la sesión. Vuelve a pulsar Reporte JC.',SAVINGS_JC_FILE_INVALID:'No se recibió un Excel válido. Intenta nuevamente.'};
@@ -19,5 +19,22 @@
   document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(href),1000);
  }
  function explain(error){return messages[error?.message]||'No se pudo generar el Reporte JC. Intenta nuevamente; si persiste, revisa tus permisos y la conexión.';}
- window.SavingsJcRepository=Object.freeze({download,explain});
+ // Editable grid (H-SAVINGS-JC-EDITABLE-001). The server owns every value; writes invalidate the panel's cached reads.
+ async function call(name,args,signal){
+  const context=window.SavingsPanelRepository.contextKey();
+  let request=window.SutiSupabase.getClient().rpc(name,args);if(signal)request=request.abortSignal(signal);
+  const {data,error}=await request;
+  if(context!==window.SavingsPanelRepository.contextKey())throw Error('SAVINGS_CONTEXT_CHANGED');
+  if(error){if(error.name==='AbortError')throw error;throw Error(error.message||'SAVINGS_JC_UNAVAILABLE');}
+  return data;
+ }
+ function write(name,args){return call(name,args).finally(()=>window.SavingsPanelRepository.invalidate());}
+ const editMessages={SAVINGS_JC_EDIT_DENIED:'Sin permiso para editar.',SAVINGS_REPORT_DENIED:'Sin permiso para ver el reporte.',SAVINGS_JC_AMOUNT_INVALID:'Importe no válido.',SAVINGS_JC_DATE_INVALID:'Fecha no válida.',SAVINGS_JC_CATEGORY_INVALID:'Tipo de retiro no válido.',SAVINGS_JC_WITHDRAWAL_READONLY:'Este retiro no se puede editar.',SAVINGS_JC_WITHDRAWAL_NOT_FOUND:'No se encontró el retiro. Actualiza el reporte.',SAVINGS_JC_PARTICIPANT_INVALID:'No se encontró a la persona. Actualiza el reporte.',SAVINGS_JC_ENROLLMENT_REQUIRED:'La persona no tiene plan de ahorro para esa fecha.',SAVINGS_IDEMPOTENCY_CONFLICT:'Se repitió una captura distinta. Vuelve a escribirla.',SAVINGS_CONTEXT_CHANGED:'Cambió la sesión. Actualiza el reporte.',SAVINGS_JC_RECONCILIATION_FAILED:'Los saldos no cuadran; no se guardó.',SAVINGS_JC_UNSUPPORTED_MOVEMENT:'Hay movimientos que el reporte no muestra; no se guardó.'};
+ function explainEdit(error){return editMessages[error?.message]||'No se guardó. Revisa la conexión y vuelve a intentar.';}
+ window.SavingsJcRepository=Object.freeze({download,explain,explainEdit,
+  grid:signal=>call('get_admin_savings_jc_grid',{},signal),
+  saveCell:c=>write('save_admin_savings_jc_cell',{p_participant_id:c.pid,p_date:c.date,p_amount:c.amount,p_client_action_id:c.key}),
+  saveOpening:c=>write('save_admin_savings_jc_opening',{p_participant_id:c.pid,p_amount:c.amount,p_client_action_id:c.key}),
+  saveWithdrawal:c=>write('save_admin_savings_jc_withdrawal',{p_participant_id:c.pid,p_ref:c.ref||null,p_date:c.date,p_amount:c.amount,p_category:c.category==null?null:c.category,p_client_action_id:c.key}),
+  setReviewed:c=>write('save_admin_savings_jc_reviewed',{p_participant_id:c.pid,p_reviewed:c.reviewed,p_client_action_id:c.key})});
 })();

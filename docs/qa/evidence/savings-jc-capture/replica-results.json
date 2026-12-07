@@ -1,0 +1,163 @@
+{
+ "hito": "H-SAVINGS-JC-EDITABLE-001",
+ "started_at": "2026-12-07T16:59:09.846Z",
+ "replica": {
+  "participants": 413,
+  "transactions": 2589,
+  "yield_periods": 0,
+  "yield_allocations": 0,
+  "yield_credits": 0,
+  "pending_withdrawals": 1
+ },
+ "checks": [
+  {
+   "name": "Sin capturas: 49 consultas globales idénticas (JC, Resumen, Personas, Historial de retiros, conciliación por fecha, RH, periodo, automáticos)",
+   "ms": 0
+  },
+  {
+   "name": "Sin capturas: el Excel del Reporte JC (3 hojas, celdas, formatos y notas) sale idéntico",
+   "ms": 481
+  },
+  {
+   "name": "Sin capturas: por persona (413), historial, cuenta, app del agremiado y periodos idénticos",
+   "ms": 0
+  },
+  {
+   "name": "Sin capturas: lo que ve cada agremiado en la app (413 cuentas) es idéntico y su caché sigue validando",
+   "ms": 0
+  },
+  {
+   "name": "Captura de fecha cerrada (antes del corte): la celda, el saldo y el total cambian al instante",
+   "ms": 87
+  },
+  {
+   "name": "La misma captura se ve igual en Historial de la persona, conciliación, Reporte RH y app del agremiado, sin «Corregida» ni ajustes",
+   "ms": 667
+  },
+  {
+   "name": "Captura después del corte: nuevo recibo confirmado; sin diferencias ni pendientes en Atención; el historial lo muestra como aplicado",
+   "ms": 10592
+  },
+  {
+   "name": "El registro interno no aparece en ningún historial visible",
+   "ms": 395
+  },
+  {
+   "name": "Última captura gana; Enter repetido con el mismo valor no crea otra versión; reintento idéntico es idempotente",
+   "ms": 3681
+  },
+  {
+   "name": "Cero es un valor válido: la fecha queda «Sin aportación registrada» y la celda vacía",
+   "ms": 375
+  },
+  {
+   "name": "Saldo inicial editable: la diferencia queda en «Saldo inicial», no en Ajustes; la app no muestra ajustes",
+   "ms": 2991
+  },
+  {
+   "name": "Retiro importado: corregir importe actualiza Retiros y saldo; el Excel lo muestra en la hoja Retiro",
+   "ms": 3023
+  },
+  {
+   "name": "Cambiar la fecha de un retiro antes del 5 de julio lo mueve de Retiros a Saldo inicial (y viceversa)",
+   "ms": 6746
+  },
+  {
+   "name": "Retiro en $0 (duplicado): desaparece de la hoja Retiro, de la app y del cálculo; el saldo recupera el importe",
+   "ms": 18887
+  },
+  {
+   "name": "Retiro nuevo desde el reporte: aparece en hoja Retiro (Completado · Columna Retiros), en la app y en el saldo; no crea solicitud ni documento",
+   "ms": 7339
+  },
+  {
+   "name": "Retiros «sin entregar» son de solo lectura",
+   "ms": 6052
+  },
+  {
+   "name": "Retiro de la app ya entregado: el importe capturado se ve en Historial de retiros, reporte por periodo y app; su desglose por periodo sigue clasificado",
+   "ms": 3647
+  },
+  {
+   "name": "Solo se rechazan datos inválidos: negativos, no numéricos, fechas futuras, inexistentes o anteriores al reporte",
+   "ms": 8
+  },
+  {
+   "name": "Nada bloquea una captura: saldo negativo permitido y mostrado tal cual (en rojo en la pantalla)",
+   "ms": 3481
+  },
+  {
+   "name": "No se crean solicitudes, documentos ni alertas; todas las vistas siguen cuadrando (el reporte se valida contra el saldo de cada persona)",
+   "ms": 11414
+  },
+  {
+   "name": "Rendimientos: no hay periodos, asignaciones ni abonos de rendimiento antes ni después de capturar (incluido el semestre cerrado en el saldo inicial)",
+   "ms": 5
+  },
+  {
+   "name": "Bitácora completa: cada captura deja quién, cuándo, valor anterior y nuevo; nada se edita ni se borra",
+   "ms": 3435
+  },
+  {
+   "name": "Revisado: se marca y desmarca por persona; cuenta «X de N revisados»",
+   "ms": 6455
+  },
+  {
+   "name": "Saldo negativo: hoy el descuento automático fallaría; con el cambio se aplica normal y la app muestra el saldo negativo sin error",
+   "ms": 1
+  },
+  {
+   "name": "Permisos: ver requiere savings.reports; editar requiere savings.approve y savings.write; sin sesión no hay acceso",
+   "ms": 6567
+  },
+  {
+   "name": "Recuperación: las 14 funciones vuelven exactamente a su versión anterior, las nuevas se retiran y se conservan todos los datos",
+   "ms": 2881
+  }
+ ],
+ "timings": {
+  "cell": {
+   "n": 17,
+   "p50": 284,
+   "max": 1054
+  },
+  "opening": {
+   "n": 1,
+   "p50": 247,
+   "max": 247
+  },
+  "withdrawal": {
+   "n": 8,
+   "p50": 279,
+   "max": 355
+  }
+ },
+ "identical": {
+  "per_person": {
+   "workspace_person": 413,
+   "account": 413,
+   "affiliate_projection": 413,
+   "composition": 413,
+   "period_composition": 413
+  },
+  "affiliate_self": 413,
+  "self_cache_valid": 413,
+  "self_cache_valid_before": 413,
+  "global_queries": 49
+ },
+ "capture_effect_example": 21639.04,
+ "negative": {
+  "before": {
+   "status": "FAILED",
+   "error": "SAVINGS_RECEIPT_EXCEEDS_AVAILABLE_CAPITAL",
+   "app_error": "SAVINGS_NEGATIVE_COMPONENT"
+  },
+  "after": {
+   "status": "APPLIED",
+   "error": null,
+   "app_error": null,
+   "balance_after": -300
+  }
+ },
+ "finished_at": "2026-12-07T17:08:16.207Z"
+}

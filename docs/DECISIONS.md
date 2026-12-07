@@ -1,5 +1,24 @@
 # Registro de decisiones arquitectónicas
 
+## H-SAVINGS-JC-EDITABLE-001 — Reporte JC editable, 2026-12-07 (ADR-122)
+
+El propietario convierte «Reporte JC» en una pestaña de Admin › Ahorro con la hoja «Ahorro» editable
+como Excel. Decisiones: el valor capturado es definitivo; sin motivo, diálogo, deshacer ni bloqueos
+(negativos, semestres cerrados y retenciones permitidos; gana la última escritura); sólo se rechaza
+el dato inválido; negativo en rojo; todo coincide en todas las vistas (JC, Excel, Resumen, Personas,
+Historial, conciliación, RH y app del afiliado) sin filas de corrección ni alertas; auditoría
+invisible. Saldo inicial editable; retiros en su propio registro (no en Ajustes); Revisado como en la
+maqueta. Ver con `savings.reports`; editar con `savings.approve` + `savings.write`. Se ocultan
+antecedentes, revisión de importación y certificación sin borrar datos.
+
+Cada captura es una fila append-only y, si cambia el importe, un movimiento nuevo del ledger
+(claves `SAVINGS_JC_*`) más un evento en `savings_audit_events`; nunca se edita el snapshot ni un
+movimiento existente. Los 14 lectores se parchean con reemplazos exactos protegidos por huella y
+respaldados en `savings_jc_private.function_backup`. Los descuentos automáticos ya no fallan con
+saldo negativo. No hay rendimientos pagados, así que una captura no cambia ninguno. SICOF y flujo de
+efectivo fuera de alcance. Rollback: `supabase/recovery/20261207000100_savings_jc_capture.sql` tras
+revertir el frontend; conserva todos los datos.
+
 ## H-SAVINGS-JC-REPORT-001 — Reporte JC de Ahorro, 2026-11-27 (ADR-121)
 
 El propietario pide un botón «Reporte JC» junto a «Historial» en Admin › Ahorro que descargue un

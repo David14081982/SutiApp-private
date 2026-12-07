@@ -46,7 +46,10 @@
   const selected=state.data&&(state.data.participants||[]).find(row=>row.id===participantId);
   return h('details',{onToggle:e=>setOpened(e.currentTarget.open)},h('summary',{className:'svp-note'},'Cambio de descuento por jubilación'),opened&&h(React.Fragment,null,state.loading&&h('p',{role:'status',className:'svp-note'},'Consultando el plan de esta persona…'),state.error&&h('div',{role:'alert',className:'svp-error'},state.error,h(Btn,{onClick:()=>setRevision(x=>x+1)},'Reintentar consulta')),state.data&&!selected&&h('p',{className:'svp-note warn'},'No se encontró el plan de esta persona. Actualiza el expediente antes de continuar.'),selected&&h(window.SavingsRetirementAdmin,{key:participantId,app,selected,rows:(state.data.process_changes||[]).filter(row=>row.participant_id===participantId),onSaved:async()=>{setRevision(x=>x+1);if(onSaved)await onSaved();}})));
  }
- function SavingsCertificationAdmin({recordId,participantId,version,onSaved,app}){
+ // sourceReview=false (H-SAVINGS-JC-EDITABLE-001): hides what shows the original load or certifies it (file balance,
+ // new file discounts, balance confirmation and its correction). The everyday tools stay: scheduled amounts,
+ // receipts and projection. Captures of the historical values live in Admin › Ahorro › Reporte JC.
+ function SavingsCertificationAdmin({recordId,participantId,version,onSaved,app,sourceReview=true}){
   const recordKey=participantId?'participant:'+participantId:recordId;
   const [data,setData]=useState(null),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [draft,setDraft]=useState(null),[preview,setPreview]=useState(null),[busy,setBusy]=useState(false),[horizon,setHorizon]=useState(''),[edit,setEdit]=useState(null),[adjust,setAdjust]=useState(null),[limit,setLimit]=useState(6);
@@ -91,8 +94,8 @@
     loading&&h('p',{role:'status',className:'svp-note'},'Consultando saldo y calendario…'),
     loadError&&h('div',{role:'alert',className:'svp-error'},loadError,h(Btn,{onClick:()=>load(false),disabled:busy},'Reintentar consulta')),
     data&&h(React.Fragment,null,
-     h(Fila,{label:'Folio',valor:p.folio||'SIN REGISTRO'}),!data.native&&h(React.Fragment,null,h(Fila,{label:'Saldo reconocido del archivo',valor:M(p.saldo)}),h(Fila,{label:'Saldo con descuentos corregidos',valor:M(p.saldo_revision)}),h(Fila,{label:'Fecha de corte',valor:fmt(ctx.cutoff_on)})),
-     sourceUpdate&&sourceUpdate.pending&&h('div',null,
+     h(Fila,{label:'Folio',valor:p.folio||'SIN REGISTRO'}),sourceReview&&!data.native&&h(React.Fragment,null,h(Fila,{label:'Saldo reconocido del archivo',valor:M(p.saldo)}),h(Fila,{label:'Saldo con descuentos corregidos',valor:M(p.saldo_revision)}),h(Fila,{label:'Fecha de corte',valor:fmt(ctx.cutoff_on)})),
+     sourceReview&&sourceUpdate&&sourceUpdate.pending&&h('div',null,
       h('p',{className:'svp-note warn'},sourceUpdate.conflict?'Hay descuentos nuevos en el archivo que coinciden con una corrección manual. Compara ambas capturas antes de continuar; se conserva la revisión del encargado.':'Hay descuentos nuevos en el archivo por revisar antes de confirmar el saldo.'),
       h('details',null,h('summary',{className:'svp-note'},'Ver descuentos nuevos del archivo'),h(Fila,{label:'Saldo de la consulta reciente',valor:M(sourceUpdate.source_total)}),h(Fila,{label:'Consultado el',valor:fmt(String(sourceUpdate.observed_at||'').slice(0,10))}),
        (sourceUpdate.changes||[]).map(change=>h('div',{className:'svp-audit',key:change.key},h('b',null,fmt(change.date)),h(Fila,{label:'Importe anterior',valor:M(change.previous)}),h(Fila,{label:'Importe en el archivo',valor:M(change.current)})))),
@@ -100,14 +103,14 @@
      data.certified?h(React.Fragment,null,
       h('p',{className:'svp-note'},'Saldo confirmado. Cada descuento recibido y corrección queda registrado por separado.'),
       h(Fila,{label:'Capital disponible',valor:M(data.balance&&data.balance.capital)}),h(Fila,{label:'Rendimiento ya incluido',valor:M(data.balance&&data.balance.yield_amount)}),h(Fila,{label:'Saldo definitivo',valor:M(data.balance&&data.balance.total)}),
-      data.source_changed&&h('p',{className:'svp-note warn'},'La revisión del archivo cambió después de confirmar este saldo. Compara ambos importes; las correcciones no se aplican dos veces ni cambian el saldo confirmado automáticamente.'),
-      allowed&&!adjust&&h(Btn,{tone:'outline',disabled:blocked,onClick:()=>{setEdit(null);setAdjust({capital:text(data.balance.capital),yield:text(data.balance.yield_amount),observation:'',confirmed:false});setError('');retry.current=null;}},'Corregir saldo confirmado'),
-      adjust&&h('div',null,h('p',{className:'svp-note'},'Captura los importes disponibles correctos. Se conservarán el saldo anterior, la persona y la fecha del cambio.'),
+      sourceReview&&data.source_changed&&h('p',{className:'svp-note warn'},'La revisión del archivo cambió después de confirmar este saldo. Compara ambos importes; las correcciones no se aplican dos veces ni cambian el saldo confirmado automáticamente.'),
+      sourceReview&&allowed&&!adjust&&h(Btn,{tone:'outline',disabled:blocked,onClick:()=>{setEdit(null);setAdjust({capital:text(data.balance.capital),yield:text(data.balance.yield_amount),observation:'',confirmed:false});setError('');retry.current=null;}},'Corregir saldo confirmado'),
+      sourceReview&&adjust&&h('div',null,h('p',{className:'svp-note'},'Captura los importes disponibles correctos. Se conservarán el saldo anterior, la persona y la fecha del cambio.'),
        h(Field,{label:'Capital disponible correcto',type:'number',value:adjust.capital,disabled:blocked,onChange:v=>updateAdjustment('capital',v)}),
        h(Field,{label:'Rendimiento disponible correcto',type:'number',value:adjust.yield,disabled:blocked,onChange:v=>updateAdjustment('yield',v)}),h(Notes,{value:adjust.observation,disabled:blocked,onChange:v=>updateAdjustment('observation',v)}),
        h('label',{className:'svp-note',style:{display:'flex',gap:8,alignItems:'flex-start'}},h('input',{type:'checkbox',checked:adjust.confirmed,disabled:blocked,onChange:e=>updateAdjustment('confirmed',e.target.checked)}),'He comprobado los importes de esta corrección.'),
        h('div',{className:'svp-actions'},h(Btn,{disabled:blocked,onClick:()=>{setAdjust(null);setError('');retry.current=null;}},'Cancelar corrección'),h(Btn,{tone:'primary',disabled:blocked||!adjust.confirmed||!money(adjust.capital)||!money(adjust.yield)||(!data.source_changed&&text(data.balance.capital)===adjust.capital&&text(data.balance.yield_amount)===adjust.yield),onClick:()=>run('adjustBalance',{capital:Number(adjust.capital),yield:Number(adjust.yield),version:data.balance_version,observation:adjust.observation},()=>{setAdjust(null);setNotice('Saldo corregido. Se conservó el registro anterior.');})},'Guardar saldo corregido')))):
-     h(React.Fragment,null,
+     !sourceReview?h('p',{className:'svp-note'},'El saldo inicial y los descuentos anteriores se capturan en la pestaña «Reporte JC».'):h(React.Fragment,null,
       h('p',{className:'svp-note'},'El saldo del archivo ya incluye los rendimientos y retiros registrados. Confirma cómo se divide el importe disponible; no vuelvas a sumar el rendimiento histórico.'),
       ctx.record_status!=='RESOLVED'&&h('p',{className:'svp-note warn'},'Primero comprueba el expediente y márcalo como revisado. Después podrás confirmar su saldo.'),
       !allowed&&h('p',{className:'svp-note'},'Tu cuenta puede consultar esta información. La confirmación del saldo requiere permiso de autorización.'),

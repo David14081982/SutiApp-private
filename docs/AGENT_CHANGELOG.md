@@ -1,5 +1,14 @@
 # Bitácora de agentes
 
+## H-SAVINGS-JC-EDITABLE-001 — 2026-12-07 — PASS local, pendiente de publicar
+
+Pestaña «Reporte JC» editable en Admin › Ahorro (saldo inicial, fechas, retiros en línea, Revisado,
+totales, filtros, descarga). Migración `20261207000100_savings_jc_capture` con recovery; bundle
+v2026120701. Réplica con datos reales: sin capturas todo idéntico (49 consultas, Excel y 413
+personas); capturas coinciden en todas las vistas; descuentos con saldo negativo PASS; permisos y
+recovery PASS. Navegador 1440/390 PASS. Nada aplicado en producción. Auditoría:
+[H-SAVINGS-JC-EDITABLE-001](audits/H-SAVINGS-JC-EDITABLE-001.md), ADR-122.
+
 ## H-SAVINGS-JC-AMOUNT-HISTORY-001 — 2026-12-03 — PASS
 
 Reporte JC de Admin > Ahorro incorpora «Monto a Ahorrar», con historial completo confirmado por el propietario: cinco columnas del ejemplo, altas históricas, cambios y planes canónicos con procedencia en notas de celda. 862 filas, cobertura de las 408 personas del reporte, 417 folios identificados y cuatro registros sin folio preservados explícitamente. No infiere pagos, saldos, fechas ni montos anteriores ausentes. La continuidad de certificación se distingue de un cambio nuevo.

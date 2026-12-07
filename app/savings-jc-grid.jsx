@@ -1,0 +1,242 @@
+/* Admin › Ahorro › Reporte JC (H-SAVINGS-JC-EDITABLE-001): the «Ahorro» sheet as an editable grid.
+   The server owns every value. A capture is saved on Enter, Tab or leaving the cell, and the row is
+   replaced by the server's answer; the grid never computes balances on its own. */
+(function(){
+ 'use strict';
+ const h=React.createElement,{useState,useEffect,useRef,useMemo,memo}=React;
+ const repo=()=>window.SavingsJcRepository;
+ const nf=new Intl.NumberFormat('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}),nf0=new Intl.NumberFormat('es-MX',{maximumFractionDigits:2});
+ const money=n=>(n<0?'−$':'$')+nf.format(Math.abs(Number(n)||0));
+ const plain=n=>(n<0?'−':'')+nf0.format(Math.abs(n));
+ const PROCESS={'1':'PROCESS_1','3':'PROCESS_3',JUB:'JUB'};
+ const APPLIES={INITIAL:['Ya incluido en saldo inicial','is-neutral'],COLUMN:['Columna Retiros','is-danger'],PENDING:['No se descuenta (sin entregar)','is-warn']};
+ const ORIGIN={IMPORT:'Archivo de retiros',APP:'Solicitud en la app',ADMIN:'Capturado en este reporte'};
+ const TYPES=['Completo','Parcial','Extraordinario'];
+ const norm=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+ const dmy=d=>d?d.slice(8,10)+'-'+d.slice(5,7)+'-'+d.slice(0,4):'Sin fecha';
+ // One key per save (idempotent retries on the server). randomUUID needs a secure context; getRandomValues does not.
+ function uuid(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const x=[...b].map(v=>v.toString(16).padStart(2,'0')).join('');return x.slice(0,8)+'-'+x.slice(8,12)+'-'+x.slice(12,16)+'-'+x.slice(16,20)+'-'+x.slice(20);}
+ // Positive amounts with up to two decimals; «$», commas and spaces are ignored; an empty cell is 0.
+ function parseAmount(text){const t=String(text==null?'':text).replace(/[\s$,]/g,'');if(t==='')return 0;if(!/^\d{1,12}(\.\d{1,2})?$/.test(t))return undefined;return Number(t);}
+ const css=`.svp-jc-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:4px 0 14px}.svp-jc-kpi{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:var(--neo-sm);min-width:0}.svp-jc-kpi small{display:block;font-size:12px;font-weight:800;color:var(--ink-3)}.svp-jc-kpi b{display:block;font-size:20px;font-weight:900;font-variant-numeric:tabular-nums;margin-top:3px}.svp-jc-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.svp .svp-jc-tools .svp-search{flex:1 1 220px;margin:0;min-height:46px}.svp-jc-tools select{min-height:46px;border:1px solid var(--hairline-strong);border-radius:12px;background:#fff;padding:0 12px;color:var(--ink);font-weight:700}.svp-jc-tools .svp-btn{flex:none}
+.svp-jc-scroll{overflow:auto;max-height:min(70vh,720px);border:1px solid var(--hairline-strong);border-radius:14px;background:#fff;scroll-padding:40px 8px 40px 300px;overscroll-behavior:contain}.svp-jc-table{border-collapse:separate;border-spacing:0;font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:100%}.svp-jc-table th,.svp-jc-table td{padding:0 9px;height:34px;border-bottom:1px solid var(--hairline);text-align:right;background:#fff;font-weight:600}.svp-jc-table thead th{position:sticky;top:0;z-index:2;background:#f7f8fa;color:var(--ink-2);font-weight:800;font-size:11.5px;border-bottom:1px solid var(--hairline-strong)}.svp-jc-table tfoot th,.svp-jc-table tfoot td{position:sticky;bottom:0;z-index:2;background:#f7f8fa;font-weight:900;border-top:1px solid var(--hairline-strong)}.svp-jc-table .jc-folio{position:sticky;left:0;z-index:1;width:64px;min-width:64px;text-align:left;color:var(--ink-2);font-weight:700}.svp-jc-table .jc-name{position:sticky;left:64px;z-index:1;min-width:220px;max-width:220px;overflow:hidden;text-overflow:ellipsis;text-align:left;border-right:1px solid var(--hairline-strong);font-weight:800}.svp-jc-table thead .jc-folio,.svp-jc-table thead .jc-name,.svp-jc-table tfoot .jc-folio,.svp-jc-table tfoot .jc-name{z-index:3}.svp-jc-table .jc-txt{text-align:left;color:var(--ink-2)}.svp-jc-table .jc-strong{font-weight:900}.svp-jc-table .is-negative{color:#b4152b}.svp-jc-table .jc-zero{color:var(--ink-3);font-weight:500}
+.jc-cell.is-editable{cursor:text}.jc-cell.is-editable:hover{box-shadow:inset 0 0 0 1px var(--guinda)}.svp-jc-table .jc-cell:focus-visible,.svp-jc-table .jc-ret:focus-visible{outline:2px solid #456bc0;outline-offset:-2px}.svp-jc-table .jc-cell.is-locked{background:var(--surface-2);color:var(--ink-3)}.svp-jc-table .jc-cell.is-editing{box-shadow:inset 0 0 0 2px var(--guinda);padding:0 3px}.jc-cell input{width:100%;min-width:76px;border:0;outline:0;background:transparent;text-align:right;font:inherit;font-weight:800;color:var(--ink);padding:0 5px;height:30px}.svp-jc-table .jc-cell.is-saving{color:var(--ink-3)}.svp-jc-table .jc-cell.is-ok{animation:jc-ok 1.4s ease-out}.svp-jc-table .jc-cell.is-error{background:#fce8ed;color:#99002d;box-shadow:inset 0 0 0 1px #d11f3a}.jc-check{margin-left:4px;color:#0E6B41;font-weight:900}.svp-jc-table .jc-ret{cursor:pointer;color:#b4152b;font-weight:800}.svp-jc-table .jc-ret.jc-zero{color:var(--ink-3);font-weight:600}.svp-jc-table .jc-ret.is-open{box-shadow:inset 0 0 0 2px var(--guinda)}.jc-count{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:#fce8ed;color:#99002d;font-size:11px;font-weight:900}.svp-jc-table .jc-center{text-align:center}.jc-center input{width:18px;height:18px;accent-color:#910022;margin:0;vertical-align:middle}@keyframes jc-ok{0%{background:#cdeedb}100%{background:#fff}}
+.svp-jc-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink-2);margin:10px 0}.svp-jc-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}.svp-jc-status{min-height:20px;font-size:12.5px;margin:8px 0;color:var(--ink-3)}.svp-jc-status.is-error{color:#99002d;font-weight:800}
+.svp-jc-wd{margin-top:14px;background:#fff;border-radius:16px;box-shadow:var(--neo-sm);padding:14px 16px}.svp-jc-wd header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px}.svp-jc-wd h3{margin:0;font-size:15px;outline:0}.svp-jc-wd header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-wrow{display:grid;grid-template-columns:150px 130px 150px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hairline);font-size:13px}.svp-jc-wrow.is-head{font-size:11.5px;font-weight:800;color:var(--ink-3);padding-top:0}.svp-jc-wrow .jc-amount{text-align:right;font-weight:800}.svp-jc-wrow input,.svp-jc-wrow select{width:100%;min-height:38px;border:1px solid var(--hairline-strong);border-radius:10px;padding:0 9px;background:#fff;color:var(--ink);font-size:13px}.svp-jc-wrow input[inputmode]{text-align:right}.svp-jc-wrow.is-error input,.svp-jc-wrow.is-error select{border-color:#d11f3a;background:#fff6f8}.svp-jc-wrow.is-ok input,.svp-jc-wrow.is-ok select{animation:jc-ok 1.4s ease-out}.svp-jc-wrow.is-saving{opacity:.6}.jc-pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:3px}.jc-pill.is-neutral{background:var(--surface-2);color:var(--ink-2)}.jc-pill.is-danger{background:#fce8ed;color:#99002d}.jc-pill.is-warn{background:#FDF2DC;color:#805600}.jc-wmsg{grid-column:1/-1;font-size:12px;color:#99002d;font-weight:800}.jc-wnote{grid-column:1/-1;font-size:12px;color:var(--ink-3)}
+@container savings-panel (max-width:600px){.svp-jc-wrow{grid-template-columns:1fr 1fr}.svp-jc-wrow.is-head{display:none}.svp-jc-scroll{max-height:65vh;scroll-padding-left:200px}.svp-jc-table .jc-folio{width:52px;min-width:52px;padding:0 6px}.svp-jc-table .jc-name{left:52px;min-width:124px;max-width:124px;padding:0 6px}}`;
+
+ function Cell({pid,col,label,value,format,locked,editable,editing,draft,st,act}){
+  const shown=st&&(st.s==='saving'||st.s==='error')?st.value:value;
+  let cls='jc-cell';
+  if(locked)cls+=' is-locked';else if(editable)cls+=' is-editable';
+  if(st)cls+=' is-'+st.s;
+  if(editing)cls+=' is-editing';
+  if(!locked&&typeof shown==='number'&&shown<0)cls+=' is-negative';
+  if(!locked&&shown===0&&!editing&&!st)cls+=' jc-zero';
+  if(editing)return h('td',{className:cls,'data-cell':pid+'|'+col},h('input',{autoFocus:true,inputMode:'decimal',autoComplete:'off','aria-label':label,value:draft,
+   onFocus:e=>act.current.focused(e.target),onChange:e=>act.current.change(e.target.value),onKeyDown:e=>act.current.key(e),onBlur:()=>act.current.blur(pid,col)}));
+  return h('td',{className:cls,'data-cell':pid+'|'+col,tabIndex:editable?0:undefined,'aria-label':editable?label:undefined,
+   title:st&&st.s==='error'?st.msg:locked?'No le corresponde por su proceso':undefined,
+   onClick:editable?()=>act.current.start(pid,col):undefined,
+   onKeyDown:editable?e=>{if(e.key==='Enter'||e.key==='F2'){e.preventDefault();act.current.start(pid,col);}else if(/^[0-9.]$/.test(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();act.current.start(pid,col,e.key);}}:undefined},
+   locked?'—':typeof shown==='number'?format(shown):String(shown),st&&st.s==='ok'&&h('span',{className:'jc-check','aria-hidden':true},'✓'));
+ }
+ const Row=memo(function Row({p,dates,labels,rules,canEdit,editCol,draft,st,count,open,act}){
+  const process=PROCESS[p.proceso];
+  return h('tr',{'data-pid':p.pid},
+   h('th',{scope:'row',className:'jc-folio'},p.folio),
+   h('td',{className:'jc-name',title:p.nombre},p.nombre),
+   h('td',{className:'jc-txt'},p.proceso||'—'),
+   h('td',{className:'jc-txt'},p.categoria||'—'),
+   h('td',{className:'jc-strong'+(p.saldo<0?' is-negative':'')},money(p.saldo)),
+   h(Cell,{pid:p.pid,col:'inicial',label:'Saldo inicial de '+p.nombre,value:p.inicial,format:money,editable:canEdit,editing:editCol==='inicial',draft,st:st&&st.inicial,act}),
+   dates.map(d=>{const v=Number(p.celdas&&p.celdas[d])||0,locked=!!process&&!!rules[d]&&rules[d][process]!==true&&v===0;
+    return h(Cell,{key:d,pid:p.pid,col:d,label:labels[d]+' de '+p.nombre,value:v,format:plain,locked,editable:canEdit&&!locked,editing:editCol===d,draft,st:st&&st[d],act});}),
+   h('td',{className:'jc-ret'+(open?' is-open':'')+(p.retiros?'':' jc-zero'),tabIndex:0,role:'button','aria-expanded':open,'aria-label':'Retiros de '+p.nombre+': '+count,
+    onClick:()=>act.current.toggle(p.pid),onKeyDown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act.current.toggle(p.pid);}}},
+    p.retiros?money(-p.retiros):money(0),count>0&&h('span',{className:'jc-count'},count)),
+   h('td',{className:p.ajustes<0?'is-negative':p.ajustes===0?'jc-zero':''},money(p.ajustes)),
+   h('td',{className:'jc-center'},h('input',{type:'checkbox',checked:!!p.reviewed,disabled:!canEdit||!!(st&&st.reviewed),'aria-label':'Revisado: '+p.nombre,onChange:e=>act.current.review(p.pid,e.target.checked)})));
+ });
+
+ function WithdrawalRow({w,editable,today,onSave}){
+  // The row always compares against the latest server values (wRef). A save requested while another
+  // one of this row is in flight runs right after it, and server answers never overwrite newer typing.
+  const wRef=useRef(w);wRef.current=w;
+  const fromServer=()=>{const v=wRef.current;return {fecha:v?v.fecha||'':'',monto:v?String(v.monto):'',categoria:v?(v.categoria==null?'':v.categoria):'Parcial'};};
+  const same=(a,b)=>!!a&&!!b&&a.fecha===b.fecha&&a.monto===b.monto&&a.categoria===b.categoria;
+  const [d,setD]=useState(fromServer),[st,setSt]=useState(null);
+  const busy=useRef(false),queued=useRef(null),shown=useRef(fromServer()),sent=useRef(null),timer=useRef(null);
+  const signature=w?[w.ref,w.fecha,w.monto,w.categoria].join('|'):'new';
+  useEffect(()=>{const next=fromServer();setD(cur=>same(cur,shown.current)||same(cur,sent.current)?next:cur);shown.current=next;},[signature]);
+  useEffect(()=>()=>clearTimeout(timer.current),[]);
+  async function save(x,quiet){
+   if(busy.current){queued.current={x,quiet};return;}
+   const v=wRef.current;if(same(x,fromServer()))return;
+   if(!v&&(!x.fecha||!x.monto.trim())){if(!quiet&&(x.fecha||x.monto.trim()))setSt({s:'error',msg:'Escribe la fecha y el importe.'});return;}
+   const amount=parseAmount(x.monto);
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(x.fecha)||x.fecha>today||x.fecha<'2000-01-01'){setSt({s:'error',msg:'Fecha no válida.'});return;}
+   if(amount===undefined||!x.monto.trim()){setSt({s:'error',msg:'Importe no válido.'});return;}
+   if(!v&&amount===0){setSt({s:'error',msg:'Escribe un importe mayor a cero.'});return;}
+   busy.current=true;sent.current=x;setSt({s:'saving'});
+   try{
+    await onSave({ref:v?v.ref:null,date:x.fecha,amount,category:x.categoria===''?null:x.categoria});
+    setSt({s:'ok'});if(!v)setD(cur=>same(cur,x)?fromServer():cur);clearTimeout(timer.current);timer.current=setTimeout(()=>setSt(s=>s&&s.s==='ok'?null:s),1400);
+   }catch(error){setSt({s:'error',msg:repo().explainEdit(error)});}
+   finally{busy.current=false;const next=queued.current;queued.current=null;if(next)save(next.x,next.quiet);}
+  }
+  const applies=w&&APPLIES[w.aplica];
+  if(w&&!editable)return h('div',{className:'svp-jc-wrow','data-withdrawal':w.ref},h('span',null,dmy(w.fecha)),h('span',{className:'jc-amount'},money(w.monto)),h('span',null,w.categoria||'Sin tipo'),
+   h('span',null,h('span',null,(w.estado||'Sin estado')+' · '+(ORIGIN[w.origen]||'')),h('br'),applies&&h('span',{className:'jc-pill '+applies[1]},applies[0])));
+  const options=['',...TYPES];if(d.categoria&&!options.includes(d.categoria))options.push(d.categoria);
+  const keys=e=>{if(e.key==='Enter'){e.preventDefault();save(d,false);}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();queued.current=null;setD(fromServer());setSt(null);}};
+  return h('div',{className:'svp-jc-wrow'+(st?' is-'+st.s:''),'data-withdrawal':w?w.ref:'new',onBlur:e=>{if(!e.currentTarget.contains(e.relatedTarget))save(d,true);}},
+   h('input',{type:'date',value:d.fecha,max:today,'aria-label':w?'Fecha del retiro':'Fecha del nuevo retiro',onKeyDown:keys,onChange:e=>{setD({...d,fecha:e.target.value});if(st&&st.s==='error')setSt(null);}}),
+   h('input',{inputMode:'decimal',autoComplete:'off',value:d.monto,placeholder:w?'':'Importe','aria-label':w?'Importe del retiro':'Importe del nuevo retiro',onKeyDown:keys,onChange:e=>{setD({...d,monto:e.target.value});if(st&&st.s==='error')setSt(null);}}),
+   h('select',{value:d.categoria,'aria-label':'Tipo de retiro',onKeyDown:keys,onChange:e=>{const x={...d,categoria:e.target.value};setD(x);if(w)save(x,false);}},options.map(o=>h('option',{key:o,value:o},o||'Sin tipo'))),
+   w?h('span',null,h('span',null,(w.estado||'Sin estado')+' · '+(ORIGIN[w.origen]||'')),h('br'),applies&&h('span',{className:'jc-pill '+applies[1]},applies[0]))
+    :h('span',{className:'jc-wnote'},'Nuevo retiro: escribe fecha e importe y presiona Enter.'),
+   st&&st.s==='error'&&h('span',{className:'jc-wmsg',role:'alert'},st.msg));
+ }
+ function Withdrawals({person,rows,canEdit,today,onSave,onClose}){
+  const title=useRef(null);
+  useEffect(()=>{title.current&&title.current.focus();},[person.pid]);
+  return h('section',{className:'svp-jc-wd','aria-label':'Retiros de '+person.nombre,'data-jc-withdrawals':person.pid},
+   h('header',null,h('div',null,h('h3',{ref:title,tabIndex:-1},'Retiros · '+person.folio+' '+person.nombre),
+     h('p',null,rows.length+' retiro(s) · restado en la columna Retiros: '+money(person.retiros))),
+    h('button',{type:'button',className:'svp-btn',onClick:onClose},'Cerrar')),
+   h('div',{className:'svp-jc-wrow is-head'},h('span',null,'Fecha'),h('span',{style:{textAlign:'right'}},'Importe'),h('span',null,'Tipo'),h('span',null,'Estado / dónde se descuenta')),
+   rows.map(w=>h(WithdrawalRow,{key:w.ref,w,editable:canEdit&&w.editable===true,today,onSave})),
+   !rows.length&&h('p',{className:'svp-note'},'Sin retiros registrados.'),
+   canEdit&&h(WithdrawalRow,{key:'new',w:null,editable:true,today,onSave}),
+   canEdit&&h('p',{className:'svp-note'},'Se guarda al presionar Enter o al salir de la fila. Un importe de $0 quita un retiro duplicado. Los retiros sin entregar solo se consultan.'));
+ }
+
+ function SavingsJcGrid(){
+  const [load,setLoad]=useState({loading:true}),[attempt,setAttempt]=useState(0);
+  const [people,setPeople]=useState([]),[withdrawals,setWithdrawals]=useState(()=>new Map()),[effect,setEffect]=useState(0);
+  const [search,setSearch]=useState(''),[process,setProcess]=useState('all');
+  const [editing,setEditing]=useState(null),[draft,setDraft]=useState(''),[status,setStatus]=useState({}),[openPid,setOpenPid]=useState(null);
+  const [notice,setNotice]=useState(null),[download,setDownload]=useState({busy:false,error:''});
+  const editingRef=useRef(null),draftRef=useRef(''),selectAll=useRef(true),focusAfter=useRef(null),peopleRef=useRef(people),statusRef=useRef(status),visibleRef=useRef([]);
+  const queues=useRef(new Map()),timers=useRef(new Set()),downloadRef=useRef(null),act=useRef({});
+  peopleRef.current=people;statusRef.current=status;
+  const meta=load.data,dates=meta?meta.dates:[],rules=meta?meta.date_rules||{}:{},canEdit=!!(meta&&meta.can_edit),today=meta?meta.today:'';
+  useEffect(()=>()=>{timers.current.forEach(clearTimeout);if(downloadRef.current)downloadRef.current.abort();},[]);
+  useEffect(()=>{
+   const controller=new AbortController();setLoad(previous=>({...previous,loading:true,error:null}));
+   repo().grid(controller.signal).then(data=>{
+    if(controller.signal.aborted)return;
+    const map=new Map();(data.withdrawals||[]).forEach(w=>{if(!map.has(w.pid))map.set(w.pid,[]);map.get(w.pid).push(w);});
+    editingRef.current=null;setEditing(null);setStatus({});setNotice(null);
+    setPeople([...(data.people||[])].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')||String(a.folio).localeCompare(String(b.folio))));
+    setWithdrawals(map);setEffect(Number(data.capture_effect)||0);setLoad({data,loading:false});
+   }).catch(error=>{if(!controller.signal.aborted&&error.name!=='AbortError')setLoad(previous=>({...previous,loading:false,error:error.message==='SAVINGS_REPORT_DENIED'?'No tienes permiso para ver el Reporte JC.':'No se pudo cargar el Reporte JC. Intenta nuevamente.'}));});
+   return()=>controller.abort();
+  },[attempt]);
+  const labels=useMemo(()=>{const years=new Set(dates.map(d=>d.slice(0,4)));const out={};dates.forEach(d=>{out[d]=d.slice(8,10)+'-'+d.slice(5,7)+(years.size>1?'-'+d.slice(2,4):'');});return out;},[dates]);
+  const processes=useMemo(()=>[...new Set(people.map(p=>p.proceso==null?'':String(p.proceso)))].sort(),[people]);
+  const visible=useMemo(()=>{const q=norm(search).trim();return people.filter(p=>(process==='all'||String(p.proceso==null?'':p.proceso)===process)&&(!q||norm(p.folio).includes(q)||norm(p.nombre).includes(q)));},[people,search,process]);
+  visibleRef.current=visible;
+  const totals=useMemo(()=>{const t={saldo:0,inicial:0,retiros:0,ajustes:0,dates:{}};visible.forEach(p=>{t.saldo+=Number(p.saldo)||0;t.inicial+=Number(p.inicial)||0;t.retiros+=Number(p.retiros)||0;t.ajustes+=Number(p.ajustes)||0;dates.forEach(d=>{t.dates[d]=(t.dates[d]||0)+(Number(p.celdas&&p.celdas[d])||0);});});
+   const r=x=>Math.round(x*100)/100;t.saldo=r(t.saldo);t.inicial=r(t.inicial);t.retiros=r(t.retiros);t.ajustes=r(t.ajustes);dates.forEach(d=>{t.dates[d]=r(t.dates[d]);});return t;},[visible,dates]);
+  const programTotal=useMemo(()=>Math.round(people.reduce((a,p)=>a+(Number(p.saldo)||0),0)*100)/100,[people]);
+  const reviewed=useMemo(()=>people.filter(p=>p.reviewed).length,[people]);
+  useEffect(()=>{if(editing||!focusAfter.current)return;const el=document.querySelector('[data-cell="'+focusAfter.current+'"]');focusAfter.current=null;if(el)el.focus();},[editing]);
+
+  function later(f,ms){const t=setTimeout(()=>{timers.current.delete(t);f();},ms);timers.current.add(t);}
+  function setCell(pid,col,value){setStatus(s=>{const row={...(s[pid]||{})};if(value)row[col]=value;else delete row[col];return {...s,[pid]:row};});}
+  function enqueue(pid,task){const previous=queues.current.get(pid)||Promise.resolve();const next=previous.catch(()=>{}).then(task);queues.current.set(pid,next);const done=()=>{if(queues.current.get(pid)===next)queues.current.delete(pid);};next.then(done,done);return next;}
+  function apply(result){
+   if(!result||!result.person)return;const p=result.person;
+   setPeople(list=>list.map(x=>x.pid===p.pid?p:x));
+   setWithdrawals(map=>{const next=new Map(map);next.set(p.pid,result.withdrawals||[]);return next;});
+   if(result.capture_effect!=null)setEffect(Number(result.capture_effect)||0);
+  }
+  const person=pid=>peopleRef.current.find(p=>p.pid===pid);
+  const lockedCell=(p,col)=>{if(col==='inicial')return false;const pr=PROCESS[p.proceso],r=rules[col];return !!pr&&!!r&&r[pr]!==true&&!(Number(p.celdas&&p.celdas[col])||0);};
+  const editableCell=(p,col)=>canEdit&&!lockedCell(p,col);
+  function shownValue(p,col){const st=(statusRef.current[p.pid]||{})[col];if(st&&st.s==='saving')return st.value;return col==='inicial'?Number(p.inicial)||0:Number(p.celdas&&p.celdas[col])||0;}
+  const where=(p,col)=>'Folio '+p.folio+' · '+(col==='inicial'?'Saldo inicial':labels[col]);
+  function begin(cell,text,select){editingRef.current=cell;draftRef.current=text;selectAll.current=select;setEditing(cell);setDraft(text);}
+  function neighbor(cell,move){
+   const cols=['inicial',...dates],rows=visibleRef.current,ri=rows.findIndex(p=>p.pid===cell.pid);if(ri<0)return null;
+   if(move==='right'||move==='left'){const step=move==='right'?1:-1;for(let ci=cols.indexOf(cell.col)+step;ci>=0&&ci<cols.length;ci+=step)if(editableCell(rows[ri],cols[ci]))return {pid:cell.pid,col:cols[ci]};return null;}
+   const step=move==='down'?1:-1;for(let r=ri+step;r>=0&&r<rows.length;r+=step)if(editableCell(rows[r],cell.col))return {pid:rows[r].pid,col:cell.col};return null;
+  }
+  function save(p,col,amount){
+   setCell(p.pid,col,{s:'saving',value:amount});const key=uuid(),started=performance.now();
+   enqueue(p.pid,()=>col==='inicial'?repo().saveOpening({pid:p.pid,amount,key}):repo().saveCell({pid:p.pid,date:col,amount,key})).then(result=>{
+    apply(result);setCell(p.pid,col,{s:'ok'});setNotice({kind:'ok',text:'Guardado · '+((performance.now()-started)/1000).toFixed(1)+' s'});
+    later(()=>setStatus(s=>s[p.pid]&&s[p.pid][col]&&s[p.pid][col].s==='ok'?(()=>{const row={...s[p.pid]};delete row[col];return {...s,[p.pid]:row};})():s),1400);
+   }).catch(error=>{const msg=repo().explainEdit(error);setCell(p.pid,col,{s:'error',value:amount,msg});setNotice({kind:'error',text:where(p,col)+': '+msg});});
+  }
+  function commit(move){
+   const cell=editingRef.current;if(!cell)return;const text=draftRef.current,p=person(cell.pid);
+   const next=move?neighbor(cell,move):null;
+   if(next){const np=person(next.pid);begin(next,String(shownValue(np,next.col)),true);}else{editingRef.current=null;setEditing(null);if(move)focusAfter.current=cell.pid+'|'+cell.col;}
+   if(!p)return;
+   const amount=parseAmount(text),previous=(statusRef.current[p.pid]||{})[cell.col];
+   if(amount===undefined){setCell(p.pid,cell.col,{s:'error',value:text,msg:'Importe no válido.'});setNotice({kind:'error',text:where(p,cell.col)+': importe no válido. Usa números positivos con hasta 2 decimales.'});return;}
+   const server=cell.col==='inicial'?Number(p.inicial)||0:Number(p.celdas&&p.celdas[cell.col])||0;
+   if(previous&&previous.s==='error'&&amount===server){setCell(p.pid,cell.col,null);return;}
+   if(amount===shownValue(p,cell.col)&&!(previous&&previous.s==='error'))return;
+   save(p,cell.col,amount);
+  }
+  function saveWithdrawal(pid,command){
+   const started=performance.now(),p=person(pid);
+   return enqueue(pid,()=>repo().saveWithdrawal({pid,...command,key:uuid()})).then(result=>{apply(result);setNotice({kind:'ok',text:'Guardado · '+((performance.now()-started)/1000).toFixed(1)+' s'});return result;},
+    error=>{setNotice({kind:'error',text:'Retiro de '+(p?p.nombre:'')+': '+repo().explainEdit(error)});throw error;});
+  }
+  act.current={
+   start(pid,col,typed){const p=person(pid);if(!p||!editableCell(p,col))return;if(editingRef.current)commit(null);begin({pid,col},typed!=null?typed:String(shownValue(p,col)),typed==null);},
+   change(value){draftRef.current=value;setDraft(value);},
+   focused(input){if(selectAll.current)input.select();else{const n=input.value.length;input.setSelectionRange(n,n);}},
+   key(e){if(e.key==='Enter'){e.preventDefault();commit(e.shiftKey?'up':'down');}else if(e.key==='Tab'){e.preventDefault();commit(e.shiftKey?'left':'right');}
+    else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();const cell=editingRef.current;editingRef.current=null;if(cell)focusAfter.current=cell.pid+'|'+cell.col;setEditing(null);}},
+   blur(pid,col){const cell=editingRef.current;if(cell&&cell.pid===pid&&cell.col===col)commit(null);},
+   toggle(pid){setOpenPid(current=>current===pid?null:pid);},
+   review(pid,checked){
+    const p=person(pid);if(!p||!canEdit)return;
+    setPeople(list=>list.map(x=>x.pid===pid?{...x,reviewed:checked}:x));setCell(pid,'reviewed',{s:'saving'});
+    enqueue(pid,()=>repo().setReviewed({pid,reviewed:checked,key:uuid()})).then(()=>setCell(pid,'reviewed',null),error=>{
+     setPeople(list=>list.map(x=>x.pid===pid?{...x,reviewed:!checked}:x));setCell(pid,'reviewed',null);setNotice({kind:'error',text:'Revisado de '+p.nombre+': '+repo().explainEdit(error)});});
+   }
+  };
+  async function downloadExcel(){
+   if(downloadRef.current)return;const controller=new AbortController();downloadRef.current=controller;setDownload({busy:true,error:''});
+   try{await repo().download(controller.signal);if(!controller.signal.aborted)setDownload({busy:false,error:''});}
+   catch(error){if(!controller.signal.aborted)setDownload({busy:false,error:repo().explain(error)});}
+   finally{downloadRef.current=null;}
+  }
+  const open=openPid&&people.find(p=>p.pid===openPid);
+  return h('section',{className:'svp-jc','aria-label':'Reporte JC','data-savings-jc-grid':true},h('style',null,css),
+   h(window.SavingsPanelVisual.Titulo,{sub:canEdit?'Toca una celda y escribe el importe. Enter guarda y baja; Tab guarda y avanza; Esc cancela.':'Consulta de la hoja «Ahorro» del Reporte JC.'},'Reporte JC'),
+   load.error&&h('div',{role:'alert',className:'svp-error'},load.error,' ',h('button',{type:'button',className:'svp-btn',onClick:()=>setAttempt(v=>v+1)},'Reintentar')),
+   !meta&&load.loading&&h('p',{role:'status',className:'svp-note'},'Cargando Reporte JC…'),
+   meta&&h(React.Fragment,null,
+    h('div',{className:'svp-jc-kpis'},
+     h('div',{className:'svp-jc-kpi'},h('small',null,'Saldo del programa'),h('b',{'data-jc-kpi':'total',className:programTotal<0?'is-negative':''},money(programTotal))),
+     h('div',{className:'svp-jc-kpi'},h('small',null,'Cambio por capturas'),h('b',{'data-jc-kpi':'effect',style:effect<0?{color:'#b4152b'}:undefined},money(effect))),
+     h('div',{className:'svp-jc-kpi'},h('small',null,'Ahorradores revisados'),h('b',{'data-jc-kpi':'reviewed'},reviewed+' de '+people.length))),
+    h('div',{className:'svp-jc-tools'},
+     h('label',{className:'svp-search'},h(window.Icon,{name:'search',size:18}),h('input',{'aria-label':'Buscar por folio o nombre',placeholder:'Buscar folio o nombre',value:search,onChange:e=>setSearch(e.target.value)})),
+     h('select',{'aria-label':'Proceso',value:process,onChange:e=>setProcess(e.target.value)},h('option',{value:'all'},'Todos los procesos'),processes.map(v=>h('option',{key:v,value:v},v===''?'Sin proceso':v==='JUB'?'JUB':'Proceso '+v))),
+     h('button',{type:'button',className:'svp-btn',disabled:load.loading,onClick:()=>setAttempt(v=>v+1)},load.loading?'Actualizando…':'Actualizar'),
+     h('button',{type:'button',className:'svp-btn outline','data-savings-jc-report':true,disabled:download.busy,'aria-busy':download.busy,onClick:downloadExcel},download.busy?'Generando…':'Descargar Excel')),
+    download.error&&h('p',{role:'alert',className:'svp-error'},download.error),
+    h('div',{className:'svp-jc-status'+(notice&&notice.kind==='error'?' is-error':''),role:notice&&notice.kind==='error'?'alert':'status'},notice?notice.text:''),
+    h('div',{className:'svp-jc-scroll'},h('table',{className:'svp-jc-table'},
+     h('thead',null,h('tr',null,h('th',{className:'jc-folio',scope:'col'},'Folio'),h('th',{className:'jc-name',scope:'col'},'Nombre'),h('th',{className:'jc-txt',scope:'col'},'Proceso'),h('th',{className:'jc-txt',scope:'col'},'Tipo'),
+      h('th',{scope:'col'},'Saldo (HOY)'),h('th',{scope:'col'},'Saldo inicial'),dates.map(d=>h('th',{key:d,scope:'col',title:dmy(d)},labels[d])),h('th',{scope:'col'},'Retiros'),h('th',{scope:'col'},'Ajustes'),h('th',{scope:'col',className:'jc-center'},'Revisado'))),
+     h('tbody',null,visible.map(p=>h(Row,{key:p.pid,p,dates,labels,rules,canEdit,editCol:editing&&editing.pid===p.pid?editing.col:null,draft:editing&&editing.pid===p.pid?draft:undefined,
+       st:status[p.pid],count:(withdrawals.get(p.pid)||[]).length,open:openPid===p.pid,act})),
+      !visible.length&&h('tr',null,h('td',{colSpan:dates.length+9,className:'jc-txt'},'Sin coincidencias.'))),
+     h('tfoot',null,h('tr',null,h('th',{className:'jc-folio',scope:'row'},'Totales'),h('td',{className:'jc-name'},visible.length+' persona(s)'),h('td',null),h('td',null),
+      h('td',{className:totals.saldo<0?'is-negative':''},money(totals.saldo)),h('td',null,money(totals.inicial)),dates.map(d=>h('td',{key:d},plain(totals.dates[d]))),
+      h('td',{className:'is-negative'},totals.retiros?money(-totals.retiros):money(0)),h('td',null,money(totals.ajustes)),h('td',{className:'jc-center'},visible.filter(p=>p.reviewed).length))))),
+    h('div',{className:'svp-jc-legend'},h('span',null,h('i',{style:{background:'#e3e7ee',border:'1px solid var(--hairline-strong)'}}),'No le corresponde por su proceso'),h('span',null,h('i',{style:{background:'#b4152b'}}),'Saldo negativo'),h('span',null,h('span',{className:'jc-count',style:{marginLeft:0,marginRight:5}},'N'),'Retiros registrados (toca la celda para verlos)')),
+    open&&h(Withdrawals,{key:open.pid,person:open,rows:withdrawals.get(open.pid)||[],canEdit,today,onSave:c=>saveWithdrawal(open.pid,c),onClose:()=>{const pid=openPid;setOpenPid(null);focusAfter.current=null;const el=document.querySelector('tr[data-pid="'+pid+'"] .jc-ret');if(el)el.focus();}})));
+ }
+ window.SavingsJcGrid=SavingsJcGrid;
+})();

@@ -54,7 +54,7 @@ async function main(){try{
  for(const width of [390,1440]){
   stage='mount_'+width;const {context,page}=await mount(width),checks=[];
   try{
-   assert.deepEqual(await page.getByRole('tab').allTextContents(),['Resumen','Personas','Atención','Programa','Reporte RH','Historial']);assert.equal(await page.evaluate(()=>qaCalls.filter(c=>c.name==='get_admin_savings_withdrawal_history'||c.name==='document_generation_command'||c.name==='get_admin_savings_workspace_person').length),0);
+   assert.deepEqual(await page.getByRole('tab').allTextContents(),['Resumen','Personas','Atención','Programa','Reporte RH','Historial','Reporte JC']);assert.equal(await page.evaluate(()=>qaCalls.filter(c=>c.name==='get_admin_savings_withdrawal_history'||c.name==='document_generation_command'||c.name==='get_admin_savings_workspace_person').length),0);
    for(const name of ['Personas','Atención','Programa','Reporte RH','Resumen']){await tab(page,name).click();assert.equal(await tab(page,name).getAttribute('aria-selected'),'true');}
    assert.equal(await page.evaluate(()=>qaCalls.filter(c=>c.name==='get_admin_savings_withdrawal_history').length),0);checks.push('All five existing tabs/order/controls preserved; history/detail/document reads lazy');
    stage='first_page_'+width;await openHistory(page);assert.equal(await rows(page).count(),20);assert.deepEqual(await page.evaluate(()=>qaCalls.filter(c=>c.name==='get_admin_savings_withdrawal_history').at(-1).args),{p_search:'',p_status:'all',p_offset:0,p_limit:20});assert.equal(await page.evaluate(()=>qaCalls.filter(c=>c.name==='document_generation_command'||c.name==='get_admin_savings_workspace_person').length),0);

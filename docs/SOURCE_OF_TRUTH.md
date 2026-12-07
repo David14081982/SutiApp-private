@@ -1,5 +1,15 @@
 # Fuentes de verdad
 
+## Reporte JC editable — preparado 2026-12-07 (sin publicar)
+
+La captura de la pestaña «Reporte JC» es el valor definitivo de cada celda (saldo inicial, fecha,
+retiro). Se guarda en `savings_jc_captures` / `savings_jc_withdrawal_entries` (append-only; la última
+fila por celda manda) y se materializa como movimiento del ledger `savings_transactions`, que sigue
+siendo la única autoridad del saldo. Todas las vistas de Ahorro (JC, Excel, Resumen, Personas,
+Historial, conciliación, RH y app del afiliado) leen ese resultado. Revisado:
+`savings_jc_review_events` (sin efecto financiero). El snapshot de certificación y la evidencia
+importada quedan como antecedente oculto, nunca editado.
+
 ## Reporte JC de Ahorro — publicado 2026-11-27
 
 `get_admin_savings_jc_report` → Edge `savings-jc-report` → `SavingsJcRepository` → botón

@@ -1,5 +1,11 @@
 # Bitácora de agentes
 
+## H-SAVINGS-JC-AMOUNT-HISTORY-001 — 2026-12-03 — PASS
+
+Reporte JC de Admin > Ahorro incorpora «Monto a Ahorrar», con historial completo confirmado por el propietario: cinco columnas del ejemplo, altas históricas, cambios y planes canónicos con procedencia en notas de celda. 862 filas, cobertura de las 408 personas del reporte, 417 folios identificados y cuatro registros sin folio preservados explícitamente. No infiere pagos, saldos, fechas ni montos anteriores ausentes. La continuidad de certificación se distingue de un cambio nuevo.
+
+RPC aditiva `get_admin_savings_jc_amount_report()` instalada (20261203000100); Edge `savings-jc-report` v2 ACTIVE/JWT. Ocho tablas financieras conservan conteos y huellas, 157 funciones previas idénticas. PostgreSQL aislado y recovery PASS; descarga real desde el botón PASS; 11,549 celdas previas comparadas sin cambios de valores/fórmulas/estilos, salvo hora de generación. Pantalla, bundle, Google y columna F intactos. Código en checkout aislado `feat/jc-amount-history`; no se integra el workspace principal sucio ni se fuerza una publicación Pages innecesaria. [Auditoría y evidencia](audits/H-SAVINGS-JC-AMOUNT-HISTORY-001.md).
+
 ## H-SAVINGS-JC-REPORT-001 - 2026-11-27 - PASS
 
 Botón «Reporte JC» junto a Historial en Admin › Ahorro: descarga el Excel de Ahorro (saldo inicial

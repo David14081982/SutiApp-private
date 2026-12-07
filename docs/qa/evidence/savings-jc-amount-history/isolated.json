@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "checks": [
+    "Existing report payload is identical; exact TEXT folios and all-person coverage",
+    "Initial rate/date preserved, unaccepted proposals ignored, accepted correction used",
+    "Zero, missing date/amount and original TRUE/FALSE/guion are not inferred",
+    "Certified continuity is not a new change; next plan has prior amount and future status",
+    "Backend permission, NULL identity, function grants and hard identity mismatch denial",
+    "Previous workbook sheets unchanged; fifth column/status, native dates/money, notes and filters survive XLSX roundtrip",
+    "Malformed export contracts fail; Excel strings never become formulas",
+    "Recovery drops only new RPC and preserves old function definition and every business row"
+  ],
+  "productionMutations": 0
+}

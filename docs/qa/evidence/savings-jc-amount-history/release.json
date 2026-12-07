@@ -1,0 +1,84 @@
+{
+  "preview": {
+    "at": "2026-12-03T23:49:16.501Z",
+    "status": "PASS",
+    "rows": 862,
+    "folios": 418,
+    "people": 408,
+    "historical": 470,
+    "plans": 392,
+    "missing": 0,
+    "nullDates": 0,
+    "nullNewAmount": 3,
+    "financialWrites": 0,
+    "previewSha256": "45f54dd665336a3adee882792e997aa74dff3a423c1ec89bf495c3cd68340865"
+  },
+  "edge-compile": {
+    "at": "2026-12-03T23:49:37.880Z",
+    "status": "PASS",
+    "sourceSha256": "3d421eaf261b54131602a9dbc8ec88bd974f0999c2598dd0ffa5e494deab041d"
+  },
+  "db-apply": {
+    "at": "2026-12-03T23:50:54.653Z",
+    "status": "PASS",
+    "migrationSha256": "fe823cae2317028349e8b2e791799a0148a2a1c8030493e1669408713345a86c",
+    "unchangedTables": [
+      {
+        "n": 408,
+        "hash": "b404f3386ec5aac54c19bccd12b33d13",
+        "relation": "savings_participants"
+      },
+      {
+        "n": 410,
+        "hash": "f53d5897b77936abc77e0e7c83813700",
+        "relation": "savings_enrollments"
+      },
+      {
+        "n": 392,
+        "hash": "dfb5f146fc4513cbd3a0ca7218fdf26f",
+        "relation": "savings_contribution_plans"
+      },
+      {
+        "n": 86,
+        "hash": "fbafdc3dc403538b1d12ab5e092d19c9",
+        "relation": "savings_requests"
+      },
+      {
+        "n": 1425,
+        "hash": "d31962d5fe350588ce2bb94d8e8aec66",
+        "relation": "savings_review_records"
+      },
+      {
+        "n": 328,
+        "hash": "13f8c655ebc971fb5217af0c6ee52231",
+        "relation": "savings_balance_certifications"
+      },
+      {
+        "n": 2575,
+        "hash": "ad30a646e90a423edffffc65a7897948",
+        "relation": "savings_audit_events"
+      },
+      {
+        "n": 2570,
+        "hash": "c7b6be0d96aee63d4f1121ea651675b8",
+        "relation": "savings_transactions"
+      }
+    ],
+    "unchangedFunctions": 157
+  },
+  "db-verify": {
+    "at": "2026-12-03T23:51:09.970Z",
+    "status": "PASS",
+    "oldPayloadIdentical": true,
+    "historyRows": 862,
+    "anonymousDenied": true,
+    "acl": "{postgres=X/postgres,authenticated=X/postgres}"
+  },
+  "edge-deploy": {
+    "at": "2026-12-03T23:51:45.567Z",
+    "status": "PASS",
+    "sourceSha256": "3d421eaf261b54131602a9dbc8ec88bd974f0999c2598dd0ffa5e494deab041d",
+    "version": 2,
+    "verifyJwt": true
+  }
+}

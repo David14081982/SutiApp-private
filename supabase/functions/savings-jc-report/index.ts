@@ -14,6 +14,8 @@ type Person = { folio: string; nombre: string; proceso: string | null; categoria
   inicial: number; retiros: number; ajustes: number; celdas: Record<string, number> };
 type Withdrawal = { origen: string; folio: string; proceso: string | null; nombre: string; fecha: string;
   categoria: string | null; continua: string | null; monto: number | null; estado: string | null; aplica: string };
+type AmountHistory = { id: string; folio: string | null; fecha: string | null; actual: number | null;
+  nuevo: number | null; realizado: string | null; origen: string };
 
 const TIPO: Record<string, string> = { BASE: "Base", CONFIANZA: "Confianza", EVENTUALES: "Eventual",
   SUPLENTES_FIJOS: "Suplente fijo", SUPLENTES_VARIABLES: "Suplente variable", JUBILADOS_PENSIONADOS: "Jubilado/Pensionado" };
@@ -36,7 +38,7 @@ const iso = (v: unknown) => {
 const ddmmyyyy = (d: string) => d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4);
 function col(n: number) { let s = ""; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 
-function build(data: { today: string; generated_at: string; dates: string[]; people: Person[]; withdrawals: Withdrawal[] }) {
+function build(data: { today: string; generated_at: string; dates: string[]; people: Person[]; withdrawals: Withdrawal[]; amount_history: AmountHistory[] }) {
   const dates = data.dates.map(iso), today = iso(data.today);
   if (!dates.length || !Array.isArray(data.people) || !Array.isArray(data.withdrawals)) throw new ReportError("SAVINGS_JC_FILE_INVALID");
   if (data.people.length > 20000 || data.withdrawals.length > 20000) throw new ReportError("SAVINGS_JC_ROW_LIMIT");
@@ -188,6 +190,60 @@ function build(data: { today: string; generated_at: string; dates: string[]; peo
   const wn = wb.addWorksheet("Notas");
   notes.forEach(([text, bold], i) => { const cell = wn.getCell(i + 1, 1); cell.value = text; cell.font = { name: ARIAL, size: bold ? 11 : 10, bold }; });
   wn.getColumn(1).width = 140;
+
+  // Additive worksheet: the previous three sheets, calculations and styles stay intact.
+  if (!Array.isArray(data.amount_history) || data.amount_history.length > 50000)
+    throw new ReportError("SAVINGS_JC_AMOUNT_HISTORY_INVALID");
+  const ids = new Set<string>(), covered = new Set<string>();
+  const history = data.amount_history.map(h => {
+    if (!h || typeof h.id !== "string" || !h.id || ids.has(h.id) ||
+      (h.folio !== null && (typeof h.folio !== "string" || !h.folio)) ||
+      typeof h.origen !== "string" || !h.origen || (h.realizado !== null && typeof h.realizado !== "string"))
+      throw new ReportError("SAVINGS_JC_AMOUNT_HISTORY_INVALID");
+    ids.add(h.id); if (h.folio !== null) covered.add(h.folio);
+    if (h.fecha !== null) {
+      iso(h.fecha);
+      const date = new Date(h.fecha + "T00:00:00Z");
+      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== h.fecha)
+        throw new ReportError("SAVINGS_JC_AMOUNT_HISTORY_INVALID");
+    }
+    if (h.actual !== null) cents(h.actual);
+    if (h.nuevo !== null) cents(h.nuevo);
+    return h;
+  }).sort((a, b) => (a.folio ?? "zz").localeCompare(b.folio ?? "zz", "es", { numeric: true }) ||
+    (a.folio ?? "zz").localeCompare(b.folio ?? "zz") || (a.fecha || "9999").localeCompare(b.fecha || "9999") || a.id.localeCompare(b.id));
+  if (people.some(p => !covered.has(p.folio))) throw new ReportError("SAVINGS_JC_AMOUNT_HISTORY_INVALID");
+  const wh = wb.addWorksheet("Monto a Ahorrar", { views: [{ state: "frozen", xSplit: 1, ySplit: 1 }] });
+  wh.addRow(["Folio", "Fecha del cambio", "Monto Actual", "Nuevo Monto", "¿Cambio realizado?"]);
+  wh.getRow(1).height = 36;
+  wh.getRow(1).eachCell(cell => {
+    cell.font = { name: ARIAL, bold: true, size: 10 };
+    cell.fill = solid("FFD966");
+    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    cell.border = { bottom: { style: "medium", color: argb("BFBFBF") } };
+  });
+  wh.getCell("B1").note = "Historial completo: inicio del descuento en altas históricas, fecha registrada en cambios y fecha de vigencia en planes. Consulte la nota de cada fecha para conocer su origen. Un plan registrado de continuidad no implica un cambio de monto.";
+  wh.getCell("C1").note = "Monto anterior al cambio de esta fila, no el saldo acumulado ni necesariamente el monto vigente hoy. Sin dato significa que el origen no registra un monto anterior; no se sustituye por cero.";
+  wh.getCell("D1").note = "Aportación quincenal o mensual registrada para esta fecha. No demuestra que el descuento se haya pagado; los pagos registrados están en Ahorro.";
+  wh.getCell("E1").note = "Cambios históricos: indicador original TRUE/FALSE/guion. Alta inicial: inicio registrado. Plan registrado: continuidad al incorporarse a SutiApp, no un cambio nuevo. Programado: vigencia futura. Sin registro: no hay historial disponible. No se suman estas tarifas.";
+  history.forEach((h, i) => {
+    const row = wh.addRow([h.folio ?? "Sin folio", h.fecha === null ? "Sin dato" : new Date(h.fecha + "T00:00:00Z"),
+      h.actual === null ? "Sin dato" : cents(h.actual) / 100,
+      h.nuevo === null ? "Sin dato" : cents(h.nuevo) / 100, h.realizado ?? "Sin dato"]);
+    row.height = 21;
+    row.eachCell(cell => {
+      cell.font = { name: ARIAL, size: 10 };
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+      if (i % 2 === 1) cell.fill = solid("FFFBE6");
+    });
+    row.getCell(1).numFmt = "@";
+    row.getCell(2).numFmt = "d/m/yyyy";
+    row.getCell(2).note = h.origen;
+    row.getCell(3).numFmt = MONEY;
+    row.getCell(4).numFmt = MONEY;
+  });
+  [13, 24, 20, 20, 25].forEach((width, i) => wh.getColumn(i + 1).width = width);
+  wh.autoFilter = `A1:E${history.length + 1}`;
   return { wb, today };
 }
 
@@ -207,7 +263,7 @@ Deno.serve(async req => {
   try {
     const user = await client.auth.getUser();
     if (user.error || !user.data.user) return json(401, "AUTH_INVALID");
-    const { data, error } = await client.rpc("get_admin_savings_jc_report");
+    const { data, error } = await client.rpc("get_admin_savings_jc_amount_report");
     if (error) {
       const safe = /^SAVINGS_(JC_[A-Z_]+|REPORT_DENIED)$/.test(error.message) ? error.message : "SAVINGS_JC_UNAVAILABLE";
       return json(error.code === "42501" ? 403 : safe === "SAVINGS_JC_UNAVAILABLE" ? 503 : 422, safe);

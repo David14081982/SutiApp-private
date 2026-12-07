@@ -569,7 +569,7 @@ savings row counts unchanged (tx 2179, requests 82, participants 405, review rec
 grant, RLS, writer or Google change. Recovery: `supabase/recovery/20261127000100_savings_jc_report.sql`
 after reverting the frontend and deleting the `savings-jc-report` Edge.
 
-## 20261207000100 - H-SAVINGS-JC-EDITABLE-001 - PREPARED (NOT APPLIED)
+## 20261207000100 - H-SAVINGS-JC-EDITABLE-001 - APPLIED / VERIFIED
 
 Private schema `savings_jc_private` (backup of 14 reviewed definitions with md5/ACL, drift guard,
 exact single-occurrence patch helper dropped at the end). Three append-only tables with forced RLS
@@ -578,4 +578,7 @@ EXECUTE only `authenticated`, permissions checked in the backend). Captures add 
 only; no existing row, grant or policy changes. Apply only with `scripts/release-savings-jc-editable.js`
 (db-preflight, db-apply, db-verify). Recovery: `supabase/recovery/20261207000100_savings_jc_capture.sql`
 after reverting the frontend; restores the 14 definitions byte for byte and keeps all data. Both SQL
-files are `-text` in `.gitattributes`.
+files are `-text` in `.gitattributes`. Applied 2026-12-07 after the owner's approval: no drift in the 14
+definitions, financial row counts unchanged (tx 2589, requests 92, participants 413, receipts 2035,
+certifications 328, review records 1425, audit 2605, certification snapshots identical), 14 backups,
+five new functions `authenticated`-only; verify: grid 413 people, total equals ledger, 0 captures.

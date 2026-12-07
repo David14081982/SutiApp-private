@@ -20,7 +20,7 @@ Los cuerpos vivos de producción tienen finales de línea mixtos (CRLF en `proje
 
 ## H-SAVINGS-JC-EDITABLE-001 RESULT
 
-- Status: PASS local (réplica privada con datos reales y navegador). **No aplicado en producción**: espera el «sí» del propietario.
+- Status: PASS. Propietario autorizó la publicación el 2026-12-07. Migración aplicada y verificada en producción con `scripts/release-savings-jc-editable.js` (db-preflight, db-apply, db-verify PASS): sin deriva en las 14 funciones, conteos financieros y snapshots de certificación sin cambio, 14 copias de seguridad, cinco funciones nuevas sólo `authenticated`; la tabla carga 413 personas, 231 retiros y 16 fechas, total = ledger, 0 capturas, acceso sin permiso denegado. Evidencia: `docs/qa/evidence/savings-jc-capture/release.json`.
 - Pruebas con datos reales (réplica PGlite de producción, fuera del repositorio, borrada al terminar): ver `docs/qa/evidence/savings-jc-capture/replica-results.json`.
   - Sin capturas: 49 consultas globales idénticas, Excel idéntico (3 hojas, celdas, formatos y notas) y las 413 personas idénticas en todas sus vistas, incluida la app del afiliado y su caché.
   - Capturas: celdas certificadas y posteriores al corte, saldo inicial, retiros importados/app/admin, cambio de fecha, $0, retiro sin entregar de sólo lectura, rechazos por dato inválido, negativos, última escritura, idempotencia, Revisado; tras cada una coinciden JC, Excel, Resumen, Personas, Historial, conciliación, RH y app del afiliado, sin filas de corrección visibles. Invariante y «Atención» intactos; snapshot y movimientos previos idénticos.
@@ -40,4 +40,4 @@ Verdict: APPROVED para publicación condicionada al «sí» del propietario.
 
 El valor capturado se materializa como movimiento nuevo del ledger, así que toda vista que ya sumaba el ledger coincide sin lógica paralela; los lectores que leían el snapshot certificado se parchean con reemplazos exactos y protegidos por huella. La prueba de identidad sin capturas con datos reales es la garantía de no regresión. Recovery no toca datos.
 
-Owner decision required: SÍ — autorizar la subida (migración y después la app).
+Owner decision: autorizada («hazlo», 2026-12-07). Orden ejecutado: rama, migración, verificación, frontend.

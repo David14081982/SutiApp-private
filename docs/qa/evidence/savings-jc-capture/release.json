@@ -1,0 +1,51 @@
+{
+  "db-preflight": {
+    "status": "PASS",
+    "migrationSha256": "c37f34103e25e7f42bd44df0f34a6d17768f7c42d931bc093db5fb461378596f",
+    "recoverySha256": "b9bb1d6eda21d77f342e1993ded859d726b3cfeff4099c299e56783c1e9b1dad",
+    "reviewedFunctions": 14,
+    "drift": 0,
+    "versionFree": true,
+    "rowCounts": {
+      "tx": 2589,
+      "req": 92,
+      "part": 413,
+      "receipts": 2035,
+      "cert": 328,
+      "rec": 1425,
+      "audit": 2605,
+      "cert_snapshot_md5": "c48d5707913a32f0448bdbb80855ee52"
+    },
+    "at": "2026-12-07T18:41:54.278Z"
+  },
+  "db-apply": {
+    "status": "PASS",
+    "migrationSha256": "c37f34103e25e7f42bd44df0f34a6d17768f7c42d931bc093db5fb461378596f",
+    "rowCountsUnchanged": {
+      "tx": 2589,
+      "req": 92,
+      "part": 413,
+      "receipts": 2035,
+      "cert": 328,
+      "rec": 1425,
+      "audit": 2605,
+      "cert_snapshot_md5": "c48d5707913a32f0448bdbb80855ee52"
+    },
+    "newFunctions": 5,
+    "backups": 14,
+    "at": "2026-12-07T18:46:20.672Z"
+  },
+  "db-verify": {
+    "status": "PASS",
+    "people": 413,
+    "withdrawals": 231,
+    "dates": 16,
+    "canEditAdmin": true,
+    "captureEffect": 0,
+    "totalCentsEqualsLedger": true,
+    "captures": 0,
+    "deniedWithoutPermission": "SAVINGS_REPORT_DENIED",
+    "gridAndReportMs": 3681,
+    "at": "2026-12-07T18:46:32.775Z"
+  }
+}

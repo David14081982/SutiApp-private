@@ -1,12 +1,15 @@
 # Bitácora de agentes
 
-## H-SAVINGS-JC-EDITABLE-001 — 2026-12-07 — PASS local, pendiente de publicar
+## H-SAVINGS-JC-EDITABLE-001 — 2026-12-07 — PUBLISHED
 
 Pestaña «Reporte JC» editable en Admin › Ahorro (saldo inicial, fechas, retiros en línea, Revisado,
 totales, filtros, descarga). Migración `20261207000100_savings_jc_capture` con recovery; bundle
 v2026120701. Réplica con datos reales: sin capturas todo idéntico (49 consultas, Excel y 413
 personas); capturas coinciden en todas las vistas; descuentos con saldo negativo PASS; permisos y
-recovery PASS. Navegador 1440/390 PASS. Nada aplicado en producción. Auditoría:
+recovery PASS. Navegador 1440/390 PASS. Publicado con autorización del propietario: migración
+aplicada y verificada (conteos sin cambio, total = ledger), main e6d52e5, Pages v2026120701 (el
+primer intento falló al buscar el paquete del lado de GitHub; el reintento pasó). Verificación en
+vivo PASS: 413 personas, saldo del programa $3,469,057.44 = Excel descargado, 0 capturas. Auditoría:
 [H-SAVINGS-JC-EDITABLE-001](audits/H-SAVINGS-JC-EDITABLE-001.md), ADR-122.
 
 ## H-SAVINGS-JC-AMOUNT-HISTORY-001 — 2026-12-03 — PASS

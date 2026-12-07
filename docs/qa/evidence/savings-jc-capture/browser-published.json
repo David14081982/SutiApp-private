@@ -1,0 +1,38 @@
+{
+  "status": "PASS",
+  "mode": "published",
+  "base": "https://sutiapp.com/",
+  "checks": [
+    "Admin > Ahorro shows the six existing tabs and the «Reporte JC» tab after Historial",
+    "«Reporte JC» loads the editable grid from the deployed database (read only in this check)",
+    "Click downloads a valid .xlsx from the deployed savings-jc-report Edge; no error shown"
+  ],
+  "blockedWrites": [
+    {
+      "endpoint": "financial-legacy"
+    },
+    {
+      "endpoint": "financial-legacy"
+    }
+  ],
+  "edgeCalls": [
+    "financial-legacy",
+    "savings-jc-report"
+  ],
+  "browserErrors": [],
+  "grid": {
+    "people": 413,
+    "dates": 16,
+    "ms": 2220,
+    "kpis": {
+      "total": "$3,469,057.44",
+      "effect": "$0.00",
+      "reviewed": "0 de 413"
+    }
+  },
+  "download": {
+    "filename": "Reporte_JC_Ahorro_<fecha>.xlsx",
+    "bytes": 114167,
+    "ms": 3359
+  }
+}

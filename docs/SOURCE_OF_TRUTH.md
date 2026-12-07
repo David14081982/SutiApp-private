@@ -1,6 +1,6 @@
 # Fuentes de verdad
 
-## Reporte JC editable — preparado 2026-12-07 (sin publicar)
+## Reporte JC editable — publicado 2026-12-07
 
 La captura de la pestaña «Reporte JC» es el valor definitivo de cada celda (saldo inicial, fecha,
 retiro). Se guarda en `savings_jc_captures` / `savings_jc_withdrawal_entries` (append-only; la última

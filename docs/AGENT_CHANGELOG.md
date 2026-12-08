@@ -14,7 +14,7 @@ Ajuste visual (mismo día, autorizado): «Reporte JC» a todo el ancho y barras 
 visibles con mouse; v2026120702 (a2a9c64), verificado en vivo.
 Ajuste de «Retiros» (2026-12-08, autorizado): la burbuja rosa cuenta sólo los retiros restados en esa
 columna; gris = ya incluidos en el saldo inicial, amarilla = sin entregar. Montos y Excel sin cambio;
-v2026120801.
+v2026120801 (3fc9053), verificado en vivo.
 [H-SAVINGS-JC-EDITABLE-001](audits/H-SAVINGS-JC-EDITABLE-001.md), ADR-122.
 
 ## H-SAVINGS-JC-AMOUNT-HISTORY-001 — 2026-12-03 — PASS

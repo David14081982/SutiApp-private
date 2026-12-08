@@ -1,5 +1,22 @@
 # Registro de decisiones arquitectónicas
 
+## H-DOCUMENT-SIGNER-REMOVAL-001 — Eliminar firmantes, 2026-12-08 (ADR-124)
+
+El propietario pide eliminar firmantes en Admin › Documentos y Firmas y que dejen de aparecer en los
+PDF. Decisiones: (1) los PDF ya emitidos se quedan como están (no hay reemisión masiva); (2) cualquier
+cantidad de firmantes es válida, incluso ninguna: quitar a alguien nunca bloquea ni hace fallar la
+generación, y sin firmantes el PDF se genera sin bloque de firmas; (3) cambio quirúrgico.
+
+«Eliminar» es un retiro, no un borrado: `document_private.signer_removals` (1:1 por persona, privada,
+inmutable, sin grants) marca a la persona; sus versiones, imagen de firma, registros y PDF emitidos se
+conservan. `REMOVE_SIGNER` (permisos existentes `signers.write` + `config.write`) agrega una versión
+nueva de cada configuración vigente que la incluía, sin ella y con el resto en su orden. El resolutor
+omite a personas retiradas aun en configuraciones anteriores, así que un PDF nuevo nunca las imprime.
+Una persona retirada no puede editarse ni volver a asignarse. El botón vive en «Editar firmante» con
+confirmación que lista los documentos afectados y avisa cuáles quedarán sin firmantes.
+Rollback: `supabase/recovery/20261208000200_document_signer_removal.sql` (sólo antes de que exista
+historia de retiros o configuraciones sin firmantes) tras revertir frontend y Edge.
+
 ## H-SAVINGS-JC-IMPORT-001 — Importar en el Reporte JC, 2026-12-08 (ADR-123)
 
 El propietario agrega «Descargar plantilla» e «Importar» al Reporte JC para corregir a muchos

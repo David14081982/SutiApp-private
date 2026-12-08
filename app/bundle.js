@@ -11219,6 +11219,8 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     DOCUMENT_LAYOUT_ASSIGNMENT_MISSING: 'Abre Diseñar documento y activa un diseño para este programa o fondo.',
     DOCUMENT_CONFIGURATION_MISSING: 'Configura primero la plantilla y los firmantes de este documento.',
     DOCUMENT_SIGNER_NOT_EFFECTIVE: 'Revisa la vigencia y el estado de los firmantes.',
+    DOCUMENT_SIGNER_REMOVED: 'Este firmante ya fue eliminado. Actualiza la pantalla.',
+    DOCUMENT_SIGNER_CHANGED: 'El firmante cambió mientras lo revisabas. Cierra y vuelve a abrirlo.',
     DOCUMENT_TEMPLATE_NOT_EFFECTIVE: 'La plantilla no está vigente para esta fecha.',
     DOCUMENT_PERMISSION_DENIED: 'Tu cuenta no tiene permiso para esta acción.',
     DOCUMENT_SIGNATURE_WRITE_DENIED: 'Se requiere permiso para cambiar la imagen de firma.',
@@ -12589,11 +12591,11 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       onClose: close,
       footer: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Button, {
         icon: "pencil",
-        disabled: busy || !allow('config.write') || !draft.template_id || !draft.signers?.length,
+        disabled: busy || !allow('config.write') || !draft.template_id,
         onClick: () => draft.layout_id ? setModal('layout') : saveConfiguration('layout')
       }, "Dise\xF1ar documento"), /*#__PURE__*/React.createElement(Button, {
         icon: "eye",
-        disabled: busy || !draft.template_id || !draft.signers?.length,
+        disabled: busy || !draft.template_id,
         onClick: () => previewScope(draft.program, draft.document_type, draft)
       }, "Vista previa"), /*#__PURE__*/React.createElement(Button, {
         disabled: busy,
@@ -12601,7 +12603,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       }, "Cancelar"), /*#__PURE__*/React.createElement(Button, {
         kind: "pri",
         icon: "ok",
-        disabled: busy || !draft.template_id || !draft.signers?.length,
+        disabled: busy || !draft.template_id,
         onClick: () => saveConfiguration('close')
       }, "Guardar configuraci\xF3n"))
     }, /*#__PURE__*/React.createElement("div", {
@@ -12756,7 +12758,54 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       name: "shield"
     }), /*#__PURE__*/React.createElement("p", null, "La vista previa comprueba la distribuci\xF3n con datos de ejemplo. Los PDF nuevos usan las personas y firmas asignadas; los ya emitidos conservan su versi\xF3n.")), error && /*#__PURE__*/React.createElement("p", {
       role: "alert"
-    }, error)), (modal === 'preview' || modal === 'issued') && /*#__PURE__*/React.createElement(Dialog, {
+    }, error)), modal === 'remove' && (() => {
+      const person = signers.find(s => s.id === draft.previous_id)?.person_id,
+        mine = x => signatureFor(x.version_id)?.person_id === person,
+        affected = configs.filter(c => c.signers.some(mine)),
+        empty = affected.filter(c => c.signers.every(mine)),
+        label = c => (PROGRAMS[c.program] || c.program) + ' · ' + (TYPES[c.document_type] || c.document_type),
+        back = () => {
+          if (!busy) setModal('signer');
+        };
+      return /*#__PURE__*/React.createElement(Dialog, {
+        title: "Eliminar firmante",
+        description: draft.full_name,
+        onClose: back,
+        footer: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Button, {
+          disabled: busy,
+          onClick: back
+        }, "Cancelar"), /*#__PURE__*/React.createElement(Button, {
+          kind: "pri",
+          icon: "close",
+          disabled: busy,
+          onClick: () => run(async () => {
+            await R().command('REMOVE_SIGNER', {
+              id: draft.previous_id
+            });
+            await refresh();
+            setModal(null);
+          })
+        }, "Eliminar firmante"))
+      }, /*#__PURE__*/React.createElement("p", {
+        className: "df-sec__s"
+      }, affected.length ? 'Dejará de aparecer en los PDF nuevos de estos documentos:' : 'No está asignado a ningún documento.'), affected.length > 0 && /*#__PURE__*/React.createElement("div", {
+        className: "df-chips"
+      }, affected.map(c => /*#__PURE__*/React.createElement("span", {
+        className: "df-chip",
+        key: c.id
+      }, label(c)))), empty.length > 0 && /*#__PURE__*/React.createElement("div", {
+        className: "df-alert df-alert--warn"
+      }, /*#__PURE__*/React.createElement(Icon, {
+        name: "alert"
+      }), /*#__PURE__*/React.createElement("p", null, "Estos documentos se quedar\xE1n sin firmantes y sus PDF nuevos se generar\xE1n sin firmas: ", empty.map(label).join(', '), ".")), /*#__PURE__*/React.createElement("div", {
+        className: "df-alert df-alert--info"
+      }, /*#__PURE__*/React.createElement(Icon, {
+        name: "info"
+      }), /*#__PURE__*/React.createElement("p", null, "Los PDF ya emitidos no cambian: conservan sus firmas.")), error && /*#__PURE__*/React.createElement("p", {
+        className: "df-error",
+        role: "alert"
+      }, error));
+    })(), (modal === 'preview' || modal === 'issued') && /*#__PURE__*/React.createElement(Dialog, {
       title: modal === 'preview' ? 'Vista previa del documento' : 'Documento de autorización',
       description: modal === 'preview' ? 'VISTA PREVIA / DATOS DE EJEMPLO' : 'Documento emitido · versión histórica',
       onClose: close
@@ -12772,10 +12821,19 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }))), modal === 'signer' && /*#__PURE__*/React.createElement(Dialog, {
       dismissOnBackdrop: false,
       side: true,
+      wrapFooter: !!draft.previous_id,
       title: draft.previous_id ? 'Editar firmante' : 'Nuevo firmante',
       description: "Los datos aparecer\xE1n tal cual debajo de la firma en el documento.",
       onClose: close,
-      footer: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Button, {
+      footer: /*#__PURE__*/React.createElement(React.Fragment, null, draft.previous_id && /*#__PURE__*/React.createElement(Button, {
+        kind: "quiet",
+        icon: "close",
+        disabled: busy || !allow('signers.write') || !allow('config.write'),
+        onClick: () => {
+          setError('');
+          setModal('remove');
+        }
+      }, "Eliminar firmante"), /*#__PURE__*/React.createElement(Button, {
         onClick: close,
         disabled: busy
       }, "Cancelar"), /*#__PURE__*/React.createElement(Button, {

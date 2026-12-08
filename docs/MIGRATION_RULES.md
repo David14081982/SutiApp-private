@@ -598,3 +598,18 @@ Applied 2026-12-08 after the owner's approval: financial row counts unchanged (t
 participants 413, receipts 2036, certifications 328, audit 2607, captures 0, certification snapshots
 identical), grid writers unchanged, two new functions `authenticated`-only; verify without writing:
 unknown folio NOT_FOUND, unknown participant refused per amount, denied without permission.
+
+## 20261208000200 - H-DOCUMENT-SIGNER-REMOVAL-001 - APPLIED 2026-12-08
+
+Adds `document_private.signer_removals` (private, forced RLS, no grants, immutable trigger) and a
+`signer_removal_recovery` column; relaxes `configurations_signers_check` to "array" (zero signers
+allowed). Patches `document_generation_command`, `document_layout_persist` and
+`resolve_configuration_without_layout` by exact fragments after verifying each normalized baseline
+MD5 (any drift aborts before writing); OID, owner and ACL are verified unchanged. No existing row is
+updated or deleted. Recovery restores the saved definitions and the constraint, drops the table and
+column, and refuses once any removal or zero-signer configuration exists. Forward, drift, recovery
+and reapply tested in PGlite (`scripts/test-document-signer-removal.js`). Both SQL files are `-text`.
+Applied 2026-12-08 with owner approval via `scripts/release-document-signer-removal.js` (preflight,
+edge-compile, db-apply, edge-deploy, db-verify, edge-verify; evidence in
+`docs/qa/evidence/document-signer-removal/release.json`). Rollback: revert the frontend, then
+`edge-rollback --confirm-rollback` and `db-recovery --confirm-recovery` (refused once a removal exists).

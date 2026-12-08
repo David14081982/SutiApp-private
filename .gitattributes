@@ -38,3 +38,5 @@ supabase/migrations/20261207000100_savings_jc_capture.sql -text
 supabase/recovery/20261207000100_savings_jc_capture.sql -text
 supabase/migrations/20261208000100_savings_jc_import.sql -text
 supabase/recovery/20261208000100_savings_jc_import.sql -text
+supabase/migrations/20261208000200_document_signer_removal.sql -text
+supabase/recovery/20261208000200_document_signer_removal.sql -text

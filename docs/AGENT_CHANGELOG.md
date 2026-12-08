@@ -1,5 +1,24 @@
 # Bitácora de agentes
 
+## H-DOCUMENT-SIGNER-REMOVAL-001 — 2026-12-08 — PUBLISHED (backend) / frontend en este commit
+
+«Eliminar firmante» en Admin › Documentos y Firmas (dentro de «Editar firmante», con confirmación).
+Quita a la persona del panel y de todas las configuraciones vigentes; los PDF emitidos no cambian.
+Cualquier número de firmantes, incluso cero (PDF sin bloque de firmas). Migración
+`20261208000200_document_signer_removal` (tabla de retiros + 3 funciones parcheadas por fragmento con
+huella exacta) con recovery; Edge `document-generation` (`renderer.mjs`, `render-layout.mjs`: 2
+líneas); pantalla (botón, confirmación, editor de configuración sin mínimo de firmantes); bundle
+v2026120803 (sólo cambia el chunk de esta pantalla). PGlite 17/17 PASS (forward, deriva, recovery,
+permisos, retiro, resurrección bloqueada, cero firmantes por los tres escritores, captura→claim→PDF
+real sin firmas). Regresión: asignaciones 15/15, reemisión Membresías 11/11, firmantes de retiro
+14/14, backdrop PASS, versión PASS. Navegador sintético 1440/390 PASS. ADR-124.
+Publicación con autorización del propietario (`scripts/release-document-signer-removal.js`):
+preflight de solo lectura (3 huellas exactas, 16 alcances, 4 firmantes, Edge vivo = origin/main v27),
+migración aplicada en una transacción (datos idénticos, OID/owner/ACL intactos, huellas aplicadas =
+réplica probada, firmantes efectivos idénticos en los 16 alcances), Edge v28 con relectura, db-verify
+(roster 4/4, REMOVE_SIGNER desconocido → NOT_FOUND, anónimo 401, 556 registros intactos) y
+edge-verify (vista previa sintética de Farmacia con 0 y 1 firmante, sin guardar nada).
+
 ## H-SAVINGS-JC-IMPORT-001 — 2026-12-08 — PUBLISHED
 
 «Descargar plantilla» e «Importar» en Admin › Ahorro › Reporte JC: corrige a muchos ahorradores con

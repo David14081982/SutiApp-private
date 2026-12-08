@@ -1,0 +1,76 @@
+{
+  "status": "PASS",
+  "checks": [
+    "migration rejects an unexpected function source without altering anything",
+    "forward changes only definitions and schema; OID owner ACL and every row are preserved",
+    "recovery before any removal is exact; reapply yields the same definitions",
+    "removal requires authentication, signer write and configuration write",
+    "a stale signer version cannot be removed",
+    "removal retires the person from every current configuration and keeps the rest in order",
+    "signer versions, assets, layouts, assignments and issued PDFs are untouched",
+    "the roster hides the removed person while historical versions stay resolvable",
+    "a second removal or any attempt to bring the person back is rejected without writes",
+    "the document designer path rejects the removed person too",
+    "new PDFs resolve without the removed person; zero signers resolve without error",
+    "an older still-effective configuration never prints the removed person",
+    "any number of signers can be saved, including none, through every writer",
+    "a real approval with no signers is captured, claimed and rendered without a signer block",
+    "a real approval with remaining signers prints exactly those, in order, never the removed one",
+    "recovery refuses once removal history exists and changes nothing",
+    "history immutability holds for the new removal metadata"
+  ],
+  "baselineFunctions": [
+    {
+      "oid": 16721,
+      "owner": 10,
+      "acl": "{postgres=X/postgres}",
+      "md5": "b8f2c37c27a5f10bdaf02789a4893cb9"
+    },
+    {
+      "oid": 16725,
+      "owner": 10,
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "md5": "e3ff41ba07a09e1079eb341535142e94"
+    },
+    {
+      "oid": 16787,
+      "owner": 10,
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "md5": "ff800adc2362990f326a46818e0387ef"
+    }
+  ],
+  "appliedFunctions": [
+    {
+      "oid": 16721,
+      "owner": 10,
+      "acl": "{postgres=X/postgres}",
+      "md5": "a002a82f35327e4af7845fb356acc632"
+    },
+    {
+      "oid": 16725,
+      "owner": 10,
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "md5": "2732e3dd59c6676a7b15d7a51c3bd714"
+    },
+    {
+      "oid": 16787,
+      "owner": 10,
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "md5": "a9e07b14c7535947604ec7ef771a8677"
+    }
+  ],
+  "sourceHashes": {
+    "supabase/migrations/20261208000200_document_signer_removal.sql": "728fcccbb70ff697085cc94057a328759f8dc0fbace9db3dc13c5be31c736b92",
+    "supabase/recovery/20261208000200_document_signer_removal.sql": "0847403488f5d059b4e8a1f373605f857f34986ff3891cd8c8e328be4c4bdc39",
+    "scripts/test-document-signer-removal.js": "3c8d989aa05f779fa9b9dd46fea45d48fad9921c4afef25d87f2d455937490ff",
+    "app/screens-admin-document-generation.jsx": "15a3371a20ef238dd83ce5eba94cd63b7e9a74dc6ce297209b6ee3591bdd86c8",
+    "supabase/functions/document-generation/index.ts": "8a6652084185d0541ee6347bf0ec2a365195648629339448a2533c9f9138dac1",
+    "supabase/functions/document-generation/layout-service.mjs": "2ef9bb26be69733a708f0a8f798189350c851ed14571923d2fdeea963df706ef",
+    "supabase/functions/document-generation/renderer.mjs": "fc0434c4ee2d79cc7da80d149223a7ab1538add5277a43d6e9dc4c471cc606e0",
+    "supabase/functions/document-generation/layout.mjs": "f59dd4d33ea698acb8ee041b81cc7175486d7e93005a494fd25e296e2ca66d39",
+    "supabase/functions/document-generation/render-layout.mjs": "c0f5ea05c1b33b22dcdc38efa5d588ab16a66e79a2279fd6d8658fbc47fe9175"
+  },
+  "syntheticOnly": true,
+  "productionTouched": false,
+  "networkUsed": false
+}

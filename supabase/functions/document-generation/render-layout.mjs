@@ -31,6 +31,8 @@ export async function drawLayout({snapshot,model,pdf,PDFLib,background,continuat
    let target=base,y=e.y,end=e.y+e.height;
    const continuation=()=>{target=page(true);y=m.top;end=height/mm-m.bottom-(legacy?7:0);};
    if(e.kind==='SIGNERS'){
+    // A document without assigned signers prints no signer block (nor its heading).
+    if(!snapshot.signers.length)continue;
     if(e.followSchedule&&scheduleEnd){target=scheduleEnd.target;y=Math.max(target===base?e.y:m.top,scheduleEnd.y+6);end=height/mm-m.bottom;}
     const headingHeight=e.heading?8:0;
     // Small horizontal groups use their full rectangle. In particular an older

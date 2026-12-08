@@ -1,0 +1,39 @@
+{
+  "status": "PASS",
+  "syntheticOnly": true,
+  "sourceHashes": {
+    "app/screens-admin-document-generation.jsx": "15a3371a20ef238dd83ce5eba94cd63b7e9a74dc6ce297209b6ee3591bdd86c8"
+  },
+  "externalRequests": [],
+  "pageErrors": [],
+  "viewports": {
+    "390": {
+      "status": "PASS",
+      "confirmationListsDocuments": 4,
+      "zeroSignerWarning": [
+        "Farmacia",
+        "Donativos"
+      ],
+      "cancelWritesNothing": true,
+      "errorVisibleThenRetry": true,
+      "cardRemoved": true,
+      "zeroSignerConfigurationSaves": true,
+      "permissionGate": true,
+      "newSignerHasNoRemoval": true
+    },
+    "1440": {
+      "status": "PASS",
+      "confirmationListsDocuments": 4,
+      "zeroSignerWarning": [
+        "Farmacia",
+        "Donativos"
+      ],
+      "cancelWritesNothing": true,
+      "errorVisibleThenRetry": true,
+      "cardRemoved": true,
+      "zeroSignerConfigurationSaves": true,
+      "permissionGate": true,
+      "newSignerHasNoRemoval": true
+    }
+  }
+}

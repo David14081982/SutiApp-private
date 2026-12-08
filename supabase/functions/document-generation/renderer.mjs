@@ -77,7 +77,8 @@ export function createRenderer(PDFLib){
  return async function render(snapshot,loadAsset,{preview=false,draft=false}={}){
   if(snapshot.renderer_version!==RENDERER_VERSION)throw Error('DOCUMENT_RENDERER_VERSION_UNSUPPORTED');
   const model=documentContract(snapshot),tpl=required(snapshot.template,'TEMPLATE'),signers=required(snapshot.signers,'SIGNERS');
-  if(!Array.isArray(signers)||!signers.length)throw Error('DOCUMENT_SIGNERS_REQUIRED');
+  // Any number of signers is valid; with none the layout omits the signer block.
+  if(!Array.isArray(signers))throw Error('DOCUMENT_SIGNERS_REQUIRED');
   const templateBytes=await loadAsset(tpl.asset),template=await PDFDocument.load(templateBytes,{updateMetadata:false});
   if(template.getPageCount()!==1)throw Error('DOCUMENT_TEMPLATE_SINGLE_PAGE_REQUIRED');
   const pdf=await PDFDocument.create(),base=template.getPage(0),{width,height}=base.getSize(),m=tpl.margins;

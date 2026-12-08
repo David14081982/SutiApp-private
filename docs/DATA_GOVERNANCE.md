@@ -138,3 +138,12 @@ El propietario solicita expresamente no conservar copias de los documentos incor
 La recuperación desactiva nuevas sustituciones y evaluaciones, conserva el documento nuevo y permite concluir purgas ya vinculadas. No puede recuperar bytes que el propietario pidió eliminar. Las cargas incompletas alternativas se descartan al completar una sustitución de su mismo documento; no se eliminan documentos registrados ajenos.
 
 OpenAI se prepara con Responses, datos en la petición y `store:false`, sin crear archivos persistentes mediante Files API. Esta opción no equivale a garantía de retención cero en todos los sistemas del proveedor; la configuración efectiva de la cuenta deberá verificarse al activar. No se envían documentos reales ni credenciales en las pruebas locales. Instalación/Storage y regresión global pendientes: [auditoría](audits/H-FINANCE-DOCUMENT-REVIEW-001.md).
+
+## Retiro de firmantes — H-DOCUMENT-SIGNER-REMOVAL-001
+
+«Eliminar firmante» retira a la persona; no borra filas. `document_private.signer_removals` es
+metadata privada, inmutable y 1:1 por persona (FK a la versión vista al eliminar), con actor real,
+contexto y tiempo backend; `document_private.audit` registra `REMOVE_SIGNER`. Versiones, imagen de
+firma, registros y PDF emitidos se conservan para historial y reemisiones. Lectores: DASHBOARD
+(la excluye del panel), resolutor de configuración (la omite en PDF nuevos) y escritores (la
+rechazan). Escritor: sólo `REMOVE_SIGNER`. No hay purge ni restauración desde la pantalla.

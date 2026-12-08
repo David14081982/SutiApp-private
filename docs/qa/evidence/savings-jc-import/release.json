@@ -21,6 +21,32 @@
       "captures": 0,
       "cert_snapshot_md5": "c48d5707913a32f0448bdbb80855ee52"
     },
-    "at": "2026-12-08T16:26:50.817Z"
+    "at": "2026-12-08T17:06:55.370Z"
+  },
+  "db-apply": {
+    "status": "PASS",
+    "migrationSha256": "98bdbbb93573a7e724e10982d88c90685eeabe42c441c46b87ba02b03bc9b5dc",
+    "rowCountsUnchanged": {
+      "tx": 2590,
+      "req": 92,
+      "part": 413,
+      "receipts": 2036,
+      "cert": 328,
+      "audit": 2607,
+      "captures": 0,
+      "cert_snapshot_md5": "c48d5707913a32f0448bdbb80855ee52"
+    },
+    "newFunctions": 2,
+    "writersUnchanged": true,
+    "at": "2026-12-08T17:07:05.356Z"
+  },
+  "db-verify": {
+    "status": "PASS",
+    "lookupUnknownFolio": "NOT_FOUND",
+    "refusedBatch": "SAVINGS_JC_PARTICIPANT_INVALID",
+    "deniedWithoutPermission": "SAVINGS_JC_EDIT_DENIED",
+    "rowCountsUnchanged": true,
+    "ms": 723,
+    "at": "2026-12-08T17:07:15.878Z"
   }
 }

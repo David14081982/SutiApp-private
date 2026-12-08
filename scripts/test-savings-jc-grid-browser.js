@@ -14,7 +14,7 @@ async function mount(width){
  const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce',serviceWorkers:'block',acceptDownloads:true}),page=await context.newPage();page.setDefaultTimeout(12000);
  page.on('pageerror',e=>report.browserErrors.push(e.message));
  await context.route('**/*',route=>{if(!/^https?:/.test(route.request().url()))return route.continue();report.networkAttempts.push(route.request().resourceType());return route.abort();});
- await page.setContent('<html lang="es"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}*{box-sizing:border-box}html,body,#root{width:100%;min-height:100%}</style></head><body><div id="root"></div></body></html>');
+ await page.setContent('<html lang="es"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}*{box-sizing:border-box}::-webkit-scrollbar{width:0;height:0}html,body,#root{width:100%;min-height:100%}</style></head><body><div id="root"></div></body></html>');
  for(const f of ['app/vendor/react-18.3.1/react.production.min.js','app/vendor/react-dom-18.3.1/react-dom.production.min.js'])await page.addScriptTag({content:read(f)});
  await page.evaluate(()=>{
   const clone=x=>structuredClone(x),round=x=>Math.round(x*100)/100;
@@ -90,7 +90,8 @@ async function main(){try{
  for(const title of ['Auditoría y antecedentes','Auditoría y solicitudes anteriores','Certificación y publicación','Consultar evidencia original'])
   assert.match(panel,new RegExp('SHOW_LEGACY_REVIEW&&(d\\.record_id&&)?h\\(RecordSection,\\{title:\''+title+'\''),title);
  report.checks.push('Antecedentes, revisión de lo importado y certificación (saldo del archivo, descuentos nuevos del archivo, confirmar o corregir el saldo certificado) quedan ocultos; importes programados, recibos y proyección se conservan; código y datos intactos');
- browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+ // Real scrollbars (Playwright hides them by default); the page mirrors SutiApp.html's global rule that hides the rest.
+ browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,ignoreDefaultArgs:['--hide-scrollbars']});
 
  // ------------------------------------------------------------------ desktop: full editing flow
  stage='desktop';{
@@ -98,12 +99,21 @@ async function main(){try{
   try{
    assert.deepEqual(await page.getByRole('tab').allTextContents(),['Resumen','Personas','Atención','Programa','Reporte RH','Historial','Reporte JC']);
    assert.equal((await calls(page,'get_admin_savings_jc_grid')).length,0);
+   const narrow=await page.evaluate(()=>document.querySelector('.svp-body').getBoundingClientRect().width);assert(narrow<=1120,String(narrow));
    await openGrid(page);
    assert.equal((await calls(page,'get_admin_savings_jc_grid')).length,1);
    assert.deepEqual(await page.locator('tbody tr[data-pid]').evaluateAll(r=>r.map(x=>x.dataset.pid)),['p1','p2','p3','p4']);
    assert.deepEqual(await page.locator('.svp-jc-table thead th').allTextContents(),['Folio','Nombre','Proceso','Tipo','Saldo (HOY)','Saldo inicial','05-11','15-11','30-11','05-12','Retiros','Ajustes','Revisado']);
    assert.equal(await text(page.locator('[data-jc-kpi=total]')),'$26,135.40');assert.equal(await text(page.locator('[data-jc-kpi=effect]')),'$0.00');assert.equal(await text(page.locator('[data-jc-kpi=reviewed]')),'1 de 4');
    checks.push('Pestaña «Reporte JC» junto a las existentes; carga al abrirla; columnas, orden por nombre y KPIs del programa');
+   // Owner request 2026-12-07: the JC tab uses the full module width and its table shows both scrollbars with a mouse.
+   const wide=await page.evaluate(()=>({body:document.querySelector('.svp-body').getBoundingClientRect().width,box:document.querySelector('.svp-jc-scroll').getBoundingClientRect().width}));
+   assert(wide.body>1300&&wide.box>1300,JSON.stringify(wide));
+   const bars=await page.evaluate(()=>{const s=document.querySelector('.svp-jc-scroll'),t=s.querySelector('table'),keep=[t.style.minWidth,s.style.maxHeight];t.style.minWidth='3000px';s.style.maxHeight='120px';
+    const r={horizontal:s.offsetHeight-s.clientHeight-2,vertical:s.offsetWidth-s.clientWidth-2};t.style.minWidth=keep[0];s.style.maxHeight=keep[1];return r;});
+   assert(bars.horizontal>=12&&bars.vertical>=12,JSON.stringify(bars));
+   report.layout={otherTabsBodyWidth:Math.round(narrow),jcBodyWidth:Math.round(wide.body),scrollbarPx:bars};
+   checks.push('«Reporte JC» usa todo el ancho del módulo (las demás pestañas conservan su columna de 1,120 px) y la tabla muestra barras de desplazamiento horizontal y vertical');
    assert.match(await cell(page,'p1','2026-11-05').getAttribute('class'),/is-locked/);assert.equal(await text(cell(page,'p1','2026-11-05')),'—');
    assert.match(await cell(page,'p3','2026-11-15').getAttribute('class'),/is-locked/);assert.equal(await text(cell(page,'p3','2026-11-05')),'500');
    await cell(page,'p1','2026-11-05').click();assert.equal(await page.locator('.jc-cell input').count(),0);

@@ -17,7 +17,7 @@
     "app/document-generation-design.js": "120ff1456b8f827db6297df68e7185a2e6a509cdf201994c953644f16309e2df",
     "app/document-generation-repository.js": "7607eea6f6bc4df3ef98b57f0679cdcf35f09ef241d037e186140b638e66f4c8",
     "app/screens-admin-document-generation.jsx": "9d552e4e127c9555299d093036db0a1325ee2a25aac99a7ebaefe0c942355e45",
-    "app/savings-panel-admin.jsx": "5e68132169e7e1e2590b920482bb5c87d0d7378599f82dd1f5658658c4ccdeea"
+    "app/savings-panel-admin.jsx": "5b48586f9fe9aa57a59811330012c7b1fc9bfa71c5049dd1b5c5ee2770289615"
   },
   "checks": [
     "Real UI/runtime/repository sources with isolated transport",

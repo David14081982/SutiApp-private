@@ -7,7 +7,7 @@
     "app/savings-panel-reference.jsx": "45bf219683caddbefd5b87c32bba3149c234633516a4109c586b025296ee4671",
     "app/savings-panel-repository.js": "6e590b57f05c5dbdf4c671c846783eb0b54de0fd9c255ebc39c038062b5196d4",
     "app/savings-withdrawal-history-repository.js": "a5883f8ded224d7178fdb1011ed5bfa1d301b65734fe3c71bd24f412d5dc95c6",
-    "app/savings-certification-admin.jsx": "b0275a3ec9684b01b05307d27ae80bf381829955fc26925661eb01c2721cd962",
+    "app/savings-certification-admin.jsx": "a9d63a2957b8d9cbc30e5d004ce90ce1fa62310a2df790cec74f9016afdfafbb",
     "app/savings-runtime-admin.jsx": "ba27bdf4a1bd2b6765b976f685075d1424de355ec7968cad1a13495ac2cf3958",
     "app/savings-bulk-admin.jsx": "397e85d149bc70af727cbb6231c10bdeb2f63d8c0249dde0e8022a5b20f65b05",
     "app/savings-individual-withdrawal-repository.js": "bd5c3b95357eb8fdaeab1d6254326bb0bce588cd8eb6c7713be5a6d47ba092bf",
@@ -15,11 +15,11 @@
     "app/savings-rh-repository.js": "511a57a4f52501aa6fbc27208bfe8fd5c57703d30dd382d481e95825015d3cf6",
     "app/savings-rh-report.jsx": "5bfbc8d35549183b4a090e7d59428978b8a1771f7368d7d3f35b732dc2bc544b",
     "app/savings-jc-repository.js": "2a7853e145f730ac368cca9d057c78e858e72baadd7c124900b7f3244b9958c5",
-    "app/savings-jc-grid.jsx": "abc0f24066e481c27588155ee63bb675c8fdcf8617fe68f9b2b1c5fb953c96e3",
+    "app/savings-jc-grid.jsx": "66292edc6143ca6ae6eb67300888902b127c9f16f56481e22a73be4bedef61a3",
     "app/document-generation-design.js": "120ff1456b8f827db6297df68e7185a2e6a509cdf201994c953644f16309e2df",
     "app/document-generation-repository.js": "7607eea6f6bc4df3ef98b57f0679cdcf35f09ef241d037e186140b638e66f4c8",
     "app/screens-admin-document-generation.jsx": "9d552e4e127c9555299d093036db0a1325ee2a25aac99a7ebaefe0c942355e45",
-    "app/savings-panel-admin.jsx": "94d304ca0a0acee8f76b93e291dc826b0b51ca79e12ee9a7d1d44df41c493521"
+    "app/savings-panel-admin.jsx": "5b48586f9fe9aa57a59811330012c7b1fc9bfa71c5049dd1b5c5ee2770289615"
   },
   "checks": [
     "Real Savings panel and Reporte JC repository with isolated transport",

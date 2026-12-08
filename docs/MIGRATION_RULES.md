@@ -582,3 +582,15 @@ files are `-text` in `.gitattributes`. Applied 2026-12-07 after the owner's appr
 definitions, financial row counts unchanged (tx 2589, requests 92, participants 413, receipts 2035,
 certifications 328, review records 1425, audit 2605, certification snapshots identical), 14 backups,
 five new functions `authenticated`-only; verify: grid 413 people, total equals ledger, 0 captures.
+
+## 20261208000100 - H-SAVINGS-JC-IMPORT-001 - PREPARED (NOT APPLIED)
+
+Two SECURITY DEFINER functions (empty search_path, EXECUTE only `authenticated`, `savings.approve` +
+`savings.write` checked in the backend): `lookup_admin_savings_jc_folios(text[])` (read only) and
+`apply_admin_savings_jc_import(jsonb)` (1-200 amounts per call, same savings lock, writes only through
+`save_admin_savings_jc_opening` / `save_admin_savings_jc_cell`, one subtransaction per amount,
+idempotent by `client_action_id`). No table, data, grant, policy or existing function changes. Guarded
+against missing dependencies and prior installation. Apply only with `scripts/release-savings-jc-import.js`
+(db-preflight, db-apply, db-verify) after the owner's approval. Recovery:
+`supabase/recovery/20261208000100_savings_jc_import.sql` after reverting the frontend; drops the two
+functions and keeps imported amounts as ordinary captures. Both SQL files are `-text` in `.gitattributes`.

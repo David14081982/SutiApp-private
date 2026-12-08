@@ -1,5 +1,24 @@
 # Registro de decisiones arquitectónicas
 
+## H-SAVINGS-JC-IMPORT-001 — Importar en el Reporte JC, 2026-12-08 (ADR-123)
+
+El propietario agrega «Descargar plantilla» e «Importar» al Reporte JC para corregir a muchos
+ahorradores con un Excel; el archivo es la verdad. Decisiones: identifica por Folio; vacío = sin
+cambio, 0 = cero; folios ausentes no cambian. La plantilla no lleva nombre: Nombre y Tipo vienen de
+Afiliados y Proceso del registro del ahorro. Se acepta el Excel completo del Reporte JC (sus demás
+columnas «se toman del sistema»). Sólo fechas desde el 05-07-2026 (antes ya está en el saldo
+inicial; nada de 2024). No se importan, y se listan con su renglón y motivo: folios inexistentes o
+sin inscripción, fechas fuera del proceso de la persona y datos inválidos. Antes de aplicar se ve
+un resumen (montos, personas, diferencia total) y la lista por persona. Permiso: `savings.approve` +
+`savings.write`.
+
+Cada monto se guarda con el mismo escritor que la edición de una celda (misma captura, movimiento del
+ledger y auditoría), así que todas las vistas coinciden como con una edición manual. El servidor
+compara de nuevo con el valor actual y sólo escribe lo distinto; cada monto lleva su clave, así que
+reintentos y archivos repetidos no duplican nada. Lotes de 20 por el límite de 8 s de la API.
+Rollback: `supabase/recovery/20261208000100_savings_jc_import.sql` tras revertir el frontend; retira
+las dos funciones y conserva lo importado como capturas normales.
+
 ## H-SAVINGS-JC-EDITABLE-001 — Reporte JC editable, 2026-12-07 (ADR-122)
 
 El propietario convierte «Reporte JC» en una pestaña de Admin › Ahorro con la hoja «Ahorro» editable

@@ -73466,7 +73466,7 @@ Object.assign(window, {
 })();
 /* @@file savings-jc-repository.js */
 (function(){
-/* Reporte JC de Ahorro (H-SAVINGS-JC-REPORT-001, H-SAVINGS-JC-EDITABLE-001). Excel generated server-side; grid captures are server writes. No browser cache or email. */
+/* Reporte JC de Ahorro (H-SAVINGS-JC-REPORT-001, H-SAVINGS-JC-EDITABLE-001, H-SAVINGS-JC-IMPORT-001). Excel generated server-side; grid captures are server writes. No browser cache or email. */
 (function(){
  'use strict';
  const messages={SAVINGS_REPORT_DENIED:'No tienes permiso para generar reportes de Ahorro.',SAVINGS_JC_UNSUPPORTED_MOVEMENT:'Hay movimientos de Ahorro (por ejemplo, rendimientos) que este reporte todavía no muestra. No se generó el archivo.',SAVINGS_JC_RECONCILIATION_FAILED:'Los saldos no cuadran con los movimientos registrados. No se generó el archivo.',SAVINGS_JC_WITHDRAWAL_INVALID:'Hay un retiro sin fecha o importe válido. No se generó el archivo.',SAVINGS_CONTEXT_CHANGED:'Cambió la sesión. Vuelve a pulsar Reporte JC.',SAVINGS_JC_FILE_INVALID:'No se recibió un Excel válido. Intenta nuevamente.'};
@@ -73493,25 +73493,268 @@ Object.assign(window, {
   let request=window.SutiSupabase.getClient().rpc(name,args);if(signal)request=request.abortSignal(signal);
   const {data,error}=await request;
   if(context!==window.SavingsPanelRepository.contextKey())throw Error('SAVINGS_CONTEXT_CHANGED');
-  if(error){if(error.name==='AbortError')throw error;throw Error(error.message||'SAVINGS_JC_UNAVAILABLE');}
+  // The code (e.g. 57014, the API time limit) lets the import retry with smaller batches.
+  if(error){if(error.name==='AbortError')throw error;throw Object.assign(Error(error.message||'SAVINGS_JC_UNAVAILABLE'),{code:error.code||''});}
   return data;
  }
  function write(name,args){return call(name,args).finally(()=>window.SavingsPanelRepository.invalidate());}
  const editMessages={SAVINGS_JC_EDIT_DENIED:'Sin permiso para editar.',SAVINGS_REPORT_DENIED:'Sin permiso para ver el reporte.',SAVINGS_JC_AMOUNT_INVALID:'Importe no válido.',SAVINGS_JC_DATE_INVALID:'Fecha no válida.',SAVINGS_JC_CATEGORY_INVALID:'Tipo de retiro no válido.',SAVINGS_JC_WITHDRAWAL_READONLY:'Este retiro no se puede editar.',SAVINGS_JC_WITHDRAWAL_NOT_FOUND:'No se encontró el retiro. Actualiza el reporte.',SAVINGS_JC_PARTICIPANT_INVALID:'No se encontró a la persona. Actualiza el reporte.',SAVINGS_JC_ENROLLMENT_REQUIRED:'La persona no tiene plan de ahorro para esa fecha.',SAVINGS_IDEMPOTENCY_CONFLICT:'Se repitió una captura distinta. Vuelve a escribirla.',SAVINGS_CONTEXT_CHANGED:'Cambió la sesión. Actualiza el reporte.',SAVINGS_JC_RECONCILIATION_FAILED:'Los saldos no cuadran; no se guardó.',SAVINGS_JC_UNSUPPORTED_MOVEMENT:'Hay movimientos que el reporte no muestra; no se guardó.'};
  function explainEdit(error){return editMessages[error?.message]||'No se guardó. Revisa la conexión y vuelve a intentar.';}
- window.SavingsJcRepository=Object.freeze({download,explain,explainEdit,
+ // Import (H-SAVINGS-JC-IMPORT-001): file problems and the server's answer for one amount.
+ const importMessages={SAVINGS_JC_IMPORT_FILE_INVALID:'No se pudo leer el archivo. Debe ser un Excel (.xlsx).',SAVINGS_JC_IMPORT_TOO_LARGE:'El archivo es demasiado grande.',SAVINGS_JC_IMPORT_NO_FOLIO:'El archivo no tiene la columna «Folio».',SAVINGS_JC_IMPORT_NO_COLUMNS:'El archivo no tiene «Saldo inicial» ni columnas de fecha que se puedan importar.',SAVINGS_JC_EXCEL_UNAVAILABLE:'No se pudo cargar el lector de Excel. Revisa la conexión y vuelve a intentar.',SAVINGS_JC_IMPORT_PROCESS_DATE:'Fecha que no le corresponde a su proceso.',SAVINGS_JC_IMPORT_DUPLICATE:'Importe repetido.',SAVINGS_JC_IMPORT_INVALID:'Dato no válido.'};
+ function explainImport(error){const code=typeof error==='string'?error:error?.message;return importMessages[code]||editMessages[code]||'No se pudo completar. Revisa la conexión y vuelve a intentar.';}
+ window.SavingsJcRepository=Object.freeze({download,explain,explainEdit,explainImport,
   grid:signal=>call('get_admin_savings_jc_grid',{},signal),
   saveCell:c=>write('save_admin_savings_jc_cell',{p_participant_id:c.pid,p_date:c.date,p_amount:c.amount,p_client_action_id:c.key}),
   saveOpening:c=>write('save_admin_savings_jc_opening',{p_participant_id:c.pid,p_amount:c.amount,p_client_action_id:c.key}),
   saveWithdrawal:c=>write('save_admin_savings_jc_withdrawal',{p_participant_id:c.pid,p_ref:c.ref||null,p_date:c.date,p_amount:c.amount,p_category:c.category==null?null:c.category,p_client_action_id:c.key}),
-  setReviewed:c=>write('save_admin_savings_jc_reviewed',{p_participant_id:c.pid,p_reviewed:c.reviewed,p_client_action_id:c.key})});
+  setReviewed:c=>write('save_admin_savings_jc_reviewed',{p_participant_id:c.pid,p_reviewed:c.reviewed,p_client_action_id:c.key}),
+  lookupFolios:folios=>call('lookup_admin_savings_jc_folios',{p_folios:folios}),
+  // One batch of the file: [{pid, col: 'inicial' | 'YYYY-MM-DD', to, key}] → {results:[{i,status,code}], capture_effect}.
+  applyImport:changes=>write('apply_admin_savings_jc_import',{p_changes:changes.map(c=>({pid:c.pid,col:c.col,amount:c.to,key:c.key}))})});
+})();
+})();
+/* @@file savings-jc-import.js */
+(function(){
+/* Admin › Ahorro › Reporte JC › Importar (H-SAVINGS-JC-IMPORT-001).
+   Reads the «Ahorro» sheet of the template or of the full Reporte JC Excel, compares it with the
+   server's current grid and builds the template. Pure functions: the server checks and writes every
+   amount with the grid's own writers. Folio, «Saldo inicial (julio 2026)» and the date columns are
+   read; name, process, type, balance, withdrawals and adjustments always come from the system. */
+(function(){
+ 'use strict';
+ const START='2026-07-05';
+ const OPENING='Saldo inicial (julio 2026)';
+ const PROCESS={'1':'PROCESS_1','3':'PROCESS_3',JUB:'JUB'};
+ // Columns of the full Reporte JC Excel that are never imported (taken from the system).
+ const SYSTEM=['nombre agremiado','nombre','proceso','tipo de empleado','tipo','saldo (hoy)','retiros','ajustes','revisado'];
+ const MAX_BYTES=15*1024*1024;
+ const norm=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+ const pad=n=>String(n).padStart(2,'0');
+ const dmy=iso=>iso.slice(8,10)+'-'+iso.slice(5,7)+'-'+iso.slice(0,4);
+ const cents=n=>Math.round((Number(n)||0)*100);
+ const fail=code=>Object.assign(Error(code),{code});
+
+ // ExcelJS is vendored and loaded only when needed (same file and integrity as the other Excel readers).
+ let excelPromise;
+ function excel(){
+  if(typeof window.ExcelJS?.Workbook==='function')return Promise.resolve(window.ExcelJS);
+  if(excelPromise)return excelPromise;
+  excelPromise=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');let timer,settled=false;
+   const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);script.onload=null;script.onerror=null;
+    if(error){script.remove();reject(fail(error));}else resolve(window.ExcelJS);};
+   script.src=new URL('app/vendor/exceljs-4.4.0/exceljs.min.js',document.baseURI).href;
+   script.integrity='sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz';script.crossOrigin='anonymous';
+   script.onload=()=>finish(typeof window.ExcelJS?.Workbook==='function'?null:'SAVINGS_JC_EXCEL_UNAVAILABLE');
+   script.onerror=()=>finish('SAVINGS_JC_EXCEL_UNAVAILABLE');
+   timer=setTimeout(()=>finish('SAVINGS_JC_EXCEL_UNAVAILABLE'),20000);
+   document.head.appendChild(script);
+  }).catch(error=>{excelPromise=null;throw error;});
+  return excelPromise;
+ }
+
+ // A cell as a plain value: formulas give their saved result, rich text its text.
+ function plain(v){
+  if(v==null)return null;
+  if(v instanceof Date)return v;
+  if(typeof v==='object'){
+   if(Array.isArray(v.richText))return v.richText.map(r=>r.text).join('');
+   if('formula' in v||'sharedFormula' in v)return plain(v.result);
+   if('error' in v)return {error:v.error};
+   if('text' in v)return plain(v.text);
+   return null;
+  }
+  return v;
+ }
+ function validDate(y,m,d){const t=new Date(Date.UTC(y,m-1,d));return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d?y+'-'+pad(m)+'-'+pad(d):null;}
+ // «05-07-2026» (as in the report), 5/7/2026, 2026-07-05 or a real Excel date.
+ function headerDate(v){
+  if(v instanceof Date)return isNaN(v)?null:validDate(v.getUTCFullYear(),v.getUTCMonth()+1,v.getUTCDate());
+  const s=String(v==null?'':v).trim();let m;
+  if((m=s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/)))return validDate(+m[3],+m[2],+m[1]);
+  if((m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/)))return validDate(+m[1],+m[2],+m[3]);
+  return null;
+ }
+ // Empty = no change. Positive amounts with up to two decimals; «$», commas and spaces are ignored.
+ // A negative amount is never imported; it keeps its value so that a negative balance the system
+ // already holds (a few «Saldo inicial» are negative) and that comes back unchanged is not listed.
+ const twoDecimals=v=>Math.abs(v*100-Math.round(v*100))<=1e-6;
+ function amount(raw){
+  const v=plain(raw);
+  if(v==null)return {empty:true};
+  if(typeof v==='number'){
+   if(!isFinite(v))return {error:'Texto en lugar de importe'};
+   if(v<0)return twoDecimals(v)?{error:'Importe negativo',negative:Math.round(v*100)/100}:{error:'Importe negativo'};
+   if(!twoDecimals(v))return {error:'Más de 2 decimales'};
+   return {value:Math.round(v*100)/100};
+  }
+  if(typeof v==='string'){
+   const t=v.replace(/[\s$,]/g,'');
+   if(t===''||t==='-'||t==='—'||t==='–')return {empty:true};
+   if(/^-\d{1,12}(\.\d{1,2})?$/.test(t))return {error:'Importe negativo',negative:Number(t)};
+   if(/^-\d/.test(t))return {error:'Importe negativo'};
+   if(/^\d{1,12}\.\d{3,}$/.test(t))return {error:'Más de 2 decimales'};
+   if(!/^\d{1,12}(\.\d{1,2})?$/.test(t))return {error:'Texto en lugar de importe'};
+   return {value:Number(t)};
+  }
+  return {error:'Texto en lugar de importe'};
+ }
+ function folioText(raw){
+  const v=plain(raw);
+  if(v==null||v instanceof Date||typeof v==='object')return '';
+  if(typeof v==='number')return Number.isInteger(v)?String(v):String(v).trim();
+  return String(v).trim();
+ }
+
+ function locate(ws){
+  for(let r=1;r<=Math.min(5,ws.rowCount);r++){const row=ws.getRow(r);
+   for(let c=1;c<=row.cellCount;c++)if(norm(plain(row.getCell(c).value))==='folio')return r;}
+  return 0;
+ }
+ function sheetOf(ws,hr){
+  const head=ws.getRow(hr),columns=[],seen=new Set();
+  for(let c=1;c<=head.cellCount;c++){
+   const raw=plain(head.getCell(c).value);if(raw==null||String(raw).trim()==='')continue;
+   const h=raw instanceof Date?'':norm(raw),d=headerDate(raw),label=d?dmy(d):String(raw).trim();
+   let col;
+   if(h==='folio')col={c,kind:'folio',key:'folio',label:'Folio'};
+   else if(h.startsWith('saldo inicial'))col={c,kind:'inicial',key:'inicial',label};
+   else if(d)col={c,kind:'date',key:d,label};
+   else if(SYSTEM.includes(h))col={c,kind:'system',key:'system:'+h,label};
+   else col={c,kind:'unknown',key:'unknown:'+c,label};
+   if(seen.has(col.key)&&col.kind!=='system')col={...col,kind:'repeated',key:'repeated:'+c};
+   seen.add(col.key);columns.push(col);
+  }
+  const folio=columns.find(x=>x.kind==='folio'),values=columns.filter(x=>x.kind==='inicial'||x.kind==='date');
+  const rows=[];
+  for(let r=hr+1;r<=ws.rowCount;r++){
+   const row=ws.getRow(r),f=folioText(row.getCell(folio.c).value),cells={};let any=false;
+   values.forEach(x=>{const a=amount(row.getCell(x.c).value);cells[x.key]=a;if(!a.empty)any=true;});
+   if(!f){
+    if(!any)continue;
+    // The full Reporte JC Excel closes with a «TOTAL» row (no folio).
+    if(columns.some(x=>x.kind==='system'&&norm(plain(row.getCell(x.c).value))==='total'))continue;
+   }
+   rows.push({row:r,folio:f,cells});
+  }
+  return {sheet:ws.name,columns,rows};
+ }
+ async function read(buffer){
+  if(!buffer||buffer.byteLength>MAX_BYTES)throw fail(buffer?'SAVINGS_JC_IMPORT_TOO_LARGE':'SAVINGS_JC_IMPORT_FILE_INVALID');
+  const ExcelJS=await excel(),wb=new ExcelJS.Workbook();
+  try{await wb.xlsx.load(buffer);}catch(_){throw fail('SAVINGS_JC_IMPORT_FILE_INVALID');}
+  // «Ahorro» first (the Reporte JC Excel has other sheets), then any sheet with a «Folio» header.
+  const sheets=[...wb.worksheets].sort((a,b)=>(norm(b.name)==='ahorro')-(norm(a.name)==='ahorro'));
+  for(const ws of sheets){const hr=locate(ws);if(hr)return sheetOf(ws,hr);}
+  throw fail('SAVINGS_JC_IMPORT_NO_FOLIO');
+ }
+
+ function matcher(grid){
+  const byText=new Map(),byNumber=new Map();
+  (grid.people||[]).forEach(p=>{const f=String(p.folio==null?'':p.folio).trim();byText.set(f,p);
+   if(/^\d{1,15}$/.test(f)){const k=String(Number(f));byNumber.set(k,byNumber.has(k)?null:p);}});
+  // An exact folio wins; a numeric match covers a folio whose leading zeros Excel dropped.
+  return f=>byText.get(f)||(/^\d{1,15}$/.test(f)?byNumber.get(String(Number(f)))||null:null);
+ }
+ // Folios of the file that are not in the report: the server says who they are in Afiliados.
+ function unmatched(file,grid){const find=matcher(grid);return [...new Set(file.rows.filter(r=>r.folio&&!find(r.folio)).map(r=>r.folio))];}
+
+ const DIRECTORY={NOT_ENROLLED:'Está en Afiliados pero no está inscrito en el ahorro',NOT_FOUND:'El folio no existe',
+  AMBIGUOUS:'El folio está repetido en Afiliados',ENROLLED:'No aparece en el Reporte JC; actualiza el reporte'};
+ const processLabel=p=>p==null||p===''?'sin proceso':p==='JUB'?'JUB':'Proceso '+p;
+
+ // One summary: what changes (per person), the total difference and what is not imported and why.
+ function compare(file,grid,directory){
+  const find=matcher(grid),today=grid.today,rules=grid.date_rules||{},dates=new Set(grid.dates||[]);
+  const who=new Map((directory||[]).map(x=>[x.folio,x]));
+  const rejected=[],columnsOut=[],importable=[];
+  file.columns.forEach(x=>{
+   if(x.kind==='folio')return;
+   if(x.kind==='system')return columnsOut.push({column:x.label,reason:'Se toma del sistema'});
+   if(x.kind==='unknown')return columnsOut.push({column:x.label,reason:'Columna desconocida'});
+   if(x.kind==='repeated')return columnsOut.push({column:x.label,reason:'Columna repetida'});
+   if(x.kind==='date'){
+    if(x.key<START)return columnsOut.push({column:x.label,reason:'Anterior al 05-07-2026: ya está dentro del saldo inicial'});
+    if(today&&x.key>today)return columnsOut.push({column:x.label,reason:'Fecha futura'});
+    if(!dates.has(x.key))return columnsOut.push({column:x.label,reason:'No es una fecha de descuento del reporte'});
+   }
+   importable.push(x);
+  });
+  const byPid=new Map();
+  file.rows.forEach(r=>{
+   if(!r.folio)return rejected.push({row:r.row,folio:'',nombre:'',column:'Folio',reason:'Renglón sin folio'});
+   const p=find(r.folio);
+   if(!p){const d=who.get(r.folio)||{estado:'NOT_FOUND'};
+    return rejected.push({row:r.row,folio:r.folio,nombre:d.nombre||'',column:'Folio',reason:DIRECTORY[d.estado]||DIRECTORY.NOT_FOUND});}
+   if(!byPid.has(p.pid))byPid.set(p.pid,[]);byPid.get(p.pid).push(r);
+  });
+  const changes=[],people=[];
+  byPid.forEach((rows,pid)=>{
+   const p=rows[0]&&find(rows[0].folio);
+   if(rows.length>1){const list=rows.map(r=>r.row).join(', ');
+    rows.forEach(r=>rejected.push({row:r.row,folio:r.folio,nombre:p.nombre,column:'Folio',reason:'Folio repetido en el archivo (renglones '+list+')'}));return;}
+   const r=rows[0],mine=[];
+   importable.forEach(x=>{
+    const a=r.cells[x.key];if(!a||a.empty)return;
+    const current=x.key==='inicial'?cents(p.inicial):cents(p.celdas&&p.celdas[x.key]);
+    // The same negative value the system already holds is «no change», not an error.
+    if(a.error&&a.negative!=null&&Math.round(a.negative*100)===current)return;
+    if(a.error)return rejected.push({row:r.row,folio:p.folio,nombre:p.nombre,column:x.label,reason:a.error});
+    const target=Math.round(a.value*100);
+    if(x.key!=='inicial'){
+     const proc=PROCESS[p.proceso],closed=!!proc&&!!rules[x.key]&&rules[x.key][proc]!==true&&current===0;
+     if(closed){if(target!==0)rejected.push({row:r.row,folio:p.folio,nombre:p.nombre,column:x.label,reason:'Fecha que no le corresponde a su proceso ('+processLabel(p.proceso)+')'});return;}
+    }
+    if(target===current)return;
+    const c={pid:p.pid,col:x.key,label:x.label,from:current/100,to:target/100,row:r.row};
+    changes.push(c);mine.push(c);
+   });
+   if(mine.length){const delta=mine.reduce((s,c)=>s+Math.round(c.to*100)-Math.round(c.from*100),0);
+    people.push({pid:p.pid,row:r.row,folio:p.folio,nombre:p.nombre,proceso:p.proceso,tipo:p.categoria,saldo:Number(p.saldo)||0,nuevo:(cents(p.saldo)+delta)/100,items:mine});}
+  });
+  people.sort((a,b)=>a.row-b.row);
+  rejected.sort((a,b)=>a.row-b.row);
+  const delta=changes.reduce((s,c)=>s+Math.round(c.to*100)-Math.round(c.from*100),0)/100;
+  return {sheet:file.sheet,rows:file.rows.length,changes,people,rejected,columns:columnsOut,delta,
+   hasValues:importable.length>0};
+ }
+
+ // Template: folios and current values; dates outside the person's calendar empty and gray.
+ async function template(grid){
+  const ExcelJS=await excel(),wb=new ExcelJS.Workbook();
+  const dates=grid.dates||[],rules=grid.date_rules||{};
+  const ws=wb.addWorksheet('Ahorro',{views:[{state:'frozen',xSplit:1,ySplit:1}]});
+  const head=ws.addRow(['Folio',OPENING,...dates.map(dmy)]);
+  head.eachCell(cell=>{cell.font={bold:true};cell.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+   cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF7F8FA'}};cell.border={bottom:{style:'medium',color:{argb:'FF999999'}}};});
+  head.height=30;
+  const gray={type:'pattern',pattern:'solid',fgColor:{argb:'FFE3E7EE'}};
+  const byFolio=(a,b)=>{const x=String(a.folio),y=String(b.folio);return /^\d+$/.test(x)&&/^\d+$/.test(y)?Number(x)-Number(y)||x.localeCompare(y):x.localeCompare(y);};
+  [...(grid.people||[])].sort(byFolio).forEach(p=>{
+   const proc=PROCESS[p.proceso];
+   const row=ws.addRow([String(p.folio),Number(p.inicial)||0,...dates.map(d=>{const v=Number(p.celdas&&p.celdas[d])||0;
+    return !!proc&&!!rules[d]&&rules[d][proc]!==true&&v===0?null:v;})]);
+   row.getCell(1).numFmt='@';row.getCell(1).alignment={horizontal:'center'};
+   for(let c=2;c<=dates.length+2;c++){const cell=row.getCell(c);cell.numFmt='#,##0.00';if(c>2&&cell.value==null)cell.fill=gray;}
+  });
+  ws.getColumn(1).width=10;ws.getColumn(2).width=16;dates.forEach((_,i)=>{ws.getColumn(i+3).width=12;});
+  return wb.xlsx.writeBuffer();
+ }
+
+ window.SavingsJcImport=Object.freeze({read,unmatched,compare,template,dmy,START,
+  // Exposed for the isolated tests only (no state, no network).
+  _amount:amount,_headerDate:headerDate});
 })();
 })();
 /* @@file savings-jc-grid.jsx */
 (function(){
 /* Admin › Ahorro › Reporte JC (H-SAVINGS-JC-EDITABLE-001): the «Ahorro» sheet as an editable grid.
    The server owns every value. A capture is saved on Enter, Tab or leaving the cell, and the row is
-   replaced by the server's answer; the grid never computes balances on its own. */
+   replaced by the server's answer; the grid never computes balances on its own.
+   «Importar» (H-SAVINGS-JC-IMPORT-001) reads a file with app/savings-jc-import.js, shows one summary
+   and sends the changed amounts in small batches to the server, which writes each one with the same
+   writers as a cell edit. */
 (function () {
   'use strict';
 
@@ -73585,6 +73828,7 @@ Object.assign(window, {
 .svp-jc-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink-2);margin:10px 0}.svp-jc-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}.svp-jc-status{min-height:20px;font-size:12.5px;margin:8px 0;color:var(--ink-3)}.svp-jc-status.is-error{color:#99002d;font-weight:800}
 @media (hover:hover) and (pointer:fine){.svp-jc-scroll::-webkit-scrollbar{width:14px;height:14px}.svp-jc-scroll::-webkit-scrollbar-track{background:#f1f2f5}.svp-jc-scroll::-webkit-scrollbar-thumb{background:#b9bcc6;border-radius:10px;border:3px solid #f1f2f5}.svp-jc-scroll::-webkit-scrollbar-thumb:hover{background:#868b98}.svp-jc-scroll::-webkit-scrollbar-corner{background:#f1f2f5}@supports not selector(::-webkit-scrollbar){.svp-jc-scroll{scrollbar-width:auto;scrollbar-color:#b9bcc6 #f1f2f5}}}
 .svp-jc-wd{margin-top:14px;background:#fff;border-radius:16px;box-shadow:var(--neo-sm);padding:14px 16px}.svp-jc-wd header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px}.svp-jc-wd h3{margin:0;font-size:15px;outline:0}.svp-jc-wd header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-wrow{display:grid;grid-template-columns:150px 130px 150px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hairline);font-size:13px}.svp-jc-wrow.is-head{font-size:11.5px;font-weight:800;color:var(--ink-3);padding-top:0}.svp-jc-wrow .jc-amount{text-align:right;font-weight:800}.svp-jc-wrow input,.svp-jc-wrow select{width:100%;min-height:38px;border:1px solid var(--hairline-strong);border-radius:10px;padding:0 9px;background:#fff;color:var(--ink);font-size:13px}.svp-jc-wrow input[inputmode]{text-align:right}.svp-jc-wrow.is-error input,.svp-jc-wrow.is-error select{border-color:#d11f3a;background:#fff6f8}.svp-jc-wrow.is-ok input,.svp-jc-wrow.is-ok select{animation:jc-ok 1.4s ease-out}.svp-jc-wrow.is-saving{opacity:.6}.jc-pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:3px}.jc-pill.is-neutral{background:var(--surface-2);color:var(--ink-2)}.jc-pill.is-danger{background:#fce8ed;color:#99002d}.jc-pill.is-warn{background:#FDF2DC;color:#805600}.jc-wmsg{grid-column:1/-1;font-size:12px;color:#99002d;font-weight:800}.jc-wnote{grid-column:1/-1;font-size:12px;color:var(--ink-3)}
+.svp-jc-imp{margin:0 0 14px;background:#fff;border-radius:16px;box-shadow:var(--neo-sm);padding:14px 16px}.svp-jc-imp h3{margin:0;font-size:15px}.svp-jc-imp header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-imp h4{margin:14px 0 6px;font-size:13px}.svp-jc-imp .svp-jc-kpis{margin:12px 0 6px}.svp-jc-imp-list{max-height:min(40vh,340px);overflow:auto;border:1px solid var(--hairline-strong);border-radius:12px;overscroll-behavior:contain}.svp-jc-imp-table{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}.svp-jc-imp-table th,.svp-jc-imp-table td{padding:7px 9px;border-bottom:1px solid var(--hairline);text-align:left;vertical-align:top;background:#fff}.svp-jc-imp-table thead th{position:sticky;top:0;z-index:1;background:#f7f8fa;color:var(--ink-2);font-size:11.5px;font-weight:800}.svp-jc-imp-table .jc-num{text-align:right;white-space:nowrap}.svp-jc-imp-table .jc-items span{display:block;white-space:nowrap}.jc-imp-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}.jc-imp-progress{font-weight:800;color:var(--ink-2);margin:12px 0 0}
 @container savings-panel (max-width:600px){.svp-jc-wrow{grid-template-columns:1fr 1fr}.svp-jc-wrow.is-head{display:none}.svp-jc-scroll{max-height:65vh;scroll-padding-left:200px}.svp-jc-table .jc-folio{width:52px;min-width:52px;padding:0 6px}.svp-jc-table .jc-name{left:52px;min-width:124px;max-width:124px;padding:0 6px}}`;
   function Cell({
     pid,
@@ -73958,6 +74202,121 @@ Object.assign(window, {
       className: 'svp-note'
     }, 'Se guarda al presionar Enter o al salir de la fila. Un importe de $0 quita un retiro duplicado. Los retiros sin entregar solo se consultan.'));
   }
+
+  // «Importar»: one summary (what changes, for whom, the total difference and what is not imported and why), then Aplicar.
+  const signed = n => (n > 0 ? '+' : '') + money(n);
+  const procLabel = p => p == null || p === '' ? '—' : p;
+  const itemText = c => c.col === 'inicial' ? 'Saldo inicial: ' + money(c.from) + ' → ' + money(c.to) : c.label + ': ' + plain(c.from) + ' → ' + plain(c.to);
+  function ImportPanel({
+    imp,
+    onApply,
+    onCancel
+  }) {
+    const s = imp.summary,
+      phase = imp.phase,
+      o = imp.outcome,
+      p = imp.progress || {
+        done: 0,
+        total: 0
+      };
+    const notImported = s ? [...s.columns.map(x => ({
+      row: '—',
+      folio: '—',
+      nombre: '',
+      column: x.column,
+      reason: x.reason
+    })), ...s.rejected] : [];
+    const kpi = (label, value, key, cls) => h('div', {
+      className: 'svp-jc-kpi'
+    }, h('small', null, label), h('b', {
+      'data-jc-import-kpi': key,
+      className: cls || ''
+    }, value));
+    return h('section', {
+      className: 'svp-jc-imp',
+      'aria-label': 'Importar al Reporte JC',
+      'data-jc-import': phase
+    }, h('header', null, h('h3', null, 'Importar · ' + imp.name), s && h('p', null, 'Hoja «' + s.sheet + '» · ' + s.rows + ' renglón(es) con datos')), phase === 'reading' && h('p', {
+      role: 'status',
+      className: 'svp-note'
+    }, 'Leyendo el archivo…'), phase === 'error' && h('p', {
+      role: 'alert',
+      className: 'svp-error'
+    }, imp.message), s && phase !== 'done' && h(React.Fragment, null, h('div', {
+      className: 'svp-jc-kpis'
+    }, kpi('Montos que cambiarán', String(s.changes.length), 'changes'), kpi('Personas', String(s.people.length), 'people'), kpi('Diferencia en el saldo del programa', signed(s.delta), 'delta', s.delta < 0 ? 'is-negative' : '')), !s.changes.length && h('p', {
+      className: 'svp-note',
+      'data-jc-import-none': true
+    }, 'No hay cambios: el archivo coincide con el reporte.'), s.people.length > 0 && h(React.Fragment, null, h('h4', null, 'Cambios por persona'), h('div', {
+      className: 'svp-jc-imp-list'
+    }, h('table', {
+      className: 'svp-jc-imp-table',
+      'data-jc-import-changes': true
+    }, h('thead', null, h('tr', null, ['Folio', 'Nombre', 'Proceso', 'Tipo', 'Qué cambia', 'Saldo (HOY) → nuevo'].map(t => h('th', {
+      key: t,
+      scope: 'col',
+      className: t.startsWith('Saldo') ? 'jc-num' : ''
+    }, t)))), h('tbody', null, s.people.map(x => h('tr', {
+      key: x.pid,
+      'data-pid': x.pid
+    }, h('td', null, x.folio), h('td', null, x.nombre), h('td', null, procLabel(x.proceso)), h('td', null, x.tipo || '—'), h('td', {
+      className: 'jc-items'
+    }, x.items.map(c => h('span', {
+      key: c.col
+    }, itemText(c)))), h('td', {
+      className: 'jc-num'
+    }, money(x.saldo) + ' → ', h('b', {
+      className: x.nuevo < 0 ? 'is-negative' : ''
+    }, money(x.nuevo))))))))), notImported.length > 0 && h(React.Fragment, null, h('h4', null, 'No se importa (' + notImported.length + ')'), h('div', {
+      className: 'svp-jc-imp-list'
+    }, h('table', {
+      className: 'svp-jc-imp-table',
+      'data-jc-import-rejected': true
+    }, h('thead', null, h('tr', null, ['Renglón', 'Folio', 'Nombre', 'Columna', 'Motivo'].map(t => h('th', {
+      key: t,
+      scope: 'col'
+    }, t)))), h('tbody', null, notImported.map((x, i) => h('tr', {
+      key: i
+    }, h('td', null, String(x.row)), h('td', null, x.folio || '—'), h('td', null, x.nombre || '—'), h('td', null, x.column), h('td', null, x.reason)))))))), phase === 'applying' && h('p', {
+      role: 'status',
+      className: 'jc-imp-progress',
+      'data-jc-import-progress': true
+    }, 'Aplicando… ' + p.done + ' de ' + p.total), phase === 'interrupted' && h('p', {
+      role: 'alert',
+      className: 'svp-error'
+    }, 'Se interrumpió la importación: se procesaron ' + p.done + ' de ' + p.total + ' montos. Lo aplicado ya quedó guardado. ' + imp.message), phase === 'done' && o && h(React.Fragment, null, h('p', {
+      role: 'status',
+      className: 'jc-imp-progress',
+      'data-jc-import-done': true
+    }, 'Listo: se aplicaron ' + o.applied + ' montos de ' + o.people + ' persona(s) en ' + o.seconds.toFixed(1) + ' s.' + (o.unchanged ? ' ' + o.unchanged + ' ya tenían ese valor.' : '')), o.errors.length > 0 && h(React.Fragment, null, h('h4', null, 'No se aplicaron (' + o.errors.length + ')'), h('div', {
+      className: 'svp-jc-imp-list'
+    }, h('table', {
+      className: 'svp-jc-imp-table',
+      'data-jc-import-errors': true
+    }, h('thead', null, h('tr', null, ['Folio', 'Nombre', 'Columna', 'Motivo'].map(t => h('th', {
+      key: t,
+      scope: 'col'
+    }, t)))), h('tbody', null, o.errors.map((x, i) => h('tr', {
+      key: i
+    }, h('td', null, x.folio), h('td', null, x.nombre), h('td', null, x.col === 'inicial' ? 'Saldo inicial' : x.label), h('td', null, repo().explainImport(x.code))))))))), h('div', {
+      className: 'jc-imp-actions'
+    }, (phase === 'review' || phase === 'applying') && h('button', {
+      type: 'button',
+      className: 'svp-btn primary',
+      disabled: phase === 'applying' || !s.changes.length,
+      'aria-busy': phase === 'applying',
+      onClick: onApply
+    }, phase === 'applying' ? 'Aplicando…' : 'Aplicar'), phase === 'interrupted' && h('button', {
+      type: 'button',
+      className: 'svp-btn primary',
+      onClick: onApply
+    }, 'Reintentar'), h('button', {
+      type: 'button',
+      className: 'svp-btn outline',
+      disabled: phase === 'applying' || phase === 'reading',
+      onClick: onCancel
+    }, phase === 'review' || phase === 'applying' ? 'Cancelar' : 'Cerrar')));
+  }
   function SavingsJcGrid() {
     const [load, setLoad] = useState({
         loading: true
@@ -73988,6 +74347,14 @@ Object.assign(window, {
       timers = useRef(new Set()),
       downloadRef = useRef(null),
       act = useRef({});
+    const [imp, setImp] = useState(null),
+      [tpl, setTpl] = useState({
+        busy: false,
+        error: ''
+      });
+    const fileRef = useRef(null),
+      importing = useRef(false),
+      job = useRef(null);
     peopleRef.current = people;
     statusRef.current = status;
     const meta = load.data,
@@ -74008,22 +74375,8 @@ Object.assign(window, {
       }));
       repo().grid(controller.signal).then(data => {
         if (controller.signal.aborted) return;
-        const map = new Map();
-        (data.withdrawals || []).forEach(w => {
-          if (!map.has(w.pid)) map.set(w.pid, []);
-          map.get(w.pid).push(w);
-        });
-        editingRef.current = null;
-        setEditing(null);
-        setStatus({});
         setNotice(null);
-        setPeople([...(data.people || [])].sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es') || String(a.folio).localeCompare(String(b.folio))));
-        setWithdrawals(map);
-        setEffect(Number(data.capture_effect) || 0);
-        setLoad({
-          data,
-          loading: false
-        });
+        ingest(data);
       }).catch(error => {
         if (!controller.signal.aborted && error.name !== 'AbortError') setLoad(previous => ({
           ...previous,
@@ -74098,6 +74451,217 @@ Object.assign(window, {
       focusAfter.current = null;
       if (el) el.focus();
     }, [editing]);
+
+    // The server's grid answer becomes the table (initial load, «Actualizar», and before and after an import).
+    function ingest(data) {
+      const map = new Map();
+      (data.withdrawals || []).forEach(w => {
+        if (!map.has(w.pid)) map.set(w.pid, []);
+        map.get(w.pid).push(w);
+      });
+      editingRef.current = null;
+      setEditing(null);
+      setStatus({});
+      setPeople([...(data.people || [])].sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es') || String(a.folio).localeCompare(String(b.folio))));
+      setWithdrawals(map);
+      setEffect(Number(data.capture_effect) || 0);
+      setLoad({
+        data,
+        loading: false
+      });
+    }
+    async function fresh() {
+      const data = await repo().grid();
+      ingest(data);
+      return data;
+    }
+    function saveFile(buffer, name) {
+      const href = URL.createObjectURL(new Blob([buffer], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        })),
+        link = document.createElement('a');
+      link.href = href;
+      link.download = name;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    }
+    async function downloadTemplate() {
+      if (tpl.busy) return;
+      setTpl({
+        busy: true,
+        error: ''
+      });
+      try {
+        const data = await fresh();
+        saveFile(await window.SavingsJcImport.template(data), 'Plantilla_Reporte_JC_' + data.today + '.xlsx');
+        setTpl({
+          busy: false,
+          error: ''
+        });
+      } catch (error) {
+        setTpl({
+          busy: false,
+          error: repo().explainImport(error)
+        });
+      }
+    }
+    // The file is compared with a fresh copy of the grid; folios that are not in the program are looked up in Afiliados.
+    async function readImport(file) {
+      if (!file || importing.current) return;
+      job.current = null;
+      setImp({
+        phase: 'reading',
+        name: file.name
+      });
+      try {
+        const parsed = await window.SavingsJcImport.read(await file.arrayBuffer());
+        const data = await fresh();
+        const folios = window.SavingsJcImport.unmatched(parsed, data);
+        const directory = folios.length ? await repo().lookupFolios(folios) : [];
+        const summary = window.SavingsJcImport.compare(parsed, data, directory);
+        if (!summary.hasValues && !summary.columns.length) throw Error('SAVINGS_JC_IMPORT_NO_COLUMNS');
+        job.current = {
+          summary,
+          changes: summary.changes.map(c => ({
+            ...c
+          })),
+          results: new Map(),
+          started: 0
+        };
+        setImp({
+          phase: 'review',
+          name: file.name,
+          summary
+        });
+      } catch (error) {
+        setImp({
+          phase: 'error',
+          name: file.name,
+          message: repo().explainImport(error)
+        });
+      }
+    }
+    // Small batches keep every call under the API time limit; a batch that hits it is split in two.
+    // Every amount keeps its key across retries, so the server never writes it twice.
+    async function sendBatches(j, progress) {
+      let size = 20,
+        retries = 0;
+      for (;;) {
+        const pending = [];
+        j.changes.forEach((c, i) => {
+          if (!j.results.has(i)) pending.push(i);
+        });
+        if (!pending.length) return;
+        const slice = pending.slice(0, size);
+        try {
+          const res = await repo().applyImport(slice.map(i => j.changes[i]));
+          const list = res && Array.isArray(res.results) ? res.results : [];
+          if (list.length !== slice.length) throw Object.assign(Error('SAVINGS_JC_IMPORT_INVALID'), {
+            code: ''
+          });
+          list.forEach(r => j.results.set(slice[r.i], r));
+          if (res.capture_effect != null) setEffect(Number(res.capture_effect) || 0);
+          retries = 0;
+          progress(j.results.size);
+        } catch (error) {
+          if (/^SAVINGS_/.test(error.message || '')) throw error;
+          if (error.code === '57014' && size > 1) {
+            size = Math.max(1, Math.floor(size / 2));
+            continue;
+          }
+          if (retries < 2) {
+            retries++;
+            await new Promise(r => setTimeout(r, 700 * retries));
+            continue;
+          }
+          throw error;
+        }
+      }
+    }
+    async function applyImport() {
+      const j = job.current;
+      if (!j || importing.current) return;
+      importing.current = true;
+      editingRef.current = null;
+      setEditing(null);
+      j.changes.forEach(c => {
+        if (!c.key) c.key = uuid();
+      });
+      if (!j.started) j.started = performance.now();
+      const total = j.changes.length;
+      setImp(s => ({
+        ...s,
+        phase: 'applying',
+        progress: {
+          done: j.results.size,
+          total
+        }
+      }));
+      try {
+        await sendBatches(j, done => setImp(s => s && {
+          ...s,
+          progress: {
+            done,
+            total
+          }
+        }));
+        const who = new Map(j.summary.people.map(x => [x.pid, x]));
+        let applied = 0,
+          unchanged = 0;
+        const errors = [],
+          touched = new Set();
+        j.changes.forEach((c, i) => {
+          const r = j.results.get(i);
+          if (r.status === 'APPLIED') {
+            applied++;
+            touched.add(c.pid);
+          } else if (r.status === 'UNCHANGED') unchanged++;else errors.push({
+            ...c,
+            folio: who.get(c.pid)?.folio || '',
+            nombre: who.get(c.pid)?.nombre || '',
+            code: r.code
+          });
+        });
+        const seconds = (performance.now() - j.started) / 1000;
+        try {
+          await fresh();
+        } catch (_) {
+          setAttempt(v => v + 1);
+        }
+        setImp(s => s && {
+          ...s,
+          phase: 'done',
+          outcome: {
+            applied,
+            unchanged,
+            people: touched.size,
+            errors,
+            seconds
+          }
+        });
+        job.current = null;
+      } catch (error) {
+        setImp(s => s && {
+          ...s,
+          phase: 'interrupted',
+          message: repo().explainImport(error),
+          progress: {
+            done: j.results.size,
+            total
+          }
+        });
+      } finally {
+        importing.current = false;
+      }
+    }
+    function closeImport() {
+      if (importing.current) return;
+      job.current = null;
+      setImp(null);
+    }
     function later(f, ms) {
       const t = setTimeout(() => {
         timers.current.delete(t);
@@ -74289,7 +74853,7 @@ Object.assign(window, {
     act.current = {
       start(pid, col, typed) {
         const p = person(pid);
-        if (!p || !editableCell(p, col)) return;
+        if (!p || !editableCell(p, col) || importing.current) return;
         if (editingRef.current) commit(null);
         begin({
           pid,
@@ -74447,10 +75011,47 @@ Object.assign(window, {
       disabled: download.busy,
       'aria-busy': download.busy,
       onClick: downloadExcel
-    }, download.busy ? 'Generando…' : 'Descargar Excel')), download.error && h('p', {
+    }, download.busy ? 'Generando…' : 'Descargar Excel'), canEdit && h('button', {
+      type: 'button',
+      className: 'svp-btn outline',
+      'data-jc-template': true,
+      disabled: tpl.busy,
+      'aria-busy': tpl.busy,
+      onClick: downloadTemplate
+    }, tpl.busy ? 'Generando…' : 'Descargar plantilla'), canEdit && h('button', {
+      type: 'button',
+      className: 'svp-btn outline',
+      'data-jc-import-open': true,
+      disabled: !!imp && imp.phase !== 'done' && imp.phase !== 'error',
+      onClick: () => {
+        if (fileRef.current) {
+          fileRef.current.value = '';
+          fileRef.current.click();
+        }
+      }
+    }, 'Importar'), canEdit && h('input', {
+      ref: fileRef,
+      type: 'file',
+      accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      hidden: true,
+      'aria-hidden': true,
+      tabIndex: -1,
+      'data-jc-import-file': true,
+      onChange: e => {
+        const f = e.target.files && e.target.files[0];
+        if (f) readImport(f);
+      }
+    })), download.error && h('p', {
       role: 'alert',
       className: 'svp-error'
-    }, download.error), h('div', {
+    }, download.error), tpl.error && h('p', {
+      role: 'alert',
+      className: 'svp-error'
+    }, tpl.error), imp && h(ImportPanel, {
+      imp,
+      onApply: applyImport,
+      onCancel: closeImport
+    }), h('div', {
       className: 'svp-jc-status' + (notice && notice.kind === 'error' ? ' is-error' : ''),
       role: notice && notice.kind === 'error' ? 'alert' : 'status'
     }, notice ? notice.text : ''), h('div', {

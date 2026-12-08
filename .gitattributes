@@ -36,3 +36,5 @@ supabase/recovery/20261113000100_reports_jc_cash_flow_withdrawal_types.sql -text
 docs/qa/evidence/cash-flow-fixes-20261113/source-diff.patch -whitespace
 supabase/migrations/20261207000100_savings_jc_capture.sql -text
 supabase/recovery/20261207000100_savings_jc_capture.sql -text
+supabase/migrations/20261208000100_savings_jc_import.sql -text
+supabase/recovery/20261208000100_savings_jc_import.sql -text

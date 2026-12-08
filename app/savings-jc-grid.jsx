@@ -1,6 +1,9 @@
 /* Admin › Ahorro › Reporte JC (H-SAVINGS-JC-EDITABLE-001): the «Ahorro» sheet as an editable grid.
    The server owns every value. A capture is saved on Enter, Tab or leaving the cell, and the row is
-   replaced by the server's answer; the grid never computes balances on its own. */
+   replaced by the server's answer; the grid never computes balances on its own.
+   «Importar» (H-SAVINGS-JC-IMPORT-001) reads a file with app/savings-jc-import.js, shows one summary
+   and sends the changed amounts in small batches to the server, which writes each one with the same
+   writers as a cell edit. */
 (function(){
  'use strict';
  const h=React.createElement,{useState,useEffect,useRef,useMemo,memo}=React;
@@ -31,6 +34,7 @@
 .svp-jc-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink-2);margin:10px 0}.svp-jc-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}.svp-jc-status{min-height:20px;font-size:12.5px;margin:8px 0;color:var(--ink-3)}.svp-jc-status.is-error{color:#99002d;font-weight:800}
 @media (hover:hover) and (pointer:fine){.svp-jc-scroll::-webkit-scrollbar{width:14px;height:14px}.svp-jc-scroll::-webkit-scrollbar-track{background:#f1f2f5}.svp-jc-scroll::-webkit-scrollbar-thumb{background:#b9bcc6;border-radius:10px;border:3px solid #f1f2f5}.svp-jc-scroll::-webkit-scrollbar-thumb:hover{background:#868b98}.svp-jc-scroll::-webkit-scrollbar-corner{background:#f1f2f5}@supports not selector(::-webkit-scrollbar){.svp-jc-scroll{scrollbar-width:auto;scrollbar-color:#b9bcc6 #f1f2f5}}}
 .svp-jc-wd{margin-top:14px;background:#fff;border-radius:16px;box-shadow:var(--neo-sm);padding:14px 16px}.svp-jc-wd header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px}.svp-jc-wd h3{margin:0;font-size:15px;outline:0}.svp-jc-wd header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-wrow{display:grid;grid-template-columns:150px 130px 150px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hairline);font-size:13px}.svp-jc-wrow.is-head{font-size:11.5px;font-weight:800;color:var(--ink-3);padding-top:0}.svp-jc-wrow .jc-amount{text-align:right;font-weight:800}.svp-jc-wrow input,.svp-jc-wrow select{width:100%;min-height:38px;border:1px solid var(--hairline-strong);border-radius:10px;padding:0 9px;background:#fff;color:var(--ink);font-size:13px}.svp-jc-wrow input[inputmode]{text-align:right}.svp-jc-wrow.is-error input,.svp-jc-wrow.is-error select{border-color:#d11f3a;background:#fff6f8}.svp-jc-wrow.is-ok input,.svp-jc-wrow.is-ok select{animation:jc-ok 1.4s ease-out}.svp-jc-wrow.is-saving{opacity:.6}.jc-pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:3px}.jc-pill.is-neutral{background:var(--surface-2);color:var(--ink-2)}.jc-pill.is-danger{background:#fce8ed;color:#99002d}.jc-pill.is-warn{background:#FDF2DC;color:#805600}.jc-wmsg{grid-column:1/-1;font-size:12px;color:#99002d;font-weight:800}.jc-wnote{grid-column:1/-1;font-size:12px;color:var(--ink-3)}
+.svp-jc-imp{margin:0 0 14px;background:#fff;border-radius:16px;box-shadow:var(--neo-sm);padding:14px 16px}.svp-jc-imp h3{margin:0;font-size:15px}.svp-jc-imp header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-imp h4{margin:14px 0 6px;font-size:13px}.svp-jc-imp .svp-jc-kpis{margin:12px 0 6px}.svp-jc-imp-list{max-height:min(40vh,340px);overflow:auto;border:1px solid var(--hairline-strong);border-radius:12px;overscroll-behavior:contain}.svp-jc-imp-table{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}.svp-jc-imp-table th,.svp-jc-imp-table td{padding:7px 9px;border-bottom:1px solid var(--hairline);text-align:left;vertical-align:top;background:#fff}.svp-jc-imp-table thead th{position:sticky;top:0;z-index:1;background:#f7f8fa;color:var(--ink-2);font-size:11.5px;font-weight:800}.svp-jc-imp-table .jc-num{text-align:right;white-space:nowrap}.svp-jc-imp-table .jc-items span{display:block;white-space:nowrap}.jc-imp-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}.jc-imp-progress{font-weight:800;color:var(--ink-2);margin:12px 0 0}
 @container savings-panel (max-width:600px){.svp-jc-wrow{grid-template-columns:1fr 1fr}.svp-jc-wrow.is-head{display:none}.svp-jc-scroll{max-height:65vh;scroll-padding-left:200px}.svp-jc-table .jc-folio{width:52px;min-width:52px;padding:0 6px}.svp-jc-table .jc-name{left:52px;min-width:124px;max-width:124px;padding:0 6px}}`;
 
  function Cell({pid,col,label,value,format,locked,editable,editing,draft,st,act}){
@@ -120,6 +124,46 @@
    canEdit&&h('p',{className:'svp-note'},'Se guarda al presionar Enter o al salir de la fila. Un importe de $0 quita un retiro duplicado. Los retiros sin entregar solo se consultan.'));
  }
 
+ // «Importar»: one summary (what changes, for whom, the total difference and what is not imported and why), then Aplicar.
+ const signed=n=>(n>0?'+':'')+money(n);
+ const procLabel=p=>p==null||p===''?'—':p;
+ const itemText=c=>(c.col==='inicial'?'Saldo inicial: '+money(c.from)+' → '+money(c.to):c.label+': '+plain(c.from)+' → '+plain(c.to));
+ function ImportPanel({imp,onApply,onCancel}){
+  const s=imp.summary,phase=imp.phase,o=imp.outcome,p=imp.progress||{done:0,total:0};
+  const notImported=s?[...s.columns.map(x=>({row:'—',folio:'—',nombre:'',column:x.column,reason:x.reason})),...s.rejected]:[];
+  const kpi=(label,value,key,cls)=>h('div',{className:'svp-jc-kpi'},h('small',null,label),h('b',{'data-jc-import-kpi':key,className:cls||''},value));
+  return h('section',{className:'svp-jc-imp','aria-label':'Importar al Reporte JC','data-jc-import':phase},
+   h('header',null,h('h3',null,'Importar · '+imp.name),s&&h('p',null,'Hoja «'+s.sheet+'» · '+s.rows+' renglón(es) con datos')),
+   phase==='reading'&&h('p',{role:'status',className:'svp-note'},'Leyendo el archivo…'),
+   phase==='error'&&h('p',{role:'alert',className:'svp-error'},imp.message),
+   s&&phase!=='done'&&h(React.Fragment,null,
+    h('div',{className:'svp-jc-kpis'},kpi('Montos que cambiarán',String(s.changes.length),'changes'),kpi('Personas',String(s.people.length),'people'),
+     kpi('Diferencia en el saldo del programa',signed(s.delta),'delta',s.delta<0?'is-negative':'')),
+    !s.changes.length&&h('p',{className:'svp-note','data-jc-import-none':true},'No hay cambios: el archivo coincide con el reporte.'),
+    s.people.length>0&&h(React.Fragment,null,h('h4',null,'Cambios por persona'),
+     h('div',{className:'svp-jc-imp-list'},h('table',{className:'svp-jc-imp-table','data-jc-import-changes':true},
+      h('thead',null,h('tr',null,['Folio','Nombre','Proceso','Tipo','Qué cambia','Saldo (HOY) → nuevo'].map(t=>h('th',{key:t,scope:'col',className:t.startsWith('Saldo')?'jc-num':''},t)))),
+      h('tbody',null,s.people.map(x=>h('tr',{key:x.pid,'data-pid':x.pid},h('td',null,x.folio),h('td',null,x.nombre),h('td',null,procLabel(x.proceso)),h('td',null,x.tipo||'—'),
+       h('td',{className:'jc-items'},x.items.map(c=>h('span',{key:c.col},itemText(c)))),
+       h('td',{className:'jc-num'},money(x.saldo)+' → ',h('b',{className:x.nuevo<0?'is-negative':''},money(x.nuevo))))))))),
+    notImported.length>0&&h(React.Fragment,null,h('h4',null,'No se importa ('+notImported.length+')'),
+     h('div',{className:'svp-jc-imp-list'},h('table',{className:'svp-jc-imp-table','data-jc-import-rejected':true},
+      h('thead',null,h('tr',null,['Renglón','Folio','Nombre','Columna','Motivo'].map(t=>h('th',{key:t,scope:'col'},t)))),
+      h('tbody',null,notImported.map((x,i)=>h('tr',{key:i},h('td',null,String(x.row)),h('td',null,x.folio||'—'),h('td',null,x.nombre||'—'),h('td',null,x.column),h('td',null,x.reason)))))))),
+   phase==='applying'&&h('p',{role:'status',className:'jc-imp-progress','data-jc-import-progress':true},'Aplicando… '+p.done+' de '+p.total),
+   phase==='interrupted'&&h('p',{role:'alert',className:'svp-error'},'Se interrumpió la importación: se procesaron '+p.done+' de '+p.total+' montos. Lo aplicado ya quedó guardado. '+imp.message),
+   phase==='done'&&o&&h(React.Fragment,null,
+    h('p',{role:'status',className:'jc-imp-progress','data-jc-import-done':true},'Listo: se aplicaron '+o.applied+' montos de '+o.people+' persona(s) en '+o.seconds.toFixed(1)+' s.'+(o.unchanged?' '+o.unchanged+' ya tenían ese valor.':'')),
+    o.errors.length>0&&h(React.Fragment,null,h('h4',null,'No se aplicaron ('+o.errors.length+')'),
+     h('div',{className:'svp-jc-imp-list'},h('table',{className:'svp-jc-imp-table','data-jc-import-errors':true},
+      h('thead',null,h('tr',null,['Folio','Nombre','Columna','Motivo'].map(t=>h('th',{key:t,scope:'col'},t)))),
+      h('tbody',null,o.errors.map((x,i)=>h('tr',{key:i},h('td',null,x.folio),h('td',null,x.nombre),h('td',null,x.col==='inicial'?'Saldo inicial':x.label),h('td',null,repo().explainImport(x.code))))))))),
+   h('div',{className:'jc-imp-actions'},
+    (phase==='review'||phase==='applying')&&h('button',{type:'button',className:'svp-btn primary',disabled:phase==='applying'||!s.changes.length,'aria-busy':phase==='applying',onClick:onApply},phase==='applying'?'Aplicando…':'Aplicar'),
+    phase==='interrupted'&&h('button',{type:'button',className:'svp-btn primary',onClick:onApply},'Reintentar'),
+    h('button',{type:'button',className:'svp-btn outline',disabled:phase==='applying'||phase==='reading',onClick:onCancel},phase==='review'||phase==='applying'?'Cancelar':'Cerrar')));
+ }
+
  function SavingsJcGrid(){
   const [load,setLoad]=useState({loading:true}),[attempt,setAttempt]=useState(0);
   const [people,setPeople]=useState([]),[withdrawals,setWithdrawals]=useState(()=>new Map()),[effect,setEffect]=useState(0);
@@ -128,6 +172,8 @@
   const [notice,setNotice]=useState(null),[download,setDownload]=useState({busy:false,error:''});
   const editingRef=useRef(null),draftRef=useRef(''),selectAll=useRef(true),focusAfter=useRef(null),peopleRef=useRef(people),statusRef=useRef(status),visibleRef=useRef([]);
   const queues=useRef(new Map()),timers=useRef(new Set()),downloadRef=useRef(null),act=useRef({});
+  const [imp,setImp]=useState(null),[tpl,setTpl]=useState({busy:false,error:''});
+  const fileRef=useRef(null),importing=useRef(false),job=useRef(null);
   peopleRef.current=people;statusRef.current=status;
   const meta=load.data,dates=meta?meta.dates:[],rules=meta?meta.date_rules||{}:{},canEdit=!!(meta&&meta.can_edit),today=meta?meta.today:'';
   useEffect(()=>()=>{timers.current.forEach(clearTimeout);if(downloadRef.current)downloadRef.current.abort();},[]);
@@ -135,10 +181,7 @@
    const controller=new AbortController();setLoad(previous=>({...previous,loading:true,error:null}));
    repo().grid(controller.signal).then(data=>{
     if(controller.signal.aborted)return;
-    const map=new Map();(data.withdrawals||[]).forEach(w=>{if(!map.has(w.pid))map.set(w.pid,[]);map.get(w.pid).push(w);});
-    editingRef.current=null;setEditing(null);setStatus({});setNotice(null);
-    setPeople([...(data.people||[])].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')||String(a.folio).localeCompare(String(b.folio))));
-    setWithdrawals(map);setEffect(Number(data.capture_effect)||0);setLoad({data,loading:false});
+    setNotice(null);ingest(data);
    }).catch(error=>{if(!controller.signal.aborted&&error.name!=='AbortError')setLoad(previous=>({...previous,loading:false,error:error.message==='SAVINGS_REPORT_DENIED'?'No tienes permiso para ver el Reporte JC.':'No se pudo cargar el Reporte JC. Intenta nuevamente.'}));});
    return()=>controller.abort();
   },[attempt]);
@@ -154,6 +197,83 @@
   const counts=useMemo(()=>{const out=new Map();withdrawals.forEach((rows,pid)=>{const c={COLUMN:0,INITIAL:0,PENDING:0};rows.forEach(w=>{if(w.aplica in c)c[w.aplica]++;});out.set(pid,c);});return out;},[withdrawals]);
   useEffect(()=>{if(editing||!focusAfter.current)return;const el=document.querySelector('[data-cell="'+focusAfter.current+'"]');focusAfter.current=null;if(el)el.focus();},[editing]);
 
+  // The server's grid answer becomes the table (initial load, «Actualizar», and before and after an import).
+  function ingest(data){
+   const map=new Map();(data.withdrawals||[]).forEach(w=>{if(!map.has(w.pid))map.set(w.pid,[]);map.get(w.pid).push(w);});
+   editingRef.current=null;setEditing(null);setStatus({});
+   setPeople([...(data.people||[])].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es')||String(a.folio).localeCompare(String(b.folio))));
+   setWithdrawals(map);setEffect(Number(data.capture_effect)||0);setLoad({data,loading:false});
+  }
+  async function fresh(){const data=await repo().grid();ingest(data);return data;}
+  function saveFile(buffer,name){
+   const href=URL.createObjectURL(new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),link=document.createElement('a');
+   link.href=href;link.download=name;link.rel='noopener';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(href),1000);
+  }
+  async function downloadTemplate(){
+   if(tpl.busy)return;setTpl({busy:true,error:''});
+   try{const data=await fresh();saveFile(await window.SavingsJcImport.template(data),'Plantilla_Reporte_JC_'+data.today+'.xlsx');setTpl({busy:false,error:''});}
+   catch(error){setTpl({busy:false,error:repo().explainImport(error)});}
+  }
+  // The file is compared with a fresh copy of the grid; folios that are not in the program are looked up in Afiliados.
+  async function readImport(file){
+   if(!file||importing.current)return;
+   job.current=null;setImp({phase:'reading',name:file.name});
+   try{
+    const parsed=await window.SavingsJcImport.read(await file.arrayBuffer());
+    const data=await fresh();
+    const folios=window.SavingsJcImport.unmatched(parsed,data);
+    const directory=folios.length?await repo().lookupFolios(folios):[];
+    const summary=window.SavingsJcImport.compare(parsed,data,directory);
+    if(!summary.hasValues&&!summary.columns.length)throw Error('SAVINGS_JC_IMPORT_NO_COLUMNS');
+    job.current={summary,changes:summary.changes.map(c=>({...c})),results:new Map(),started:0};
+    setImp({phase:'review',name:file.name,summary});
+   }catch(error){setImp({phase:'error',name:file.name,message:repo().explainImport(error)});}
+  }
+  // Small batches keep every call under the API time limit; a batch that hits it is split in two.
+  // Every amount keeps its key across retries, so the server never writes it twice.
+  async function sendBatches(j,progress){
+   let size=20,retries=0;
+   for(;;){
+    const pending=[];j.changes.forEach((c,i)=>{if(!j.results.has(i))pending.push(i);});
+    if(!pending.length)return;
+    const slice=pending.slice(0,size);
+    try{
+     const res=await repo().applyImport(slice.map(i=>j.changes[i]));
+     const list=res&&Array.isArray(res.results)?res.results:[];
+     if(list.length!==slice.length)throw Object.assign(Error('SAVINGS_JC_IMPORT_INVALID'),{code:''});
+     list.forEach(r=>j.results.set(slice[r.i],r));
+     if(res.capture_effect!=null)setEffect(Number(res.capture_effect)||0);
+     retries=0;progress(j.results.size);
+    }catch(error){
+     if(/^SAVINGS_/.test(error.message||''))throw error;
+     if(error.code==='57014'&&size>1){size=Math.max(1,Math.floor(size/2));continue;}
+     if(retries<2){retries++;await new Promise(r=>setTimeout(r,700*retries));continue;}
+     throw error;
+    }
+   }
+  }
+  async function applyImport(){
+   const j=job.current;if(!j||importing.current)return;
+   importing.current=true;editingRef.current=null;setEditing(null);
+   j.changes.forEach(c=>{if(!c.key)c.key=uuid();});
+   if(!j.started)j.started=performance.now();
+   const total=j.changes.length;
+   setImp(s=>({...s,phase:'applying',progress:{done:j.results.size,total}}));
+   try{
+    await sendBatches(j,done=>setImp(s=>s&&({...s,progress:{done,total}})));
+    const who=new Map(j.summary.people.map(x=>[x.pid,x]));
+    let applied=0,unchanged=0;const errors=[],touched=new Set();
+    j.changes.forEach((c,i)=>{const r=j.results.get(i);
+     if(r.status==='APPLIED'){applied++;touched.add(c.pid);}else if(r.status==='UNCHANGED')unchanged++;
+     else errors.push({...c,folio:who.get(c.pid)?.folio||'',nombre:who.get(c.pid)?.nombre||'',code:r.code});});
+    const seconds=(performance.now()-j.started)/1000;
+    try{await fresh();}catch(_){setAttempt(v=>v+1);}
+    setImp(s=>s&&({...s,phase:'done',outcome:{applied,unchanged,people:touched.size,errors,seconds}}));
+    job.current=null;
+   }catch(error){setImp(s=>s&&({...s,phase:'interrupted',message:repo().explainImport(error),progress:{done:j.results.size,total}}));}
+   finally{importing.current=false;}
+  }
+  function closeImport(){if(importing.current)return;job.current=null;setImp(null);}
   function later(f,ms){const t=setTimeout(()=>{timers.current.delete(t);f();},ms);timers.current.add(t);}
   function setCell(pid,col,value){setStatus(s=>{const row={...(s[pid]||{})};if(value)row[col]=value;else delete row[col];return {...s,[pid]:row};});}
   function enqueue(pid,task){const previous=queues.current.get(pid)||Promise.resolve();const next=previous.catch(()=>{}).then(task);queues.current.set(pid,next);const done=()=>{if(queues.current.get(pid)===next)queues.current.delete(pid);};next.then(done,done);return next;}
@@ -199,7 +319,7 @@
     error=>{setNotice({kind:'error',text:'Retiro de '+(p?p.nombre:'')+': '+repo().explainEdit(error)});throw error;});
   }
   act.current={
-   start(pid,col,typed){const p=person(pid);if(!p||!editableCell(p,col))return;if(editingRef.current)commit(null);begin({pid,col},typed!=null?typed:String(shownValue(p,col)),typed==null);},
+   start(pid,col,typed){const p=person(pid);if(!p||!editableCell(p,col)||importing.current)return;if(editingRef.current)commit(null);begin({pid,col},typed!=null?typed:String(shownValue(p,col)),typed==null);},
    change(value){draftRef.current=value;setDraft(value);},
    focused(input){if(selectAll.current)input.select();else{const n=input.value.length;input.setSelectionRange(n,n);}},
    key(e){if(e.key==='Enter'){e.preventDefault();commit(e.shiftKey?'up':'down');}else if(e.key==='Tab'){e.preventDefault();commit(e.shiftKey?'left':'right');}
@@ -233,8 +353,14 @@
      h('label',{className:'svp-search'},h(window.Icon,{name:'search',size:18}),h('input',{'aria-label':'Buscar por folio o nombre',placeholder:'Buscar folio o nombre',value:search,onChange:e=>setSearch(e.target.value)})),
      h('select',{'aria-label':'Proceso',value:process,onChange:e=>setProcess(e.target.value)},h('option',{value:'all'},'Todos los procesos'),processes.map(v=>h('option',{key:v,value:v},v===''?'Sin proceso':v==='JUB'?'JUB':'Proceso '+v))),
      h('button',{type:'button',className:'svp-btn',disabled:load.loading,onClick:()=>setAttempt(v=>v+1)},load.loading?'Actualizando…':'Actualizar'),
-     h('button',{type:'button',className:'svp-btn outline','data-savings-jc-report':true,disabled:download.busy,'aria-busy':download.busy,onClick:downloadExcel},download.busy?'Generando…':'Descargar Excel')),
+     h('button',{type:'button',className:'svp-btn outline','data-savings-jc-report':true,disabled:download.busy,'aria-busy':download.busy,onClick:downloadExcel},download.busy?'Generando…':'Descargar Excel'),
+     canEdit&&h('button',{type:'button',className:'svp-btn outline','data-jc-template':true,disabled:tpl.busy,'aria-busy':tpl.busy,onClick:downloadTemplate},tpl.busy?'Generando…':'Descargar plantilla'),
+     canEdit&&h('button',{type:'button',className:'svp-btn outline','data-jc-import-open':true,disabled:!!imp&&imp.phase!=='done'&&imp.phase!=='error',onClick:()=>{if(fileRef.current){fileRef.current.value='';fileRef.current.click();}}},'Importar'),
+     canEdit&&h('input',{ref:fileRef,type:'file',accept:'.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',hidden:true,'aria-hidden':true,tabIndex:-1,'data-jc-import-file':true,
+      onChange:e=>{const f=e.target.files&&e.target.files[0];if(f)readImport(f);}})),
     download.error&&h('p',{role:'alert',className:'svp-error'},download.error),
+    tpl.error&&h('p',{role:'alert',className:'svp-error'},tpl.error),
+    imp&&h(ImportPanel,{imp,onApply:applyImport,onCancel:closeImport}),
     h('div',{className:'svp-jc-status'+(notice&&notice.kind==='error'?' is-error':''),role:notice&&notice.kind==='error'?'alert':'status'},notice?notice.text:''),
     h('div',{className:'svp-jc-scroll'},h('table',{className:'svp-jc-table'},
      h('thead',null,h('tr',null,h('th',{className:'jc-folio',scope:'col'},'Folio'),h('th',{className:'jc-name',scope:'col'},'Nombre'),h('th',{className:'jc-txt',scope:'col'},'Proceso'),h('th',{className:'jc-txt',scope:'col'},'Tipo'),

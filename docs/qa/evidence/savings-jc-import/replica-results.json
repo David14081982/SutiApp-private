@@ -1,0 +1,110 @@
+{
+  "hito": "H-SAVINGS-JC-IMPORT-001",
+  "started_at": "2026-12-08T16:15:45.710Z",
+  "data": "PRIVATE_REPLICA_OF_PRODUCTION",
+  "replica": {
+    "participants": 413,
+    "transactions": 2590,
+    "captures_before": 0
+  },
+  "checks": [
+    {
+      "name": "Plantilla con datos reales (413 personas, 16 fechas) subida sin cambios: 0 montos, 0 personas, nada que no se importe",
+      "ms": 159
+    },
+    {
+      "name": "El Excel completo del Reporte JC (el que se descarga) subido tal cual: 0 cambios; sólo Nombre, Proceso, Tipo, Saldo (HOY), Retiros y Ajustes «se toman del sistema»",
+      "ms": 3988
+    },
+    {
+      "name": "Archivo corregido con datos reales: el resumen trae exactamente los 380 montos cambiados (380 personas) y su diferencia total; nada más",
+      "ms": 1
+    },
+    {
+      "name": "«Aplicar» en lotes de 20: 380 montos aplicados; los que el servidor rechaza son los mismos (y por el mismo motivo) que rechaza la edición a mano",
+      "ms": 0
+    },
+    {
+      "name": "Después de importar, cada celda del Reporte JC tiene el valor del archivo y el saldo de cada persona cambió exactamente por su diferencia",
+      "ms": 2
+    },
+    {
+      "name": "Mismo archivo otra vez: 0 cambios. Mismos lotes reenviados (respuesta perdida): «ya aplicado», ninguna fila nueva",
+      "ms": 217
+    },
+    {
+      "name": "Importar ≡ editar a mano: 54 vistas globales idénticas (Reporte JC, Resumen, Personas, Historial de retiros, conciliación y RH por fecha, periodos, automáticos)",
+      "ms": 0
+    },
+    {
+      "name": "Importar ≡ editar a mano: el Excel del Reporte JC (3 hojas, celdas, fórmulas y formatos) sale idéntico",
+      "ms": 7651
+    },
+    {
+      "name": "Importar ≡ editar a mano: por persona (413) Historial, cuenta, app del agremiado (proyección) y periodos idénticos (2065 vistas)",
+      "ms": 0
+    },
+    {
+      "name": "Importar ≡ editar a mano: lo que ve cada agremiado en la app (413 cuentas) es idéntico",
+      "ms": 0
+    },
+    {
+      "name": "Importar ≡ editar a mano: mismos movimientos, capturas, recibos y bitácora interna (sólo cambian ids, claves y horas)",
+      "ms": 215
+    },
+    {
+      "name": "Sin savings.approve + savings.write el servidor rechaza importar y buscar folios (SAVINGS_JC_EDIT_DENIED)",
+      "ms": 26
+    },
+    {
+      "name": "Recuperación: quita las dos funciones y deja lo importado como capturas normales; el Reporte JC sigue cuadrando",
+      "ms": 13285
+    }
+  ],
+  "timings": {
+    "migration_ms": 166,
+    "import_total_ms": 133959,
+    "import_batches": 19,
+    "import_batch_max_ms": 11018,
+    "import_batch_avg_ms": 7050,
+    "manual_total_ms": 39725
+  },
+  "counts": {
+    "negative_opening": 5,
+    "planned": 380,
+    "summary_changes": 380,
+    "summary_people": 380,
+    "by_column": {
+      "inicial": 138,
+      "certified_period": 117,
+      "after_cutoff": 125
+    },
+    "applied": 380,
+    "unchanged": 0,
+    "refused": 0,
+    "refused_codes": [],
+    "rows_added": {
+      "tx": 380,
+      "captures": 380,
+      "overrides": 142,
+      "audit": 380
+    },
+    "dashboard_history": {
+      "rows": 500,
+      "cutoff_date": "2026-11-15",
+      "rows_on_cutoff": 98
+    },
+    "global_views": 54,
+    "person_views": 2065,
+    "member_app_views": 413,
+    "ledger_compared": {
+      "tx": 380,
+      "captures": 380,
+      "overrides": 492,
+      "audit": 380
+    },
+    "reordered_only": 268
+  },
+  "finished_at": "2026-12-08T16:26:31.394Z",
+  "status": "PASS"
+}

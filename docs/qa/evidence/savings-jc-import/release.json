@@ -1,0 +1,26 @@
+{
+  "db-preflight": {
+    "status": "PASS",
+    "migrationSha256": "98bdbbb93573a7e724e10982d88c90685eeabe42c441c46b87ba02b03bc9b5dc",
+    "recoverySha256": "5667203a106b6ca6692677f74f7498263b1f2a161d4f1f76c01b9ac076401dd3",
+    "writersMd5": {
+      "savings_jc_private.actor()": "03d43002dce44a9812b89be6115f2d74",
+      "savings_jc_private.report(uuid)": "1780db9e8e4d7347dad71bec132270cf",
+      "savings_jc_private.capture_effect()": "023b8b0994bc5d993b96405cf083aa5a",
+      "public.save_admin_savings_jc_opening(uuid,numeric,uuid)": "af0db2ddc5c5eacbadcb8d5a17009dc7",
+      "public.save_admin_savings_jc_cell(uuid,date,numeric,uuid)": "65a8a120f5c02c02b018d1ef887ace94"
+    },
+    "versionFree": true,
+    "rowCounts": {
+      "tx": 2590,
+      "req": 92,
+      "part": 413,
+      "receipts": 2036,
+      "cert": 328,
+      "audit": 2607,
+      "captures": 0,
+      "cert_snapshot_md5": "c48d5707913a32f0448bdbb80855ee52"
+    },
+    "at": "2026-12-08T16:26:50.817Z"
+  }
+}

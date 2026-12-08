@@ -1,5 +1,13 @@
 # Fuentes de verdad
 
+## Importar en el Reporte JC — preparado 2026-12-08
+
+«Importar» no es una fuente nueva: cada monto del archivo se guarda como una captura de la tabla
+(`savings_jc_captures`, mismo escritor que la edición de una celda) y, si cambia el importe, como
+movimiento del ledger `savings_transactions`, que sigue siendo la única autoridad. El Excel subido no
+se guarda. Nombre y Tipo salen de Afiliados (`affiliates.full_name`,
+`financial_employee_category_code`) y Proceso de `savings_participants`; nunca del archivo.
+
 ## Reporte JC editable — publicado 2026-12-07
 
 La captura de la pestaña «Reporte JC» es el valor definitivo de cada celda (saldo inicial, fecha,

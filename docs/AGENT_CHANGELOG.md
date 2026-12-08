@@ -1,5 +1,17 @@
 # Bitácora de agentes
 
+## H-SAVINGS-JC-IMPORT-001 — 2026-12-08 — PASS (sin publicar)
+
+«Descargar plantilla» e «Importar» en Admin › Ahorro › Reporte JC: corrige a muchos ahorradores con
+un Excel (Folio, Saldo inicial y fechas desde el 05-07-2026); Nombre/Tipo/Proceso del sistema; lista
+lo que no se importa con renglón y motivo; resumen, «Aplicar», avance y tabla actualizada. Cada monto
+usa el escritor de la celda; sólo lo distinto; reintentos sin duplicar. Migración
+`20261208000100_savings_jc_import` (2 funciones) con recovery, preparada y NO aplicada. Réplica con
+datos reales PASS 13/13: plantilla sin cambios = 0; 380 montos importados ≡ a mano en 54 vistas
+globales, Excel, 2,065 vistas por persona y 413 cuentas de la app. Tiempo estimado en producción para
+~413 montos: 20-45 s. Navegador 1440/390 PASS. Espera el «sí» del propietario.
+[H-SAVINGS-JC-IMPORT-001](audits/H-SAVINGS-JC-IMPORT-001.md), ADR-123.
+
 ## H-SAVINGS-JC-EDITABLE-001 — 2026-12-07 — PUBLISHED
 
 Pestaña «Reporte JC» editable en Admin › Ahorro (saldo inicial, fechas, retiros en línea, Revisado,

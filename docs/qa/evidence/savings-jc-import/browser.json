@@ -1,0 +1,54 @@
+{
+  "status": "PASS",
+  "data": "SYNTHETIC_ONLY",
+  "network": "BLOCKED",
+  "sourceHashes": {
+    "app/icons.jsx": "b4f95ea86d3a4c907f88236555ba038e9477527646517759a8559cd596687464",
+    "app/savings-panel-reference.jsx": "45bf219683caddbefd5b87c32bba3149c234633516a4109c586b025296ee4671",
+    "app/savings-panel-repository.js": "6e590b57f05c5dbdf4c671c846783eb0b54de0fd9c255ebc39c038062b5196d4",
+    "app/savings-withdrawal-history-repository.js": "a5883f8ded224d7178fdb1011ed5bfa1d301b65734fe3c71bd24f412d5dc95c6",
+    "app/savings-certification-admin.jsx": "a9d63a2957b8d9cbc30e5d004ce90ce1fa62310a2df790cec74f9016afdfafbb",
+    "app/savings-runtime-admin.jsx": "ba27bdf4a1bd2b6765b976f685075d1424de355ec7968cad1a13495ac2cf3958",
+    "app/savings-bulk-admin.jsx": "397e85d149bc70af727cbb6231c10bdeb2f63d8c0249dde0e8022a5b20f65b05",
+    "app/savings-access-admin.jsx": "d9216b6b6700bc06b3f3bfe84b3efbe8e03233284a34fbd3db3c983d0ffc37e0",
+    "app/savings-individual-withdrawal-repository.js": "bd5c3b95357eb8fdaeab1d6254326bb0bce588cd8eb6c7713be5a6d47ba092bf",
+    "app/savings-individual-withdrawal.jsx": "4feb145d843865075c2525dda30bf20bf6840b92cfff2e690af6c2d7acbfb681",
+    "app/savings-rh-repository.js": "511a57a4f52501aa6fbc27208bfe8fd5c57703d30dd382d481e95825015d3cf6",
+    "app/savings-rh-report.jsx": "5bfbc8d35549183b4a090e7d59428978b8a1771f7368d7d3f35b732dc2bc544b",
+    "app/savings-jc-repository.js": "f09227ab8e363b2d854ed58f9b1bc9056d40739b10d145e506aba0bcf01f1a22",
+    "app/savings-jc-import.js": "a3113b3db0eec294ec01c3a909e2e6a43be21be67e4d19681540dd4789b7b1a7",
+    "app/savings-jc-grid.jsx": "0532ddd3d4032065cf00a7a4721f864ddc4a998e19997c41902e0c9aa8cd46dd",
+    "app/document-generation-design.js": "120ff1456b8f827db6297df68e7185a2e6a509cdf201994c953644f16309e2df",
+    "app/document-generation-repository.js": "7607eea6f6bc4df3ef98b57f0679cdcf35f09ef241d037e186140b638e66f4c8",
+    "app/screens-admin-document-generation.jsx": "9d552e4e127c9555299d093036db0a1325ee2a25aac99a7ebaefe0c942355e45",
+    "app/savings-panel-admin.jsx": "5b48586f9fe9aa57a59811330012c7b1fc9bfa71c5049dd1b5c5ee2770289615"
+  },
+  "checks": [
+    "Sin savings.approve + savings.write no aparecen «Descargar plantilla» ni «Importar» (el servidor además lo rechaza: SAVINGS_JC_EDIT_DENIED)"
+  ],
+  "viewports": {
+    "390": {
+      "status": "PASS",
+      "checks": [
+        "En teléfono el resumen se lee dentro de su recuadro sin desbordar la página"
+      ]
+    },
+    "1440": {
+      "status": "PASS",
+      "checks": [
+        "«Descargar plantilla» genera Folio + «Saldo inicial (julio 2026)» + fechas desde el reporte, sin nombre; folios como texto (conserva el 0 inicial); fechas que no le tocan al proceso vacías y en gris",
+        "Subir la plantilla sin cambios (incluye un saldo inicial negativo, como los 5 de producción): «0» montos, «0» personas, $0.00, «No hay cambios» y nada en «no se importa»; «Aplicar» deshabilitado; Cancelar no escribe nada",
+        "Resumen único: montos, personas y diferencia total; por persona Folio, Nombre, Proceso y Tipo del sistema (nunca del archivo), qué cambia y saldo hoy → nuevo; folio sin el 0 inicial se reconoce",
+        "No se importa y se lista con su renglón: folio inexistente, inscrito sólo en Afiliados (con su nombre), folio repetido, renglón sin folio, texto, negativo, más de 2 decimales, fecha fuera del proceso, columnas desconocidas, anteriores al 05-07-2026, futuras o que no son fecha de descuento; Nombre/Proceso/Tipo/Saldo se toman del sistema; la fila TOTAL y las hojas sin folio se ignoran",
+        "«Aplicar» envía sólo los 4 montos que cambian, cada uno con su clave única; la tabla se recarga con los valores nuevos y «Cambio por capturas» refleja la diferencia",
+        "Subir otra vez el mismo archivo: 0 cambios, no se duplica nada",
+        "40 personas: lotes de 20; al pasar el límite de tiempo el lote se parte (10); si se pierde la respuesta de un lote ya guardado, el reintento usa las mismas claves y no aplica dos veces",
+        "Sin conexión: reintenta 2 veces y muestra «Se interrumpió… Lo aplicado ya quedó guardado» con «Reintentar»; al reintentar termina con las mismas claves; un monto que el servidor rechaza se lista con su motivo y los demás se aplican",
+        "Archivo que no es Excel o sin columna «Folio»: mensaje claro, nada se escribe"
+      ]
+    }
+  },
+  "browserErrors": [],
+  "networkAttempts": [],
+  "unexpectedCalls": []
+}

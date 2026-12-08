@@ -34,7 +34,10 @@ No cambia tablas, datos, grants de objetos existentes, políticas RLS ni funcion
 
 ## H-SAVINGS-JC-IMPORT-001 RESULT
 
-- Status: PASS en rama `feat/savings-jc-import`. **No publicado**: la migración no está aplicada y el frontend no está desplegado; ambos esperan el «sí» del propietario.
+- Status: PASS. Publicado el 2026-12-08 con el «sí» del propietario («sí, publícalo»).
+  - Migración aplicada y verificada en producción con `scripts/release-savings-jc-import.js` (db-preflight, db-apply, db-verify PASS): conteos financieros y huella de los snapshots de certificación sin cambio (tx 2590, solicitudes 92, participantes 413, recibos 2036, certificaciones 328, auditoría 2607, capturas 0), escritores de la tabla sin cambio, dos funciones nuevas sólo `authenticated` y SECURITY DEFINER; verificación sin escribir: folio inexistente → `NOT_FOUND`, lote con persona inexistente → `SAVINGS_JC_PARTICIPANT_INVALID`, sin permiso → `SAVINGS_JC_EDIT_DENIED` (0.7 s). Evidencia: `docs/qa/evidence/savings-jc-import/release.json`.
+  - Frontend: main 2738759 (fast-forward desde a9d9368: 48c43b0 función + 2738759 versión), Pages v2026120802; despliegue y su verificación de producción PASS al primer intento.
+  - Verificación en vivo en sutiapp.com, sólo lectura (`scripts/test-savings-jc-import-live.js`, importación y capturas bloqueadas): carga v2026120802; la tabla muestra 413 personas en 2.6 s con «Cambio por capturas» $0.00; «Descargar plantilla» e «Importar» visibles; la plantilla real (2.9 s) trae la hoja «Ahorro» con Folio, «Saldo inicial (julio 2026)», 16 fechas, sin nombre y 413 renglones; subida sin cambios (2.5 s): 0 montos, 0 personas, $0.00, nada en «no se importa», «Aplicar» deshabilitado; «Cancelar» cierra; ninguna escritura; sin errores de navegador. La plantilla con datos reales se guardó fuera del repositorio y se borró al comparar. Evidencia: `docs/qa/evidence/savings-jc-import/browser-published.json`.
 - Files changed: los listados en el PRE-CHANGE AUDIT. Pantalla: dos botones en la barra del Reporte JC (sólo con permiso de edición), un selector de archivo oculto y el panel de importación debajo de la barra. Nada más cambia en la tabla.
 - Source-of-truth verdict: sin fuente nueva. El ledger `savings_transactions` sigue siendo la única autoridad; el archivo subido no se guarda; Nombre/Tipo vienen de Afiliados y Proceso del registro del ahorro.
 - Invariant verdict: inicial + Σ celdas − retiros + ajustes = saldo (ledger), por persona, después de importar (comprobado en las 413 personas). Snapshot de certificación y movimientos previos sin tocar; todo es fila nueva.
@@ -62,3 +65,5 @@ No cambia tablas, datos, grants de objetos existentes, políticas RLS ni funcion
 Verdict: APPROVED para publicación condicionada al «sí» del propietario.
 
 «Importar» no agrega una ruta de escritura: cada monto pasa por el mismo escritor de la celda, así que la equivalencia con la edición manual se probó vista por vista con datos reales. La comparación con el valor actual ocurre bajo el mismo candado que los escritores; las claves por monto hacen seguro el reintento. Orden de publicación: migración (`db-preflight`, `db-apply`, `db-verify`), luego frontend con cambio de versión en los 4 lugares.
+
+Owner decision: autorizada («sí, publícalo», 2026-12-08). Orden ejecutado: migración (preflight, apply, verify), frontend v2026120802, verificación en vivo de sólo lectura.

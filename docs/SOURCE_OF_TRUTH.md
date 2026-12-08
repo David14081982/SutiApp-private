@@ -1,6 +1,6 @@
 # Fuentes de verdad
 
-## Importar en el Reporte JC — preparado 2026-12-08
+## Importar en el Reporte JC — publicado 2026-12-08
 
 «Importar» no es una fuente nueva: cada monto del archivo se guarda como una captura de la tabla
 (`savings_jc_captures`, mismo escritor que la edición de una celda) y, si cambia el importe, como

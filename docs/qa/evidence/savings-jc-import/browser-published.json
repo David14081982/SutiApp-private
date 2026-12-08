@@ -1,0 +1,58 @@
+{
+  "status": "PASS",
+  "mode": "published",
+  "base": "https://sutiapp.com/SutiApp.html",
+  "checks": [
+    "The deployed page loads bundle v2026120802",
+    "«Reporte JC» shows «Descargar plantilla» and «Importar» to the admin with edit permission",
+    "«Descargar plantilla» gives sheet «Ahorro»: Folio, «Saldo inicial (julio 2026)» and 16 date columns, no name, one row per person (413)",
+    "Uploading that template unchanged says 0 amounts, 0 people, $0.00, «No hay cambios», nothing «no se importa»; «Aplicar» disabled",
+    "«Cancelar» closes the summary; nothing was written"
+  ],
+  "blockedWrites": [
+    {
+      "endpoint": "financial-legacy"
+    },
+    {
+      "endpoint": "financial-legacy"
+    }
+  ],
+  "rpcCalls": [
+    "get_admin_access_context",
+    "get_admin_refresh_context",
+    "get_admin_savings_jc_grid",
+    "get_admin_savings_workspace_summary",
+    "get_app_editorial",
+    "get_current_affiliate_access_state",
+    "get_effective_affiliate_id",
+    "get_impersonation_context",
+    "get_self_request_push_config",
+    "get_self_savings_if_changed",
+    "list_company_commercial_requests",
+    "list_paid_company_ids",
+    "list_public_banners",
+    "list_self_marketplace_quote_notifications",
+    "list_self_request_event_notifications",
+    "list_voting_consultations"
+  ],
+  "browserErrors": [],
+  "grid": {
+    "people": 413,
+    "ms": 2560,
+    "effect": "$0.00"
+  },
+  "template": {
+    "ms": 2979,
+    "bytes": 30512,
+    "filename": "Plantilla_Reporte_JC_<fecha>.xlsx",
+    "rows": 413,
+    "dateColumns": 16
+  },
+  "upload": {
+    "ms": 2506,
+    "changes": "0",
+    "people": "0",
+    "delta": "$0.00",
+    "notImported": 0
+  }
+}

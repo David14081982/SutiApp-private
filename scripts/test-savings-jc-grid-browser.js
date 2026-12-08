@@ -30,7 +30,9 @@ async function mount(width){
   const wd=[w('p2','IMPORT','IMPORT:11111111-1111-4111-8111-111111111111','2026-08-18',1500,'COLUMN','Completado','Parcial',true),
    w('p2','APP','APP:22222222-2222-4222-8222-222222222222','2026-09-02',1000,'COLUMN','Completado','Parcial',true),
    w('p2','APP','APP:33333333-3333-4333-8333-333333333333','2026-11-13',5900,'PENDING','Aprobado, sin entregar','Parcial',false),
-   w('p4','IMPORT','IMPORT:44444444-4444-4444-8444-444444444444','2026-10-10',300,'COLUMN','Completado','Completo',true)];
+   w('p4','IMPORT','IMPORT:44444444-4444-4444-8444-444444444444','2026-10-10',300,'COLUMN','Completado','Completo',true),
+   // June-close delivery (before 05-07-2026): already inside «Saldo inicial», so the Retiros column stays at $0.00.
+   w('p1','IMPORT','IMPORT:55555555-5555-4555-8555-555555555555','2026-07-01',3698.64,'INITIAL','Completado','Completo',true)];
   const find=pid=>people.find(p=>p.pid===pid);
   const row=p=>{const retiros=round(wd.filter(x=>x.pid===p.pid&&x.aplica==='COLUMN').reduce((a,x)=>a+x.monto,0));return {...clone(p),retiros,saldo:round(p.inicial+Object.values(p.celdas).reduce((a,b)=>a+b,0)-retiros+p.ajustes)};};
   const result=pid=>({person:row(find(pid)),withdrawals:clone(wd.filter(x=>x.pid===pid)),capture_effect:round(S.effect),today:S.today});
@@ -106,6 +108,22 @@ async function main(){try{
    assert.deepEqual(await page.locator('.svp-jc-table thead th').allTextContents(),['Folio','Nombre','Proceso','Tipo','Saldo (HOY)','Saldo inicial','05-11','15-11','30-11','05-12','Retiros','Ajustes','Revisado']);
    assert.equal(await text(page.locator('[data-jc-kpi=total]')),'$26,135.40');assert.equal(await text(page.locator('[data-jc-kpi=effect]')),'$0.00');assert.equal(await text(page.locator('[data-jc-kpi=reviewed]')),'1 de 4');
    checks.push('Pestaña «Reporte JC» junto a las existentes; carga al abrirla; columnas, orden por nombre y KPIs del programa');
+   // Owner request 2026-12-08: the pink badge counts only withdrawals subtracted in the Retiros column; the ones already
+   // inside «Saldo inicial» are gray and the undelivered ones yellow, so «$0.00» never sits next to a pink badge.
+   const badges=pid=>page.locator('tr[data-pid='+pid+'] td.jc-ret [data-jc-badge]').evaluateAll(b=>b.map(x=>x.dataset.jcBadge+':'+x.textContent));
+   assert.deepEqual(await badges('p1'),['INITIAL:1']);assert.deepEqual(await badges('p2'),['COLUMN:2','PENDING:1']);
+   assert.deepEqual(await badges('p3'),[]);assert.deepEqual(await badges('p4'),['COLUMN:1']);
+   assert.equal(await text(page.locator('tr[data-pid=p1] td.jc-ret')),'$0.001');
+   assert.match(await page.locator('tr[data-pid=p1] td.jc-ret').getAttribute('aria-label'),/\$0\.00\. 1 retiro ya incluido en el saldo inicial$/);
+   assert.match(await page.locator('tr[data-pid=p2] td.jc-ret').getAttribute('aria-label'),/2 retiros restados en esta columna, 1 retiro sin entregar \(no se descuenta\)$/);
+   const badgeBg=sel=>page.locator(sel).first().evaluate(e=>getComputedStyle(e).backgroundColor);
+   assert.deepEqual([await badgeBg('[data-jc-badge=COLUMN]'),await badgeBg('[data-jc-badge=INITIAL]'),await badgeBg('[data-jc-badge=PENDING]')],['rgb(252, 232, 237)','rgb(238, 241, 246)','rgb(253, 242, 220)']);
+   assert.match(await text(page.locator('.svp-jc-legend')),/Retiros restados en la columna Retiros.*Retiros ya incluidos en el saldo inicial \(no se restan otra vez\).*Retiros sin entregar \(no se descuentan\)/);
+   await page.locator('tr[data-pid=p1] td.jc-ret').click();
+   const panelI=page.locator('[data-jc-withdrawals=p1]');await panelI.waitFor();
+   assert.match(await text(panelI.locator('[data-withdrawal="IMPORT:55555555-5555-4555-8555-555555555555"]')),/Ya incluido en saldo inicial/);
+   await panelI.getByRole('button',{name:'Cerrar'}).click();await panelI.waitFor({state:'detached'});
+   checks.push('Retiros: burbuja rosa solo para lo restado en la columna; gris = ya incluido en el saldo inicial; amarilla = sin entregar; la celda sigue abriendo el detalle');
    // Owner request 2026-12-07: the JC tab uses the full module width and its table shows both scrollbars with a mouse.
    const wide=await page.evaluate(()=>({body:document.querySelector('.svp-body').getBoundingClientRect().width,box:document.querySelector('.svp-jc-scroll').getBoundingClientRect().width}));
    assert(wide.body>1300&&wide.box>1300,JSON.stringify(wide));
@@ -178,7 +196,7 @@ async function main(){try{
    stage='desktop_withdrawals';
    await page.locator('tr[data-pid=p2] td.jc-ret').click();
    const panelW=page.locator('[data-jc-withdrawals=p2]');await panelW.waitFor();
-   assert.equal(await text(page.locator('tr[data-pid=p2] td.jc-ret')),'−$2,500.003');
+   assert.equal(await text(page.locator('tr[data-pid=p2] td.jc-ret')),'−$2,500.0021');
    const pending=panelW.locator('[data-withdrawal="APP:33333333-3333-4333-8333-333333333333"]');
    assert.equal(await pending.locator('input,select').count(),0);assert.match(await text(pending),/Aprobado, sin entregar.*No se descuenta \(sin entregar\)/);
    const imp=panelW.locator('[data-withdrawal="IMPORT:11111111-1111-4111-8111-111111111111"]');
@@ -192,10 +210,10 @@ async function main(){try{
    assert.equal((await calls(page,'save_admin_savings_jc_withdrawal'))[1].args.p_category,'Extraordinario');
    await app.locator('input[inputmode]').fill('0');await app.locator('input[inputmode]').press('Enter');
    await app.waitFor({state:'detached'});
-   await page.waitForFunction(()=>document.querySelector('tr[data-pid=p2] td.jc-ret').textContent==='−$1,800.002');
+   await page.waitForFunction(()=>document.querySelector('tr[data-pid=p2] td.jc-ret').textContent==='−$1,800.0011');
    const fresh=panelW.locator('[data-withdrawal=new]');
    await fresh.locator('input[type=date]').fill('2026-11-20');await fresh.locator('input[inputmode]').fill('700');await fresh.locator('input[inputmode]').press('Enter');
-   await page.waitForFunction(()=>document.querySelector('tr[data-pid=p2] td.jc-ret').textContent==='−$2,500.003');
+   await page.waitForFunction(()=>document.querySelector('tr[data-pid=p2] td.jc-ret').textContent==='−$2,500.0021');
    wc=await calls(page,'save_admin_savings_jc_withdrawal');
    assert.deepEqual({...wc.at(-1).args,p_client_action_id:'x'},{p_participant_id:'p2',p_ref:null,p_date:'2026-11-20',p_amount:700,p_category:'Parcial',p_client_action_id:'x'});
    assert.equal(await panelW.locator('[data-withdrawal^="ADMIN:"]').count(),1);assert.equal(await fresh.locator('input[inputmode]').inputValue(),'');

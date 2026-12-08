@@ -12,6 +12,9 @@ primer intento falló al buscar el paquete del lado de GitHub; el reintento pas�
 vivo PASS: 413 personas, saldo del programa $3,469,057.44 = Excel descargado, 0 capturas. Auditoría:
 Ajuste visual (mismo día, autorizado): «Reporte JC» a todo el ancho y barras de desplazamiento
 visibles con mouse; v2026120702 (a2a9c64), verificado en vivo.
+Ajuste de «Retiros» (2026-12-08, autorizado): la burbuja rosa cuenta sólo los retiros restados en esa
+columna; gris = ya incluidos en el saldo inicial, amarilla = sin entregar. Montos y Excel sin cambio;
+v2026120801.
 [H-SAVINGS-JC-EDITABLE-001](audits/H-SAVINGS-JC-EDITABLE-001.md), ADR-122.
 
 ## H-SAVINGS-JC-AMOUNT-HISTORY-001 — 2026-12-03 — PASS

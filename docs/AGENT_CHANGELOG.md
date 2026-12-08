@@ -10,6 +10,8 @@ recovery PASS. Navegador 1440/390 PASS. Publicado con autorización del propieta
 aplicada y verificada (conteos sin cambio, total = ledger), main e6d52e5, Pages v2026120701 (el
 primer intento falló al buscar el paquete del lado de GitHub; el reintento pasó). Verificación en
 vivo PASS: 413 personas, saldo del programa $3,469,057.44 = Excel descargado, 0 capturas. Auditoría:
+Ajuste visual (mismo día, autorizado): «Reporte JC» a todo el ancho y barras de desplazamiento
+visibles con mouse; v2026120702 (a2a9c64), verificado en vivo.
 [H-SAVINGS-JC-EDITABLE-001](audits/H-SAVINGS-JC-EDITABLE-001.md), ADR-122.
 
 ## H-SAVINGS-JC-AMOUNT-HISTORY-001 — 2026-12-03 — PASS

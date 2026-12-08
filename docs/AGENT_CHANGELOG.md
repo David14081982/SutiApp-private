@@ -1,6 +1,6 @@
 # Bitácora de agentes
 
-## H-DOCUMENT-SIGNER-REMOVAL-001 — 2026-12-08 — PUBLISHED (backend) / frontend en este commit
+## H-DOCUMENT-SIGNER-REMOVAL-001 — 2026-12-08 — PUBLISHED
 
 «Eliminar firmante» en Admin › Documentos y Firmas (dentro de «Editar firmante», con confirmación).
 Quita a la persona del panel y de todas las configuraciones vigentes; los PDF emitidos no cambian.
@@ -17,7 +17,10 @@ preflight de solo lectura (3 huellas exactas, 16 alcances, 4 firmantes, Edge viv
 migración aplicada en una transacción (datos idénticos, OID/owner/ACL intactos, huellas aplicadas =
 réplica probada, firmantes efectivos idénticos en los 16 alcances), Edge v28 con relectura, db-verify
 (roster 4/4, REMOVE_SIGNER desconocido → NOT_FOUND, anónimo 401, 556 registros intactos) y
-edge-verify (vista previa sintética de Farmacia con 0 y 1 firmante, sin guardar nada).
+edge-verify (vista previa sintética de Farmacia con 0 y 1 firmante, sin guardar nada). Frontend: main
+07de0e0, Pages v2026120803 (bundle sha256 374e1144…). Verificación en vivo de solo lectura
+(`scripts/verify-document-signer-removal-live.js`, 1440/390): botón en «Editar firmante», confirmación
+con 16 documentos y aviso de Donativos/Farmacia sin firmas, Cancelar; 0 escrituras, 0 errores.
 
 ## H-SAVINGS-JC-IMPORT-001 — 2026-12-08 — PUBLISHED
 

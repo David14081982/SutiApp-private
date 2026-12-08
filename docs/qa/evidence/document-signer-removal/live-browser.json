@@ -1,0 +1,79 @@
+{
+  "status": "PASS",
+  "target": "https://sutiapp.com/",
+  "checkedAt": "2026-12-08T20:38:04.526Z",
+  "version": "2026120803",
+  "writesAllowed": 0,
+  "realDataInGit": false,
+  "viewports": [
+    {
+      "width": 1440,
+      "status": "PASS",
+      "signerCards": 4,
+      "removeButtonEnabled": true,
+      "editorActionsInsideViewport": true,
+      "affectedDocuments": 16,
+      "emptyDocumentWarning": true,
+      "confirmActionsInsideViewport": true,
+      "programCards": 19,
+      "pageErrors": 0,
+      "mutationAttempts": 0
+    },
+    {
+      "width": 390,
+      "status": "PASS",
+      "signerCards": 4,
+      "removeButtonEnabled": true,
+      "editorActionsInsideViewport": true,
+      "affectedDocuments": 16,
+      "emptyDocumentWarning": true,
+      "confirmActionsInsideViewport": true,
+      "programCards": 19,
+      "pageErrors": 0,
+      "mutationAttempts": 0
+    }
+  ],
+  "blocked": [
+    {
+      "width": 1440,
+      "op": "rum"
+    },
+    {
+      "width": 1440,
+      "op": "financial-legacy:loanSessionOpen"
+    },
+    {
+      "width": 1440,
+      "op": "financial-legacy:loanSessionOpen"
+    },
+    {
+      "width": 1440,
+      "op": "rum"
+    },
+    {
+      "width": 1440,
+      "op": "rum"
+    },
+    {
+      "width": 390,
+      "op": "rum"
+    },
+    {
+      "width": 390,
+      "op": "financial-legacy:loanSessionOpen"
+    },
+    {
+      "width": 390,
+      "op": "financial-legacy:loanSessionOpen"
+    },
+    {
+      "width": 390,
+      "op": "rum"
+    },
+    {
+      "width": 390,
+      "op": "rum"
+    }
+  ],
+  "bundleSha256": "374e1144d8dc7bbba658f673ffba77e07211d3d2a337206c81c89dd8e4be70eb"
+}

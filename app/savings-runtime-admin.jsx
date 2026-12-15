@@ -162,6 +162,12 @@
     (d.rows||[]).slice(0,limit).map(row=>h('article',{key:row.folio,className:'svp-audit'},h('b',null,row.name||'SIN REGISTRO'),h('p',{className:'svp-note'},'Folio '+row.folio),columns.map(([key,label])=>h(Fila,{key,label,valor:M(row[key])})))),
     (d.rows||[]).length>limit&&h(Btn,{tone:'full',onClick:()=>setLimit(x=>x+20)},'Ver más ahorradores'))));
  }
+ // Yield by period, as the saver's own projection attributes it (same lines as the red card in Personas).
+ function yieldFilas(data){
+  const view=window.SavingsYieldBreakdown&&window.SavingsYieldBreakdown.lines(data,data&&data.balances&&data.balances.yield_amount);
+  if(!view||!view.ok||!view.lines.length)return h(Fila,{label:view&&view.reason==='UNRECONCILED'?'Rendimiento total · desglose por periodo pendiente de conciliar':'Rendimiento total',valor:M(view?view.total:null)});
+  return h(React.Fragment,null,view.lines.map(l=>h(Fila,{key:l.key,label:l.label,valor:l.state==='PENDING'?'Pendiente · se calcula al cierre del semestre':M(l.amount)})));
+ }
  function Publication({onSaved}){
   const [state,reload]=useRemote(()=>window.SavingsPanelRepository.publicationStatus(),[]),[checked,setChecked]=useState(false),[limit,setLimit]=useState(8),[selected,setSelected]=useState(null);
   const [preview,refreshPreview]=useRemote(()=>(selected.record_id ? window.SavingsPanelRepository.publicationPreview(selected.record_id) : window.SavingsPanelRepository.publicationAccountPreview(selected.participant_id)),[selected],!!selected);
@@ -173,7 +179,7 @@
     h('p',{className:'svp-note'},'La publicación sustituirá juntos los valores de Ahorro que se muestran en Ahorro, Inicio y Finanzas. Primero termina la revisión y las pruebas.'),
     rows.slice(0,limit).map(row=>h('div',{key:row.record_id||row.participant_id,className:'svp-audit'},h('b',null,'Folio '+row.folio),h('p',{className:'svp-note'},row.ready?'Preparado':(row.reasons||[]).join('. ')||'Pendiente de revisión'),row.ready&&h(Btn,{tone:'outline',disabled:blocked,onClick:()=>setSelected(row)},'Comprobar importes · '+row.folio))),
     rows.length>limit&&h(Btn,{tone:'full',disabled:blocked,onClick:()=>setLimit(x=>x+24)},'Ver más expedientes'),
-    selected&&h('div',null,h('h3',{style:{fontSize:14}},'Importes que verá el ahorrador · Folio '+selected.folio),h(Feedback,{state:preview,reload:refreshPreview}),preview.data&&!preview.loading&&!preview.error&&h(React.Fragment,null,h(Fila,{label:'Saldo disponible',valor:M(preview.data.balances&&preview.data.balances.total)}),h(Fila,{label:'Capital',valor:M(preview.data.balances&&preview.data.balances.capital)}),h(Fila,{label:'Rendimiento incluido',valor:M(preview.data.balances&&preview.data.balances.yield_amount)}),h(Fila,{label:'Aportación',valor:M(preview.data.enrollment&&preview.data.enrollment.current_contribution_amount)}))),
+    selected&&h('div',null,h('h3',{style:{fontSize:14}},'Importes que verá el ahorrador · Folio '+selected.folio),h(Feedback,{state:preview,reload:refreshPreview}),preview.data&&!preview.loading&&!preview.error&&h(React.Fragment,null,h(Fila,{label:'Saldo disponible',valor:M(preview.data.balances&&preview.data.balances.total)}),h(Fila,{label:'Capital',valor:M(preview.data.balances&&preview.data.balances.capital)}),yieldFilas(preview.data),h(Fila,{label:'Aportación',valor:M(preview.data.enrollment&&preview.data.enrollment.current_contribution_amount)}))),
     d.mode==='PRIVATE'&&h(React.Fragment,null,!d.ready&&h('p',{className:'svp-note warn'},'La publicación estará disponible cuando todos los expedientes estén preparados.'),d.can_publish&&h('label',{className:'svp-note',style:{display:'flex',gap:8,alignItems:'flex-start'}},h('input',{type:'checkbox',disabled:blocked||!d.ready,checked,onChange:e=>{setChecked(e.target.checked);command.clear();}}),'Ya probé el sistema y autorizo mostrar los saldos definitivos a los ahorradores.'),d.can_publish&&h(Btn,{tone:'primary full',disabled:blocked||!d.ready||!checked,onClick:()=>command.run('publish',{version:d.version,fingerprint:d.fingerprint,confirmed:true},'Ahorro publicado. Los ahorradores ya consultan la información confirmada.')},'Publicar Ahorro para los usuarios'),!d.can_publish&&h('p',{className:'svp-note'},'La publicación requiere permiso de configuración y autorización.'))),h(Notice,{command})));
  }
  function Settings({app,onSaved,defaultOpen=false}){

@@ -10596,8 +10596,78 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       }))
     }))));
   }
+  // Yield shown by period so nobody reads the certified opening as the semester in course.
+  // The opening (REGULARIZATION 06-09-2026, Google sheet) carries yield through 30 jun 2026:
+  // savings_participants.historical_yield_reconciled_through and the projection's closed
+  // historical rows (2025, 2026 S1). Each later semester is its own line: credited amount
+  // once closed, «Pendiente» before. Amounts come from the canonical composition; the lines
+  // must add up to the balance yield to the cent, otherwise no breakdown is offered.
+  function yieldBreakdown(projection, total) {
+    const cents = v => Math.round(Number(v) * 100);
+    if (total == null || !Number.isFinite(Number(total))) return null;
+    // UNAVAILABLE: the projection could not be read. UNRECONCILED: it does not attribute every peso.
+    const unavailable = {
+        ok: false,
+        reason: 'UNAVAILABLE',
+        total: Number(total),
+        lines: []
+      },
+      fallback = {
+        ok: false,
+        reason: 'UNRECONCILED',
+        total: Number(total),
+        lines: []
+      };
+    const annual = projection && Array.isArray(projection.annual) ? projection.annual : null;
+    const composition = projection && projection.period_balances && Array.isArray(projection.period_balances.periods) ? projection.period_balances.periods : null;
+    if (!annual || !composition) return unavailable;
+    const rows = composition.filter(p => p.component === 'YIELD');
+    if (rows.some(p => p.remaining == null || String(p.origin_key).startsWith('UNALLOCATED_'))) return fallback;
+    const remaining = key => rows.filter(p => p.origin_key === key).reduce((n, p) => n + cents(p.remaining), 0);
+    const lines = [];
+    if (rows.some(p => p.origin_key === 'OPENING') || annual.some(a => /^\d{4}$/.test(String(a.year)))) lines.push({
+      key: 'OPENING',
+      label: 'Rendimiento al 30 jun 2026',
+      amount: remaining('OPENING') / 100,
+      state: 'CREDITED'
+    });
+    annual.filter(a => /^\d{4}-S[12]$/.test(String(a.year))).sort((a, b) => String(a.year).localeCompare(String(b.year))).forEach(a => {
+      const [year, semester] = String(a.year).split('-S'),
+        label = 'Rendimiento ' + (semester === '1' ? 'ene–jun ' : 'jul–dic ') + year;
+      if (a.closed !== true) lines.push({
+        key: a.year,
+        label,
+        amount: null,
+        state: 'PENDING',
+        note: 'Se calcula al cierre del semestre'
+      });else if (Number(a.yield) > 0) lines.push({
+        key: a.year,
+        label,
+        amount: remaining(a.year) / 100,
+        state: 'CREDITED',
+        note: 'Abonado al cierre del semestre'
+      });else lines.push({
+        key: a.year,
+        label,
+        amount: remaining(a.year) / 100,
+        state: 'NONE',
+        note: 'Sin rendimiento en este periodo'
+      });
+    });
+    const listed = new Set(lines.map(l => l.key));
+    if (rows.some(p => !listed.has(p.origin_key) && cents(p.remaining) !== 0)) return fallback;
+    if (lines.reduce((n, l) => n + (l.amount == null ? 0 : cents(l.amount)), 0) !== cents(total)) return fallback;
+    return {
+      ok: true,
+      total: Number(total),
+      lines
+    };
+  }
   window.SavingsPeriodBalances = SavingsPeriodBalances;
   window.SavingsWithdrawalOrigins = SavingsWithdrawalOrigins;
+  window.SavingsYieldBreakdown = Object.freeze({
+    lines: yieldBreakdown
+  });
 })();
 })();
 /* @@file document-generation-design.js */
@@ -30471,7 +30541,7 @@ Object.assign(window, {
     .su-savings{--wine:#98143f;--wine-dark:#76102f;--pink:#f8edf1;--ink:#151519;--muted:#8b8b94;--line:#e8e8ec;--bg:#f3f3f5;position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}.su-savings *{box-sizing:border-box}
     .sav-scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:none}.sav-scroll::-webkit-scrollbar{display:none}.sav-hero{position:sticky;top:0;z-index:5;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;background:#fff;border-bottom:1px solid var(--line)}.sav-head{display:flex;align-items:center;gap:8px;min-height:48px}.sav-back,.sav-info{height:40px;border:0;background:transparent;color:var(--wine);display:flex;align-items:center;justify-content:center;cursor:pointer}.sav-back{width:40px}.sav-info{width:38px}.sav-head-copy{flex:1;text-align:center}.sav-head-copy b{font-size:var(--text-17, 17px);font-weight:780}.sav-head-actions{display:flex}
     .sav-body{padding:16px 16px 34px}.sav-balance{background:linear-gradient(145deg,var(--wine),var(--wine-dark));color:#fff;border-radius:20px;padding:19px 18px;box-shadow:0 16px 28px -18px rgba(152,20,63,.9)}.sav-balance-summary{min-height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 18px}.sav-kicker{font-size:var(--text-10-5, 10.5px);font-weight:780;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}.sav-balance .sav-kicker{color:#f0ccd8}.sav-balance-summary .sav-kicker{font-size:var(--text-12, 12px)}.sav-total{font-size:clamp(36px,10vw,42px);line-height:1.08;font-weight:820;letter-spacing:-.025em;margin-top:10px;font-variant-numeric:tabular-nums}
-    .sav-section{margin-top:18px}.sav-section-title{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:0 2px 10px}.sav-section-title b{font-size:var(--text-11, 11px);font-weight:780;color:#9999a1;letter-spacing:.075em;text-transform:uppercase}.sav-card,.sav-year{background:#fff;border:1px solid #e4e4e8;border-radius:18px;padding:15px 16px;box-shadow:0 5px 16px -13px rgba(0,0,0,.35)}.sav-year-list{display:flex;flex-direction:column;gap:12px}.sav-year-head{display:flex;justify-content:space-between;align-items:center}.sav-year-head b{font-size:var(--text-18, 18px);font-weight:800}.sav-year-head span{padding:5px 10px;border-radius:999px;background:#edf8f1;color:#157f4a;font-size:var(--text-9, 9px);font-weight:780}.sav-year-head span[data-current=true]{background:#fff1d5;color:#9a6813}.sav-year-grid{display:grid;grid-template-columns:1fr 1fr;margin-top:14px}.sav-year-grid>div{padding-right:12px}.sav-year-grid>div+div{padding-left:14px;padding-right:0;border-left:1px solid var(--line)}.sav-year-grid span{display:block;font-size:var(--text-10, 10px);font-weight:620;color:#9898a0}.sav-year-grid b{display:block;font-size:var(--text-18, 18px);font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}.sav-year-grid>div:last-child b{color:#008b50}.sav-year-subtotal{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.sav-year-subtotal span{font-size:var(--text-11, 11px);color:var(--muted);font-weight:650}.sav-year-subtotal b{font-size:var(--text-15, 15px);font-weight:820;font-variant-numeric:tabular-nums}
+    .sav-section{margin-top:18px}.sav-section-title{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:0 2px 10px}.sav-section-title b{font-size:var(--text-11, 11px);font-weight:780;color:#9999a1;letter-spacing:.075em;text-transform:uppercase}.sav-card,.sav-year{background:#fff;border:1px solid #e4e4e8;border-radius:18px;padding:15px 16px;box-shadow:0 5px 16px -13px rgba(0,0,0,.35)}.sav-year-list{display:flex;flex-direction:column;gap:12px}.sav-year-head{display:flex;justify-content:space-between;align-items:center}.sav-year-head b{font-size:var(--text-18, 18px);font-weight:800}.sav-year-head span{padding:5px 10px;border-radius:999px;background:#edf8f1;color:#157f4a;font-size:var(--text-9, 9px);font-weight:780}.sav-year-head span[data-current=true]{background:#fff1d5;color:#9a6813}.sav-year-grid{display:grid;grid-template-columns:1fr 1fr;margin-top:14px}.sav-year-grid>div{padding-right:12px}.sav-year-grid>div+div{padding-left:14px;padding-right:0;border-left:1px solid var(--line)}.sav-year-grid span{display:block;font-size:var(--text-10, 10px);font-weight:620;color:#9898a0}.sav-year-grid b{display:block;font-size:var(--text-18, 18px);font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}.sav-year-grid>div:last-child b{color:#008b50}.sav-year-grid>div:last-child b[data-pending]{font-size:var(--text-13, 13px);font-weight:750;color:#9a6813;line-height:1.3;margin-top:5px}.sav-year-subtotal{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.sav-year-subtotal span{font-size:var(--text-11, 11px);color:var(--muted);font-weight:650}.sav-year-subtotal b{font-size:var(--text-15, 15px);font-weight:820;font-variant-numeric:tabular-nums}
     .sav-actions{display:grid;grid-template-columns:1.15fr .85fr;gap:9px;margin-top:16px}.sav-action{min-height:48px;border:1px solid #dedee3;border-radius:14px;padding:11px 10px;background:#fff;color:#56565d;font:730 12px inherit;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}.sav-action:disabled{opacity:.58;cursor:not-allowed}.sav-action[data-primary=true]{background:var(--wine);border-color:var(--wine);color:#fff}.sav-action>span{display:grid;place-items:center}.sav-note{margin:9px 3px 0;color:#85858d;font-size:var(--text-10, 10px);font-weight:650;text-align:center}
     .sav-enroll-head{display:flex;gap:11px;align-items:center}.sav-icon{width:39px;height:39px;border-radius:12px;display:grid;place-items:center;background:var(--pink);color:var(--wine);flex-shrink:0}.sav-enroll-head>div{flex:1}.sav-enroll-head b{display:block;font-size:var(--text-14, 14px);font-weight:850}.sav-enroll-head span{font-size:var(--text-11, 11px);font-weight:680;color:var(--muted)}.sav-human-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;margin-top:13px;padding-top:12px;border-top:1px solid var(--line)}.sav-human-grid span{display:block;font-size:var(--text-9-5, 9.5px);color:var(--muted);font-weight:650}.sav-human-grid b{display:block;margin-top:3px;font-size:var(--text-12, 12px);font-weight:790}
     .sav-detail-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.sav-detail-link{border:1px solid #e2e2e7;border-radius:15px;background:#fff;min-height:76px;padding:11px 6px;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:730 10.5px inherit;cursor:pointer}.sav-detail-link>span{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--pink);color:var(--wine)}.sav-detail-link small{font-size:var(--text-9, 9px);color:var(--muted);font-weight:650}
@@ -30715,7 +30785,10 @@ Object.assign(window, {
         className: 'sav-year-grid'
       }, h('div', null, h('span', null, 'Ahorro'), h('b', {
         'data-savings-year-capital': item.capital == null ? '' : String(item.capital)
-      }, moneyOrDash(item.capital))), h('div', null, h('span', null, 'Rendimiento'), h('b', {
+      }, moneyOrDash(item.capital))), h('div', null, h('span', null, 'Rendimiento'), item.closed === false && item.yield == null ? h('b', {
+        'data-savings-year-yield': '',
+        'data-pending': ''
+      }, 'Se calcula al cierre del semestre') : h('b', {
         'data-savings-year-yield': item.yield == null ? '' : String(item.yield)
       }, moneyOrDash(item.yield)))), h('div', {
         className: 'sav-year-subtotal'
@@ -74013,6 +74086,19 @@ Object.assign(window, {
       onClick: () => setLimit(x => x + 20)
     }, 'Ver más ahorradores'))));
   }
+  // Yield by period, as the saver's own projection attributes it (same lines as the red card in Personas).
+  function yieldFilas(data) {
+    const view = window.SavingsYieldBreakdown && window.SavingsYieldBreakdown.lines(data, data && data.balances && data.balances.yield_amount);
+    if (!view || !view.ok || !view.lines.length) return h(Fila, {
+      label: view && view.reason === 'UNRECONCILED' ? 'Rendimiento total · desglose por periodo pendiente de conciliar' : 'Rendimiento total',
+      valor: M(view ? view.total : null)
+    });
+    return h(React.Fragment, null, view.lines.map(l => h(Fila, {
+      key: l.key,
+      label: l.label,
+      valor: l.state === 'PENDING' ? 'Pendiente · se calcula al cierre del semestre' : M(l.amount)
+    })));
+  }
   function Publication({
     onSaved
   }) {
@@ -74084,10 +74170,7 @@ Object.assign(window, {
     }), h(Fila, {
       label: 'Capital',
       valor: M(preview.data.balances && preview.data.balances.capital)
-    }), h(Fila, {
-      label: 'Rendimiento incluido',
-      valor: M(preview.data.balances && preview.data.balances.yield_amount)
-    }), h(Fila, {
+    }), yieldFilas(preview.data), h(Fila, {
       label: 'Aportación',
       valor: M(preview.data.enrollment && preview.data.enrollment.current_contribution_amount)
     }))), d.mode === 'PRIVATE' && h(React.Fragment, null, !d.ready && h('p', {
@@ -77029,6 +77112,35 @@ Object.assign(window, {
       disabled: busy
     }, busy ? 'Eliminando…' : 'Sí, eliminar')))));
   }
+  function YieldPeriods({
+    projection,
+    total
+  }) {
+    const view = window.SavingsYieldBreakdown && window.SavingsYieldBreakdown.lines(projection, total);
+    if (!view) return null;
+    if (!view.ok) return h('div', {
+      className: 'svp-yl',
+      'data-savings-yield-periods': 'total'
+    }, h('div', {
+      className: 'svp-yl-r'
+    }, h('span', null, 'Rendimiento total', view.reason === 'UNRECONCILED' && h('i', null, 'Desglose por periodo pendiente de conciliar')), h('b', null, M(view.total))));
+    if (!view.lines.length) return null;
+    return h(React.Fragment, null, h('div', {
+      className: 'svp-yl',
+      'data-savings-yield-periods': 'periods'
+    }, h('div', {
+      className: 'svp-yl-h'
+    }, 'RENDIMIENTOS POR PERIODO'), view.lines.map(l => h('div', {
+      className: 'svp-yl-r',
+      key: l.key,
+      'data-savings-yield-period': l.key,
+      'data-state': l.state
+    }, h('span', null, l.label, l.note && h('i', null, l.note)), l.state === 'PENDING' ? h('b', {
+      className: 'svp-yl-pill'
+    }, 'PENDIENTE') : h('b', null, M(l.amount))))), view.lines.some(l => l.state !== 'PENDING') && h('div', {
+      className: 'svp-yl-n'
+    }, 'Los rendimientos abonados ya están sumados en el saldo actual.'));
+  }
   function InlinePerson({
     row,
     cache,
@@ -77050,12 +77162,16 @@ Object.assign(window, {
         key = context + ':' + id,
         stored = cache.current.get(key);
       if (stored && stored.revision === revision && stored.epoch === epoch && Date.now() - stored.at < 30000) return stored.data;
-      const data = await window.SavingsPanelRepository.person({
+      const [person, projection] = await Promise.all([window.SavingsPanelRepository.person({
         participantId: id,
         historyOffset: 0,
         historyLimit: 10,
         signal
-      });
+      }), window.SavingsPanelRepository.publicationAccountPreview(id).catch(() => null)]);
+      const data = {
+        ...person,
+        yield_projection: projection
+      };
       if (!signal.aborted && context === window.SavingsPanelRepository.contextKey() && epoch === window.SavingsPanelRepository.revision()) {
         cache.current.set(key, {
           data,
@@ -77142,7 +77258,10 @@ Object.assign(window, {
       className: 'svp-hero'
     }, h('small', null, 'SALDO ACTUAL'), h('strong', null, M(b?.total)), h('div', {
       className: 'svp-mini'
-    }, h('div', null, 'Capital', h('b', null, M(b?.capital))), h('div', null, 'Rendimiento incluido', h('b', null, M(b?.yield_amount))))), !b && h('p', {
+    }, h('div', null, 'Capital', h('b', null, M(b?.capital)))), b && h(YieldPeriods, {
+      projection: d.yield_projection,
+      total: b.yield_amount
+    })), !b && h('p', {
       role: 'status',
       className: 'svp-note warn'
     }, 'Esta cuenta aún no tiene un saldo confirmado. Consulta su ingreso o la incidencia antes de registrar movimientos.'), b && Number(b.held) > 0 && h('p', {
@@ -77815,7 +77934,7 @@ Object.assign(window, {
       k = d?.kpis,
       rows = people.data?.rows || [],
       total = people.data?.total;
-    const extraCss = '.svp-remove{display:flex;justify-content:flex-end}.svp-modal:has(.svp-remove-confirm){min-height:0}.svp-remove-confirm>p{margin:0 0 12px;line-height:1.45}.svp-btn.danger{background:#fce8ed;color:#99002d}.svp-inline-detail{padding:16px 12px 20px;margin:0 3px 12px;border:1px solid var(--hairline-strong);border-top:0;border-radius:0 0 16px 16px;background:var(--surface-2)}.svp-person[aria-expanded=true]{border-radius:15px 15px 0 0!important;box-shadow:inset 0 0 0 1px var(--hairline-strong)!important}.svp-history-state{display:inline-block;padding:5px 9px;border-radius:999px;background:#E4F5EC;color:#0E6B41;font-size:12px;font-weight:800}.svp-history-state.is-pending{background:#FDF2DC;color:#805600}.svp-wide{grid-column:1/-1}.svp-inline-detail .svp-hero{box-shadow:none}.svp-compact-summary{margin-bottom:18px}.svp-body.is-wide{max-width:none}@container savings-panel (max-width:600px){.svp-inline-detail{padding:12px 8px}.svp-tabs[role=tablist]{flex-wrap:wrap}.svp .svp-tabs[role=tablist] button{flex:1 1 40%}}';
+    const extraCss = '.svp-yl{margin-top:12px;background:rgba(255,255,255,.13);border-radius:14px;padding:9px 12px 10px;position:relative}.svp-yl-h{font-size:9.5px;font-weight:900;letter-spacing:.08em;opacity:.85;margin-bottom:4px}.svp-yl-r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}.svp-yl-r+.svp-yl-r{border-top:1px solid rgba(255,255,255,.18)}.svp-yl-r>span{font-size:12px;font-weight:700;min-width:0}.svp-yl-r i{display:block;font-style:normal;font-size:10.5px;font-weight:600;opacity:.8;margin-top:1px}.svp-yl-r>b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.svp-yl-r>b.svp-yl-pill{font-size:10.5px;font-weight:900;letter-spacing:.03em;background:rgba(255,255,255,.2);padding:4px 9px;border-radius:999px}.svp-yl-n{font-size:10.5px;font-weight:700;opacity:.85;margin-top:9px;position:relative}.svp-remove{display:flex;justify-content:flex-end}.svp-modal:has(.svp-remove-confirm){min-height:0}.svp-remove-confirm>p{margin:0 0 12px;line-height:1.45}.svp-btn.danger{background:#fce8ed;color:#99002d}.svp-inline-detail{padding:16px 12px 20px;margin:0 3px 12px;border:1px solid var(--hairline-strong);border-top:0;border-radius:0 0 16px 16px;background:var(--surface-2)}.svp-person[aria-expanded=true]{border-radius:15px 15px 0 0!important;box-shadow:inset 0 0 0 1px var(--hairline-strong)!important}.svp-history-state{display:inline-block;padding:5px 9px;border-radius:999px;background:#E4F5EC;color:#0E6B41;font-size:12px;font-weight:800}.svp-history-state.is-pending{background:#FDF2DC;color:#805600}.svp-wide{grid-column:1/-1}.svp-inline-detail .svp-hero{box-shadow:none}.svp-compact-summary{margin-bottom:18px}.svp-body.is-wide{max-width:none}@container savings-panel (max-width:600px){.svp-inline-detail{padding:12px 8px}.svp-tabs[role=tablist]{flex-wrap:wrap}.svp .svp-tabs[role=tablist] button{flex:1 1 40%}}';
     return h('div', {
       key: window.SavingsPanelRepository.contextKey(),
       className: 'svp',

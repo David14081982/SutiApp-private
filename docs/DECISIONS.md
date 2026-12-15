@@ -1,5 +1,21 @@
 # Registro de decisiones arquitectónicas
 
+## H-SAVINGS-YIELD-PERIODS-001 — Rendimiento por periodo, 2026-12-15 (ADR-126)
+
+La tarjeta roja de Admin › Ahorro › Personas decía «Rendimiento incluido» sin fecha y se leía como lo
+ganado de julio a diciembre, cuando es el rendimiento que trajo la hoja de Google hasta el 30 jun 2026
+(apertura certificada del 2026-09-06). El propietario aprobó la imagen de la propuesta y su publicación
+(2026-12-15): el rendimiento se muestra por periodo, cada uno con su fecha — «Rendimiento al 30 jun 2026»
+y una línea por semestre posterior (monto abonado, «$0.00 · Sin rendimiento en este periodo» o
+«PENDIENTE · Se calcula al cierre del semestre») — en la tarjeta roja y en «Importes que verá el
+ahorrador»; en la pantalla del ahorrador el semestre en curso dice «Se calcula al cierre del semestre».
+
+Sólo presentación. Los montos salen de la proyección canónica del ahorrador (`period_balances` por origen
+y `annual` por semestre, vía `get_admin_savings_publication_account_preview`, `savings.read`); el
+frontend no calcula rendimiento. El desglose se muestra únicamente si suma al centavo el rendimiento del
+saldo y nada queda sin atribuir; si no, «Rendimiento total». Sin migración, sin Edge, sin cambios de
+permisos ni de flujos. [Auditoría](audits/H-SAVINGS-YIELD-PERIODS-001.md).
+
 ## H-SAVINGS-SAVER-REMOVAL-001 — Eliminar de Ahorro, 2026-12-15 (ADR-125)
 
 El propietario hizo pruebas de Ahorro con usuarios reales de la SutiApp que no son ahorradores y los

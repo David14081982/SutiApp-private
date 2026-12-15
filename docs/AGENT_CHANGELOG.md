@@ -1,5 +1,16 @@
 # Bitácora de agentes
 
+## H-SAVINGS-YIELD-PERIODS-001 — 2026-12-15 — READY
+
+Rendimiento separado por periodo (sólo presentación). Tarjeta roja de Admin › Ahorro › Personas:
+«Capital» y el recuadro «RENDIMIENTOS POR PERIODO» con «Rendimiento al 30 jun 2026» y una línea por
+semestre posterior (abonado, sin rendimiento o «PENDIENTE · Se calcula al cierre del semestre»); las
+mismas líneas en «Importes que verá el ahorrador»; en la pantalla del ahorrador el semestre en curso dice
+«Se calcula al cierre del semestre» en vez de «—». Montos de la proyección canónica del ahorrador, sólo
+si suman al centavo el rendimiento del saldo. Producción (sólo lectura): 411/411 cuadran. Navegador
+sintético PASS; regresión PASS. ADR-126. Bundle v2026121502.
+[H-SAVINGS-YIELD-PERIODS-001](audits/H-SAVINGS-YIELD-PERIODS-001.md).
+
 ## H-SAVINGS-SAVER-REMOVAL-001 — 2026-12-15 — PUBLISHED
 
 «Eliminar de Ahorro» al final de la ficha de la persona en Admin › Ahorro (Personas/Atención): aviso

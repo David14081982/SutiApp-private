@@ -34,6 +34,8 @@ async function mount(width){
    if(name==='get_admin_savings_workspace_summary')return {today:'2026-12-15',publication_mode:'PUBLISHED',kpis:{total:S.people.reduce((t,p)=>t+(p.balance?p.balance.total:0),0),activos:S.people.length,padron:S.people.length,afiliados:S.people.length,current_summary:true,as_of:'2026-12-15',prox:'2026-12-15',porRecibir:0,altas:0,bajas:0,cobranza:{fecha:'2026-11-30',esperado:0,recibido:0}},attention:{pending_receipts:0,receipt_conflicts:0,request_count:0,periods:[]}};
    if(name==='get_admin_savings_workspace_people'){const rows=S.people.filter(p=>!a.p_search||(p.nombre+' '+p.folio).toLowerCase().includes(a.p_search.toLowerCase())).map(person);return {rows:rows.slice(a.p_offset,a.p_offset+a.p_limit),total:rows.length,offset:a.p_offset,limit:a.p_limit};}
    if(name==='get_admin_savings_workspace_person'){const p=find(a.p_participant_id);return {today:'2026-12-15',person:person(p),record_id:null,balance:clone(p.balance),last_received:'2026-11-30',next_expected:{date:'2026-12-15',amount:300},pending:{count:0,conflict_count:0},history:[],history_total:0};}
+   // The red card also reads the saver projection (yield by period); none here, so it shows the total.
+   if(name==='get_admin_savings_publication_account_preview'){find(a.p_participant_id);return null;}
    S.unexpected.push(name);throw Error(/^get_/.test(name)?'QA_NOT_MOCKED':'UNEXPECTED_RPC_'+name);
   }
   const reply=(status,body)=>({data:null,error:{message:'Edge Function returned a non-2xx status code',context:new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}})}});

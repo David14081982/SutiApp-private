@@ -123,13 +123,24 @@
     error&&h('p',{role:'alert',className:'svp-error'},error),
     h('div',{className:'svp-actions'},h(Btn,{onClick:()=>setOpen(false),disabled:busy},'Cancelar'),h(Btn,{tone:'primary',onClick:remove,disabled:busy},busy?'Eliminando…':'Sí, eliminar')))));
  }
+ function YieldPeriods({projection,total}){
+  const view=window.SavingsYieldBreakdown&&window.SavingsYieldBreakdown.lines(projection,total);
+  if(!view)return null;
+  if(!view.ok)return h('div',{className:'svp-yl','data-savings-yield-periods':'total'},h('div',{className:'svp-yl-r'},h('span',null,'Rendimiento total',view.reason==='UNRECONCILED'&&h('i',null,'Desglose por periodo pendiente de conciliar')),h('b',null,M(view.total))));
+  if(!view.lines.length)return null;
+  return h(React.Fragment,null,h('div',{className:'svp-yl','data-savings-yield-periods':'periods'},h('div',{className:'svp-yl-h'},'RENDIMIENTOS POR PERIODO'),
+   view.lines.map(l=>h('div',{className:'svp-yl-r',key:l.key,'data-savings-yield-period':l.key,'data-state':l.state},h('span',null,l.label,l.note&&h('i',null,l.note)),l.state==='PENDING'?h('b',{className:'svp-yl-pill'},'PENDIENTE'):h('b',null,M(l.amount))))),
+   view.lines.some(l=>l.state!=='PENDING')&&h('div',{className:'svp-yl-n'},'Los rendimientos abonados ya están sumados en el saldo actual.'));
+ }
  function InlinePerson({row,cache,revision,onSaved,onDirty,dirty,app,requestId,initialSection,onRemoved}){
   const id=row.participant_id||row.id;
   const currentContext=window.SavingsPanelRepository.contextKey(),currentEpoch=window.SavingsPanelRepository.revision();
   const [state,reload]=useWorkspaceQuery(async signal=>{
    const context=window.SavingsPanelRepository.contextKey(),epoch=window.SavingsPanelRepository.revision(),key=context+':'+id,stored=cache.current.get(key);
    if(stored&&stored.revision===revision&&stored.epoch===epoch&&Date.now()-stored.at<30000)return stored.data;
-   const data=await window.SavingsPanelRepository.person({participantId:id,historyOffset:0,historyLimit:10,signal});
+   const [person,projection]=await Promise.all([window.SavingsPanelRepository.person({participantId:id,historyOffset:0,historyLimit:10,signal}),
+    window.SavingsPanelRepository.publicationAccountPreview(id).catch(()=>null)]);
+   const data={...person,yield_projection:projection};
    if(!signal.aborted&&context===window.SavingsPanelRepository.contextKey()&&epoch===window.SavingsPanelRepository.revision()){cache.current.set(key,{data,revision,epoch,at:Date.now()});while(cache.current.size>8)cache.current.delete(cache.current.keys().next().value);}
    return data;
   },[id,revision]);
@@ -148,7 +159,7 @@
   return h('section',{id:'savings-person-'+id,'aria-label':'Detalle de '+row.nombre,className:'svp-inline-detail',onChangeCapture:()=>onDirty(true)},
    h(QueryStatus,{state,retry:()=>{cache.current.clear();reload();}}),
    d&&!state.loading&&!state.error&&h(React.Fragment,null,
-    h('div',{className:'svp-hero'},h('small',null,'SALDO ACTUAL'),h('strong',null,M(b?.total)),h('div',{className:'svp-mini'},h('div',null,'Capital',h('b',null,M(b?.capital))),h('div',null,'Rendimiento incluido',h('b',null,M(b?.yield_amount))))),
+    h('div',{className:'svp-hero'},h('small',null,'SALDO ACTUAL'),h('strong',null,M(b?.total)),h('div',{className:'svp-mini'},h('div',null,'Capital',h('b',null,M(b?.capital)))),b&&h(YieldPeriods,{projection:d.yield_projection,total:b.yield_amount})),
     !b&&h('p',{role:'status',className:'svp-note warn'},'Esta cuenta aún no tiene un saldo confirmado. Consulta su ingreso o la incidencia antes de registrar movimientos.'),
     b&&Number(b.held)>0&&h('p',{className:'svp-note'},'Disponible: '+M(b.available)+' · Retenido: '+M(b.held)),
     h('div',{className:'svp-detail-grid'},
@@ -279,7 +290,7 @@
   useEffect(()=>{if(!initialAffiliateId)return;let active=true;window.SavingsPanelRepository.affiliate(initialAffiliateId).then(data=>{if(active&&data.folio)revealFolio(data.folio);}).catch(error=>{if(active)setNavigationError(explain(error));});return()=>{active=false;requestSequence.current++;};},[initialAffiliateId]);
   const heading=header||(({title,sub,onBack:back})=>h('header',{className:'svp-header'},h(Btn,{onClick:back,'aria-label':'Volver al administrador'},'‹'),h('div',null,h('h1',null,title),h('p',null,sub))));
   const d=summary.data,k=d?.kpis,rows=people.data?.rows||[],total=people.data?.total;
-  const extraCss='.svp-remove{display:flex;justify-content:flex-end}.svp-modal:has(.svp-remove-confirm){min-height:0}.svp-remove-confirm>p{margin:0 0 12px;line-height:1.45}.svp-btn.danger{background:#fce8ed;color:#99002d}.svp-inline-detail{padding:16px 12px 20px;margin:0 3px 12px;border:1px solid var(--hairline-strong);border-top:0;border-radius:0 0 16px 16px;background:var(--surface-2)}.svp-person[aria-expanded=true]{border-radius:15px 15px 0 0!important;box-shadow:inset 0 0 0 1px var(--hairline-strong)!important}.svp-history-state{display:inline-block;padding:5px 9px;border-radius:999px;background:#E4F5EC;color:#0E6B41;font-size:12px;font-weight:800}.svp-history-state.is-pending{background:#FDF2DC;color:#805600}.svp-wide{grid-column:1/-1}.svp-inline-detail .svp-hero{box-shadow:none}.svp-compact-summary{margin-bottom:18px}.svp-body.is-wide{max-width:none}@container savings-panel (max-width:600px){.svp-inline-detail{padding:12px 8px}.svp-tabs[role=tablist]{flex-wrap:wrap}.svp .svp-tabs[role=tablist] button{flex:1 1 40%}}';
+  const extraCss='.svp-yl{margin-top:12px;background:rgba(255,255,255,.13);border-radius:14px;padding:9px 12px 10px;position:relative}.svp-yl-h{font-size:9.5px;font-weight:900;letter-spacing:.08em;opacity:.85;margin-bottom:4px}.svp-yl-r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}.svp-yl-r+.svp-yl-r{border-top:1px solid rgba(255,255,255,.18)}.svp-yl-r>span{font-size:12px;font-weight:700;min-width:0}.svp-yl-r i{display:block;font-style:normal;font-size:10.5px;font-weight:600;opacity:.8;margin-top:1px}.svp-yl-r>b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}.svp-yl-r>b.svp-yl-pill{font-size:10.5px;font-weight:900;letter-spacing:.03em;background:rgba(255,255,255,.2);padding:4px 9px;border-radius:999px}.svp-yl-n{font-size:10.5px;font-weight:700;opacity:.85;margin-top:9px;position:relative}.svp-remove{display:flex;justify-content:flex-end}.svp-modal:has(.svp-remove-confirm){min-height:0}.svp-remove-confirm>p{margin:0 0 12px;line-height:1.45}.svp-btn.danger{background:#fce8ed;color:#99002d}.svp-inline-detail{padding:16px 12px 20px;margin:0 3px 12px;border:1px solid var(--hairline-strong);border-top:0;border-radius:0 0 16px 16px;background:var(--surface-2)}.svp-person[aria-expanded=true]{border-radius:15px 15px 0 0!important;box-shadow:inset 0 0 0 1px var(--hairline-strong)!important}.svp-history-state{display:inline-block;padding:5px 9px;border-radius:999px;background:#E4F5EC;color:#0E6B41;font-size:12px;font-weight:800}.svp-history-state.is-pending{background:#FDF2DC;color:#805600}.svp-wide{grid-column:1/-1}.svp-inline-detail .svp-hero{box-shadow:none}.svp-compact-summary{margin-bottom:18px}.svp-body.is-wide{max-width:none}@container savings-panel (max-width:600px){.svp-inline-detail{padding:12px 8px}.svp-tabs[role=tablist]{flex-wrap:wrap}.svp .svp-tabs[role=tablist] button{flex:1 1 40%}}';
   return h('div',{key:window.SavingsPanelRepository.contextKey(),className:'svp',ref:root},h('style',null,css+extraCss),
    heading({title:'Ahorro',sub:d?'Información al '+fmt(d.today):'Administración del programa',onBack:()=>{if(mayLeave())onBack();}}),
    // «Reporte JC» is read horizontally: its tab uses the full width of the module instead of the 1120px column.

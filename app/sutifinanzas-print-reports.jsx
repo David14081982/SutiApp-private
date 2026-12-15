@@ -43,20 +43,22 @@
 .sfp-empty strong{font-size:16px;font-weight:800}
 .sfp-empty span{font-size:14px;color:#6B6560}
 .sfp-preview{display:flex;flex-direction:column;gap:8px}
-.sfp-scroll{overflow-x:auto;border:1px solid #EDE8E3;border-radius:12px}
+.sfp-scroll{overflow:auto;max-height:max(320px,calc(100vh - 96px));border:1px solid #EDE8E3;border-radius:12px}
 .sfp-grid{display:grid;width:max-content;min-width:100%}
-.sfp-c{padding:10px 14px;font-size:14px;border-bottom:1px solid #EFEBE7;white-space:nowrap;font-variant-numeric:tabular-nums;background:var(--bg,#FFFFFF)}
-.sfp-c.sfp-num{text-align:right}
+.sfp-c{padding:10px 14px;font-size:14px;border-bottom:1px solid #EFEBE7;white-space:nowrap;font-variant-numeric:tabular-nums;background:var(--bg,#FFFFFF);display:flex;align-items:center}
+.sfp-c.sfp-num{text-align:right;justify-content:flex-end}
 .sfp-c.sfp-zero{color:#767676}
 .sfp-c.sfp-s0{position:sticky;left:0;z-index:1}
-.sfp-c.sfp-s1{position:sticky;z-index:1;box-shadow:6px 0 8px -6px rgba(34,30,28,.18);overflow:hidden;text-overflow:ellipsis}
-.sfp-c.sfp-h{--bg:#FAF7F5;font-size:12px;font-weight:800;color:#4A4440;letter-spacing:.03em;white-space:pre-line;line-height:1.3;display:flex;align-items:center}
+.sfp-c.sfp-s1{position:sticky;z-index:1;box-shadow:6px 0 8px -6px rgba(34,30,28,.18);white-space:normal;line-height:1.3;overflow-wrap:anywhere}
+.sfp-c.sfp-h{--bg:#FAF7F5;font-size:12px;font-weight:800;color:#4A4440;letter-spacing:.03em;white-space:pre-line;line-height:1.3;display:flex;align-items:center;position:sticky;top:0;z-index:2}
+.sfp-c.sfp-h.sfp-s0,.sfp-c.sfp-h.sfp-s1{z-index:3}
 .sfp-c.sfp-h.sfp-num{justify-content:flex-end;text-align:right}
 .sfp-c.sfp-code{font-weight:700;color:#57514C}
 .sfp-c.sfp-tot{font-weight:800}
 .sfp-more{grid-column:1 / span 2;position:sticky;left:0;z-index:1;background:#FFFFFF;padding:8px 14px;font-size:13px;font-weight:700;color:#6B6560;border-bottom:1px solid #EFEBE7;box-shadow:6px 0 8px -6px rgba(34,30,28,.18)}
 .sfp-more-fill{grid-column:3 / -1;background:#FFFFFF;border-bottom:1px solid #EFEBE7}
-.sfp-c.sfp-t{--bg:#F8EBEF;padding:12px 14px;font-weight:900;border-top:2px solid #E7C3CE;border-bottom:none}
+.sfp-c.sfp-t{--bg:#F8EBEF;padding:12px 14px;font-weight:900;border-top:2px solid #E7C3CE;border-bottom:none;position:sticky;bottom:0;z-index:2}
+.sfp-c.sfp-t.sfp-s0,.sfp-c.sfp-t.sfp-s1{z-index:3}
 .sfp-c.sfp-t.sfp-s1{color:#7A1230;box-shadow:6px 0 8px -6px rgba(122,18,48,.25)}
 .sfp-notes{margin:0;padding:0;list-style:none;font-size:13px;color:#57514C;font-weight:600}
 .sfp-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:#6B6560}
@@ -116,7 +118,7 @@
   }
 
   function Preview({report,compact,width}){
-    const {def,columns}=report,lines=report.lines.slice(0,5),rest=report.lines.length-lines.length;
+    const {def,columns}=report,lines=report.lines;
     // On a phone the name column takes what is left so «TOTAL GASTADO» is never cut (card padding 16, border 1).
     const widths=compact?[56,Math.max(110,Math.floor(width-34-56-118)),118]:[104,280,150],month=compact?108:124;
     const template=widths.map(w=>w+'px').join(' ')+(columns.length?' repeat('+columns.length+', '+month+'px)':'');
@@ -126,19 +128,18 @@
     const notes=P.notes(report),noun=report.lines.length===1?def.one:def.many,first=columns[0],last=columns[columns.length-1];
     const monthName=c=>c.label+'/'+c.year;
     return <div className="sfp-preview">
-      <div className="sfp-scroll" role="region" aria-label={'Vista previa: '+def.title} tabIndex={0}>
+      <div className="sfp-scroll" role="region" aria-label={def.title} tabIndex={0}>
         <div role="table" className="sfp-grid" style={{gridTemplateColumns:template}}>
           <div role="row" style={{display:'contents'}}>
             {['CLAVE',def.nameHead,'TOTAL GASTADO',...columns.map(P.monthHead)].map((text,i)=><div role="columnheader" key={i} className={cls(i,'sfp-h')} style={sticky(i)}>{text}</div>)}
           </div>
           {lines.map((line,r)=>{const bg=r%2?'#FBF9F7':'#FFFFFF';return <div role="row" key={r} style={{display:'contents'}}>
             <div role="cell" className={cls(0,'sfp-code')} style={{...sticky(0),'--bg':bg}}>{line.code===null?'':String(line.code)}</div>
-            <div role="cell" className={cls(1)} style={{...sticky(1),'--bg':bg}} title={line.name}>{line.name}</div>
+            <div role="cell" className={cls(1)} style={{...sticky(1),'--bg':bg}}>{line.name}</div>
             {amount(line.total,2,'sfp-tot',bg)}
             {line.months.map((v,i)=>amount(v,3+i,'',bg))}
           </div>;})}
           {!report.lines.length&&<div role="row" style={{display:'contents'}}><div role="cell" className="sfp-more">Los gastos de este periodo no tienen {def.nameHead.toLowerCase()} capturada.</div><div role="cell" className="sfp-more-fill"/></div>}
-          {rest>0&&<div role="row" style={{display:'contents'}}><div role="cell" className="sfp-more">+ {rest} {rest===1?def.one:def.many} más en el Excel</div><div role="cell" className="sfp-more-fill"/></div>}
           <div role="row" style={{display:'contents'}}>
             <div role="cell" className={cls(0,'sfp-t')} style={sticky(0)}/>
             <div role="cell" className={cls(1,'sfp-t')} style={sticky(1)}>Total anual</div>
@@ -149,7 +150,7 @@
       </div>
       {notes.length>0&&<ul className="sfp-notes">{notes.map(n=><li key={n}>{n}</li>)}</ul>}
       <div className="sfp-foot">
-        <span>Vista previa · {lines.length} de {report.lines.length} {noun} · ordenadas por clave</span>
+        <span>{lines.length} {noun} · ordenadas por clave</span>
         {columns.length>0&&<span>Desliza para ver {columns.length===1?'el mes':'los '+columns.length+' meses'} ({monthName(first)}{columns.length>1?' a '+monthName(last):''}) <ArrowIcon/></span>}
       </div>
     </div>;

@@ -7,7 +7,7 @@ const {chromium}=require(process.env.SUTIAPP_PLAYWRIGHT_PATH||'C:/tmp/sutiapp-pl
 const ExcelJS=require('../app/vendor/exceljs-4.4.0/exceljs.min.js');
 const P=require('../app/sutifinanzas-print-reports.js');
 const {env:readEnv}=require('./voting-consultas-db.js');
-const env=readEnv(),target=process.argv[2]||'https://sutiapp.com/',version='2026121401';
+const env=readEnv(),target=process.argv[2]||'https://sutiapp.com/',version=process.argv[3]||'2026121402';
 const out=path.resolve(__dirname,'../docs/qa/evidence/sutifinanzas-print-reports');
 const downloads=process.env.SUTIFINANZAS_LIVE_DOWNLOADS||fs.mkdtempSync(path.join(os.tmpdir(),'sutifinanzas-live-'));
 async function edgeRows(){
@@ -53,6 +53,15 @@ async function main(){
   const notes=await page.locator('.sfp-notes').allInnerTexts(),expected=P.notes(P.build(rows,P.REPORTS[0],year,'APROBADO'));
   for(const n of expected)assert(notes.some(t=>t.includes(n)),'NOTE_MISSING');
   report.checks.summariesAllStatuses='PASS';report.checks.notes='PASS';
+  // Every line on screen (owner, 2026-12-14 v2026121402); header and Total anual stay visible while scrolling inside.
+  const shown=await page.locator('.sfp-card').evaluateAll(cs=>cs.map(c=>{const rows=c.querySelectorAll('.sfp-grid [role=row]'),names=[...rows].slice(1,-1).map(r=>r.children[1]);
+   return {body:rows.length-2,more:c.innerText.includes('más en el Excel'),cut:names.filter(n=>n.scrollWidth>n.clientWidth+1).length};}));
+  P.REPORTS.forEach((def,i)=>{assert.equal(shown[i].body,P.build(rows,def,year,'APROBADO').lines.length,'NOT_ALL_ROWS_'+def.id);assert.equal(shown[i].more,false);assert.equal(shown[i].cut,0,'NAMES_CUT_'+def.id);});
+  const sc=page.locator('.sfp-card').nth(1).locator('.sfp-scroll');await sc.scrollIntoViewIfNeeded();
+  const pinned=await sc.evaluate(s=>{s.scrollTop=(s.scrollHeight-s.clientHeight)/2;s.scrollLeft=300;const b=s.getBoundingClientRect(),rs=s.querySelectorAll('[role=row]'),h=rs[0].children,t=rs[rs.length-1].children,m=rs[Math.floor(rs.length/2)].children;
+   return {inner:s.scrollHeight>s.clientHeight,head:Math.round(h[3].getBoundingClientRect().top-b.top),total:Math.round(b.bottom-t[3].getBoundingClientRect().bottom),clave:Math.round(m[0].getBoundingClientRect().left-b.left)};});
+  assert(pinned.inner,'NO_INNER_SCROLL');assert(pinned.head<=1&&pinned.total<=1&&pinned.clave<=1,'NOT_PINNED_'+JSON.stringify(pinned));
+  report.rowsShown=shown.map(x=>x.body);report.checks.allRowsFullNames='PASS';report.checks.pinnedHeaderTotal='PASS';
   // Existing pivot table and its export stay in place.
   await page.getByRole('heading',{name:'Tabla dinámica del gasto'}).waitFor();assert(await page.getByRole('button',{name:'Exportar a Excel'}).isVisible());report.checks.pivotUnchanged='PASS';
   // Combined Excel: same numbers as the model, letter landscape, one page wide.

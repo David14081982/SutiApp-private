@@ -1,0 +1,22 @@
+{
+  "at": "2026-12-15T20:15:21.975Z",
+  "status": "PASS",
+  "base": "https://sutiapp.com/SutiApp.html",
+  "checks": [
+    "La página publicada carga la versión 2026121502",
+    "La tarjeta roja muestra «RENDIMIENTOS POR PERIODO»: «Rendimiento al 30 jun 2026» y «Rendimiento jul–dic 2026 · PENDIENTE»",
+    "«Rendimiento incluido» ya no aparece en ninguna de las fichas abiertas",
+    "Sólo lectura: ninguna escritura, ningún error en la página"
+  ],
+  "blocked": [],
+  "browserErrors": [],
+  "opened": 8,
+  "withPeriods": 8,
+  "withHistoricalLine": 5,
+  "withPendingSemester": 8,
+  "totalOnly": 0,
+  "noLines": 0,
+  "previewCalls": 8,
+  "previewFailures": 0,
+  "skippedBackgroundReads": 2
+}

@@ -55,6 +55,14 @@ se puede leer, «Rendimiento total» y la ficha sigue funcionando.
 - Los mocks de `test-savings-saver-removal-browser.js` y `test-savings-withdrawal-history-browser.js`
   responden ahora la nueva lectura (`null`: la tarjeta muestra el total).
 
+## Publicación
+
+2026-12-15: main c5bc3cd (push fast-forward), Pages PASS, bundle v2026121502. Verificación en vivo de
+sólo lectura (`scripts/test-savings-yield-periods-live.js`, evidencia `browser-published.json`) PASS:
+8 fichas abiertas, las 8 con «RENDIMIENTOS POR PERIODO» y «Rendimiento jul–dic 2026 · PENDIENTE», 5 con
+«Rendimiento al 30 jun 2026», 0 con «Rendimiento incluido», 8 lecturas de la proyección sin error, 0
+escrituras, 0 errores.
+
 ## Reversión
 
 Revertir el commit del frontend y publicar un bundle con versión nueva. No hay migración ni Edge.

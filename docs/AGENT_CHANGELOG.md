@@ -1,5 +1,21 @@
 # Bitácora de agentes
 
+## H-SUTIFINANZAS-PRINT-REPORTS-001 — 2026-12-14 — PUBLISHING
+
+«Reportes para imprimir» en Admin › SUTIFINANZAS: «Gasto por Secretaría» (G/H) y «Gasto por Partida
+Presupuestal» (AR/AQ), igual que las QUERY del propietario. TOTAL GASTADO = SUM(O), un mes por
+columna según AC, filtros Estatus (BE, con «Todos») y Año (BP, sólo 2026 en adelante y sólo los
+años que existan). Montos con centavos; nota de gastos sin fecha; aviso en pantalla de gastos sin año.
+Un Excel por reporte y «Descargar ambos en un solo Excel», en carta horizontal a una página de ancho.
+Edge `sutifinanzas` con la acción nueva `PRINT_REPORTS`: lee las 8 columnas por encabezado exacto, sólo
+lectura, mismos permisos que `LOAD` (parte de la copia desplegada v21, con la línea de montos vacíos
+que falta en main). Sección nueva entre los indicadores y la tabla dinámica; la tabla dinámica y su
+Excel no cambian. Datos reales: Aprobado 2026 en 21 secretarías y 36 partidas, Total anual y meses
+iguales al centavo a la QUERY. Pruebas: `test-sutifinanzas-print-reports.js`, `test-sutifinanzas.js` y
+`test-sutifinanzas-export.js` PASS; Excel 16: cada hoja mide 1 página carta; Chrome 1440/390 PASS.
+Autorizado por el propietario: Edge v21 → v22 con verificación en vivo PASS; frontend v2026121401.
+[H-SUTIFINANZAS-PRINT-REPORTS-001](audits/H-SUTIFINANZAS-PRINT-REPORTS-001.md).
+
 ## H-DOCUMENT-SIGNER-REMOVAL-001 — 2026-12-08 — PUBLISHED
 
 «Eliminar firmante» en Admin › Documentos y Firmas (dentro de «Editar firmante», con confirmación).

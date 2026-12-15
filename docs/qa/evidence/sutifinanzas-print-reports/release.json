@@ -1,0 +1,126 @@
+{
+  "preflight": {
+    "at": "2026-12-15T04:48:48.563Z",
+    "status": "PASS",
+    "tests": "PASS",
+    "edge": {
+      "version": 21,
+      "status": "ACTIVE",
+      "verifyJwt": true,
+      "deployedIndexEqualsOriginMain": true,
+      "deployedReportSha256": "bfee44858e05f3c431bbb8bc8a2a75308026c3a668624b09ae8986d7a4ba650e",
+      "changedFiles": [
+        "index.ts",
+        "report.mjs"
+      ],
+      "backupBytes": 457707
+    },
+    "localSha256": {
+      "index.ts": "45b03cfc932deac1a6b9047d9d85e479ed772365b845a68baa270801b0932905",
+      "report.mjs": "48f0068a4bab2620b2ac2cc9bbd3b898f00d46702b37cc5bad1dbce4ea3094b2"
+    }
+  },
+  "edge-compile": {
+    "at": "2026-12-15T04:48:57.091Z",
+    "status": "PASS",
+    "fingerprint": "a22a00ccd4495fdfcb2ef1e3b12269566b1c2ec5af2582ccb2ca0ae851f6677a",
+    "liveVersionUnchanged": 21
+  },
+  "edge-deploy": {
+    "at": "2026-12-15T04:49:09.238Z",
+    "status": "PASS",
+    "previousVersion": 21,
+    "version": 22,
+    "verifyJwt": true,
+    "changedFiles": [
+      "index.ts",
+      "report.mjs"
+    ],
+    "readbackVerified": true,
+    "secretChanges": 0
+  },
+  "edge-verify": {
+    "at": "2026-12-15T04:49:50.672Z",
+    "status": "PASS",
+    "anonymous": 401,
+    "extraKeys": 400,
+    "unknownAction": 400,
+    "load": {
+      "status": 200,
+      "records": 1562,
+      "ms": 985
+    },
+    "print": {
+      "status": 200,
+      "rows": 1562,
+      "bytes": 147409,
+      "ms": 1110,
+      "columns": {
+        "secretariatCode": "G",
+        "secretariat": "H",
+        "amount": "O",
+        "date": "AC",
+        "item": "AQ",
+        "budgetCode": "AR",
+        "status": "BE",
+        "year": "BP"
+      },
+      "headerRow": 1
+    },
+    "years": [
+      "2026"
+    ],
+    "missingYearRows": 6,
+    "summary": {
+      "all_2026": {
+        "count": 1303,
+        "secretariats": 21,
+        "items": 36,
+        "months": 14,
+        "firstMonth": "NOVIEMBRE 2025",
+        "lastMonth": "DICIEMBRE 2026",
+        "bothReportsSameTotal": true,
+        "monthsPlusUndatedEqualTotal": true,
+        "hasUndated": true,
+        "hasOutside": false
+      },
+      "APROBADO_2026": {
+        "count": 1298,
+        "secretariats": 21,
+        "items": 36,
+        "months": 14,
+        "firstMonth": "NOVIEMBRE 2025",
+        "lastMonth": "DICIEMBRE 2026",
+        "bothReportsSameTotal": true,
+        "monthsPlusUndatedEqualTotal": true,
+        "hasUndated": true,
+        "hasOutside": false
+      },
+      "REEMBOLSO_2026": {
+        "count": 1,
+        "secretariats": 1,
+        "items": 1,
+        "months": 14,
+        "firstMonth": "NOVIEMBRE 2025",
+        "lastMonth": "DICIEMBRE 2026",
+        "bothReportsSameTotal": true,
+        "monthsPlusUndatedEqualTotal": true,
+        "hasUndated": false,
+        "hasOutside": false
+      },
+      "RECHAZADO_2026": {
+        "count": 4,
+        "secretariats": 3,
+        "items": 3,
+        "months": 14,
+        "firstMonth": "NOVIEMBRE 2025",
+        "lastMonth": "DICIEMBRE 2026",
+        "bothReportsSameTotal": true,
+        "monthsPlusUndatedEqualTotal": true,
+        "hasUndated": false,
+        "hasOutside": false
+      }
+    },
+    "amountsSha256": "351adddf3066a871bb0346eb359d9828b3dadef1f41f64b908a113e1e30d6c78"
+  }
+}

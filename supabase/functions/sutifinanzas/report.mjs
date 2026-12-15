@@ -36,6 +36,7 @@ export function projectSheet(values,consultedAt=new Date().toISOString()) {
     const r=Object.fromEntries(Object.entries(mapping).map(([k,c])=>[k,raw[c]??null]));
     // Source product identity separates actual line items from summary/header rows.
     if(!present(r.id))throw new ReportError('ROW_WITHOUT_PRODUCT_ID',{row:i+1,header:HEADERS.id});
+    if(!present(r.amount))r.amount=0; // Owner-authorized empty amount; source remains unchanged.
     if(typeof r.amount!=='number'||!Number.isFinite(r.amount))throw new ReportError('INVALID_AMOUNT',{row:i+1,header:HEADERS.amount});
     if(!Number.isSafeInteger(Math.round(r.amount*100)))throw new ReportError('INVALID_AMOUNT',{row:i+1,header:HEADERS.amount});
     if(present(r.year)&&(!Number.isInteger(r.year)||r.year<1900||r.year>9999))throw new ReportError('INVALID_YEAR',{row:i+1,header:HEADERS.year});
@@ -73,26 +74,86 @@ async function serviceAssertion(env) {
     return unsigned+'.'+encode(new Uint8Array(signature));
   }catch(_){throw new ReportError('GOOGLE_NOT_CONFIGURED');}
 }
-export async function readGoogle(env,fetcher=fetch) {
+async function googleToken(env,fetcher) {
   const assertion=await serviceAssertion(env);
   const tokenResponse=await fetcher('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({assertion,grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer'}),signal:AbortSignal.timeout(15000)});
   const token=await tokenResponse.json();
   if(!tokenResponse.ok||!token.access_token)throw new ReportError('GOOGLE_AUTH_FAILED');
+  return token.access_token;
+}
+async function googleFailure(response) {
+  let reason='';try{const error=await response.json();reason=String(error.error?.errors?.[0]?.reason||error.error?.status||'').replace(/[^A-Za-z_]/g,'').slice(0,80);}catch(_){}
+  return new ReportError(response.status===403?'GOOGLE_ACCESS_DENIED':'GOOGLE_UNAVAILABLE',{googleStatus:response.status,googleReason:reason});
+}
+export async function readGoogle(env,fetcher=fetch) {
+  const accessToken=await googleToken(env,fetcher);
   // Exact tab, whole used value range: no fixed column boundary or silent row truncation.
-  const response=await fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+WORKBOOK+'/values/'+encodeURIComponent("'"+SHEET+"'")+'?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER',{headers:{Authorization:'Bearer '+token.access_token},signal:AbortSignal.timeout(45000)});
-  if(!response.ok){
-    let reason='';try{const error=await response.json();reason=String(error.error?.errors?.[0]?.reason||error.error?.status||'').replace(/[^A-Za-z_]/g,'').slice(0,80);}catch(_){}
-    throw new ReportError(response.status===403?'GOOGLE_ACCESS_DENIED':'GOOGLE_UNAVAILABLE',{googleStatus:response.status,googleReason:reason});
-  }
+  const response=await fetcher('https://sheets.googleapis.com/v4/spreadsheets/'+WORKBOOK+'/values/'+encodeURIComponent("'"+SHEET+"'")+'?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER',{headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(45000)});
+  if(!response.ok)throw await googleFailure(response);
   const body=await response.json();
   return projectSheet(body.values||[]);
 }
-export async function loadReport(body,client,readSource) {
-  if(!body||body.action!=='LOAD'||Object.keys(body).some(k=>k!=='action'))throw new ReportError('REQUEST_INVALID');
+// Printable reports (owner request 2026-12-14): the same eight columns the owner's QUERY formulas use
+// (G, H, O, AC, AQ, AR, BE, BP), located by their exact row-1 header and read raw. No row is
+// rejected or altered here: the owner's QUERY rules are applied by the app over these raw cells.
+export const PRINT_HEADERS=Object.freeze({
+  secretariatCode:'Clave Secretaría', secretariat:'Secretaría', amount:'Gran total Comprobado',
+  date:'FECHA DEL GASTO', item:'Partida presupuestal', budgetCode:'Clave presupuestal', status:'Estatus', year:'AÑO'
+});
+export const PRINT_FIELDS=Object.freeze(Object.keys(PRINT_HEADERS));
+const columnLetter=index=>{let n=index+1,s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;};
+export function printColumns(headerRow) {
+  if(!Array.isArray(headerRow))throw new ReportError('SOURCE_INVALID');
+  const cells=headerRow.map(header);
+  const missing=Object.values(PRINT_HEADERS).filter(h=>!cells.includes(h));
+  if(missing.length)throw new ReportError('MISSING_HEADERS',{missing});
+  const duplicate=Object.values(PRINT_HEADERS).filter(h=>cells.filter(c=>c===h).length!==1);
+  if(duplicate.length)throw new ReportError('AMBIGUOUS_HEADERS',{headers:duplicate});
+  return PRINT_FIELDS.map(k=>columnLetter(cells.indexOf(PRINT_HEADERS[k])));
+}
+const printCell=v=>{
+  if(v===null||v===undefined||v==='')return null;
+  if(typeof v==='number'&&Number.isFinite(v))return v;
+  if(typeof v==='string'||typeof v==='boolean')return v;
+  throw new ReportError('INVALID_CELL');
+};
+export function projectPrintColumns(columns,letters,consultedAt=new Date().toISOString()) {
+  if(!Array.isArray(columns)||columns.length!==PRINT_FIELDS.length||!columns.every(Array.isArray))throw new ReportError('SOURCE_INVALID');
+  const length=Math.max(0,...columns.map(c=>c.length)),rows=[];
+  for(let i=0;i<length;i++) {
+    const cells=columns.map(c=>c[i]);
+    if(!cells.some(present))continue;
+    let values;
+    try{values=cells.map(printCell);}catch(_){throw new ReportError('INVALID_CELL',{row:i+2});}
+    rows.push([i+2,...values]); // Sheet row number, then PRINT_FIELDS order.
+  }
+  return {version:1,source:{name:'Google Sheets',sheet:SHEET,consultedAt,headerRow:1,
+    columns:Object.fromEntries(PRINT_FIELDS.map((k,i)=>[k,letters[i]]))},fields:PRINT_FIELDS,rows};
+}
+export async function readPrintColumns(env,fetcher=fetch) {
+  const accessToken=await googleToken(env,fetcher);
+  const base='https://sheets.googleapis.com/v4/spreadsheets/'+WORKBOOK+'/values';
+  const tab="'"+SHEET+"'";
+  const headerResponse=await fetcher(base+'/'+encodeURIComponent(tab+'!1:1')+'?valueRenderOption=UNFORMATTED_VALUE',{headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(15000)});
+  if(!headerResponse.ok)throw await googleFailure(headerResponse);
+  const letters=printColumns(((await headerResponse.json()).values||[])[0]||[]);
+  const query=new URLSearchParams({majorDimension:'COLUMNS',valueRenderOption:'UNFORMATTED_VALUE',dateTimeRenderOption:'SERIAL_NUMBER'});
+  for(const l of letters)query.append('ranges',tab+'!'+l+'2:'+l);
+  const response=await fetcher(base+':batchGet?'+query.toString(),{headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(45000)});
+  if(!response.ok)throw await googleFailure(response);
+  const body=await response.json();
+  const ranges=body.valueRanges||[];
+  if(ranges.length!==letters.length)throw new ReportError('SOURCE_INVALID');
+  return projectPrintColumns(ranges.map(r=>(r.values||[])[0]||[]),letters);
+}
+export async function loadReport(body,client,readSource,readPrint) {
+  const action=body&&body.action;
+  if(!body||(action!=='LOAD'&&action!=='PRINT_REPORTS')||Object.keys(body).some(k=>k!=='action'))throw new ReportError('REQUEST_INVALID');
+  if(action==='PRINT_REPORTS'&&typeof readPrint!=='function')throw new ReportError('REQUEST_INVALID');
   const auth=await client.auth.getUser();
   if(auth.error||!auth.data?.user)throw new ReportError('AUTH_REQUIRED');
   const permission=await client.rpc('has_admin_permission',{required_permission:'program_requests.read'});
   const boundary=await client.rpc('admin_module_boundary',{p_modules:['sutifinanzas'],p_action:'read'});
   if(permission.error||permission.data!==true||boundary.error||boundary.data!==true)throw new ReportError('ADMIN_DENIED');
-  return readSource();
+  return action==='PRINT_REPORTS'?readPrint():readSource();
 }

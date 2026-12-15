@@ -1114,6 +1114,811 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
   window.SutifinanzasExport=Object.freeze({buildWorkbook,excel});
 })();
 })();
+/* @@file sutifinanzas-print-reports.js */
+(function(){
+/* SUTIFINANZAS · Reportes para imprimir (owner request 2026-12-14).
+   Reproduces the owner's two Google Sheets QUERY reports from the raw cells of
+   'Gasto por secretaría' (G, H, O, AC, AQ, AR, BE, BP), read-only:
+     - Gasto por Secretaría:            Col1 = G (Clave Secretaría),   Col2 = H (Secretaría)
+     - Gasto por Partida Presupuestal:  Col1 = AR (Clave presupuestal), Col2 = AQ (Partida presupuestal)
+   QUERY rules: TRIM(TO_TEXT(BP))=<año>, UPPER(TRIM(TO_TEXT(BE)))=<estatus> (or any with «Todos»),
+   Col2 IS NOT NULL, GROUP BY Col1, Col2, ORDER BY Col1. Amount = IFERROR(1*O;0); month by AC.
+   «Total anual» sums every row of the year/status (Col2 not required), like the owner's FILTER.
+   Amounts are summed as raw doubles and rounded only for display, like Sheets. Nothing is persisted. */
+(function(root){
+  'use strict';
+  const FIELDS=Object.freeze(['secretariatCode','secretariat','amount','date','item','budgetCode','status','year']);
+  const MONTHS=Object.freeze(['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']);
+  const FIRST_YEAR=2026; // Owner: the year selector never offers 2025 or earlier.
+  const STATUSES=Object.freeze([
+    Object.freeze({id:'all',label:'Todos'}),Object.freeze({id:'APROBADO',label:'Aprobado'}),
+    Object.freeze({id:'REEMBOLSO',label:'Reembolso'}),Object.freeze({id:'RECHAZADO',label:'Rechazado'})
+  ]);
+  const REPORTS=Object.freeze([
+    Object.freeze({id:'sec',title:'Gasto por Secretaría',code:'secretariatCode',name:'secretariat',nameHead:'SECRETARÍA',one:'secretaría',many:'secretarías',sheet:'Por Secretaría',file:'Gasto_por_Secretaria'}),
+    Object.freeze({id:'par',title:'Gasto por Partida Presupuestal',code:'budgetCode',name:'item',nameHead:'PARTIDA PRESUPUESTAL',one:'partida',many:'partidas',sheet:'Por Partida',file:'Gasto_por_Partida'})
+  ]);
+  const present=v=>v!==null&&v!==undefined&&v!=='';
+  // Google Sheets TRIM: removes leading/trailing spaces and collapses repeated inner spaces.
+  const trim=s=>s.replace(/ {2,}/g,' ').replace(/^ | $/g,'');
+  const toText=v=>!present(v)?'':typeof v==='boolean'?(v?'TRUE':'FALSE'):String(v);
+  // QUERY groups the exact cell value: no trimming or case folding, so repeated names stay visible.
+  const keyValue=v=>!present(v)?null:typeof v==='number'?v:String(v);
+  const NUMERIC=/^[+-]?\$?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/;
+  function amountValue(v){ // IFERROR(1*O;0) in the sheet's comma-decimal locale.
+    if(typeof v==='number')return Number.isFinite(v)?v:0;
+    if(typeof v==='boolean')return v?1:0;
+    if(typeof v!=='string')return 0;
+    const t=v.trim();
+    if(!t||!NUMERIC.test(t))return 0;
+    const n=Number(t.replace(/^[+-]?\$?/,'').replace(/\./g,'').replace(',','.'));
+    return Number.isFinite(n)?(t.startsWith('-')?-n:n):0;
+  }
+  function monthIndex(v){ // Serial date (UNFORMATTED_VALUE) or day-first text; otherwise «sin fecha».
+    let y,m,d,match;
+    if(typeof v==='number'){
+      if(!Number.isFinite(v)||v<1)return null;
+      const date=new Date(Date.UTC(1899,11,30)+Math.floor(v)*86400000);
+      return date.getUTCFullYear()*12+date.getUTCMonth();
+    }
+    if(typeof v!=='string')return null;
+    const t=v.trim();
+    if((match=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t))){d=+match[1];m=+match[2];y=+match[3];}
+    else if((match=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))){y=+match[1];m=+match[2];d=+match[3];}
+    else return null;
+    const date=new Date(Date.UTC(y,m-1,d));
+    if(date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d)return null;
+    return y*12+m-1;
+  }
+  function normalize(payload){
+    if(!payload||payload.version!==1||!Array.isArray(payload.rows)||!Array.isArray(payload.fields)||payload.fields.join()!==FIELDS.join())throw Error('RESPONSE_INVALID');
+    return payload.rows.map(raw=>{
+      if(!Array.isArray(raw)||raw.length!==FIELDS.length+1||!Number.isInteger(raw[0]))throw Error('RESPONSE_INVALID');
+      const c={};FIELDS.forEach((k,i)=>{c[k]=raw[i+1];});
+      return Object.freeze({
+        row:raw[0],secretariatCode:keyValue(c.secretariatCode),secretariat:keyValue(c.secretariat),
+        budgetCode:keyValue(c.budgetCode),item:keyValue(c.item),amount:amountValue(c.amount),
+        month:monthIndex(c.date),status:trim(toText(c.status)).toUpperCase(),year:trim(toText(c.year))
+      });
+    });
+  }
+  const isYear=y=>/^\d{4}$/.test(y);
+  function years(rows){return [...new Set(rows.map(r=>r.year).filter(y=>isYear(y)&&Number(y)>=FIRST_YEAR))].sort((a,b)=>b-a);}
+  function missingYear(rows){ // On-screen only: rows whose AÑO (BP) is empty or not a year never reach a report.
+    const list=rows.filter(r=>!isYear(r.year));
+    return {count:list.length,amount:list.reduce((s,r)=>s+r.amount,0),rows:list.map(r=>r.row)};
+  }
+  // Month columns: from the first to the last month with expenses in that year (any status), so the
+  // layout does not change with the status filter. A window of Jan(year-1)–Dec(year) keeps a mistyped
+  // date from creating hundreds of columns; such amounts are reported in the note.
+  function columns(rows,year){
+    const lo=(Number(year)-1)*12,hi=Number(year)*12+11;let first=null,last=null;
+    for(const r of rows)if(r.year===year&&r.month!==null&&r.month>=lo&&r.month<=hi){
+      if(first===null||r.month<first)first=r.month;if(last===null||r.month>last)last=r.month;
+    }
+    const out=[];
+    if(first!==null)for(let k=first;k<=last;k++)out.push(Object.freeze({key:k,year:Math.floor(k/12),month:k%12,label:MONTHS[k%12]}));
+    return out;
+  }
+  const rank=v=>v===null?0:typeof v==='number'?1:2;
+  const order=(a,b)=>a<b?-1:a>b?1:0; // Code-point order, as the owner's QUERY output sorts names.
+  function compare(a,b){
+    const ra=rank(a.code),rb=rank(b.code);
+    if(ra!==rb)return ra-rb;
+    if(ra===1&&a.code!==b.code)return a.code-b.code;
+    if(ra===2){const c=order(a.code,b.code);if(c)return c;}
+    return order(a.name,b.name);
+  }
+  function build(rows,def,year,status){
+    const cols=columns(rows,year),at=new Map(cols.map((c,i)=>[c.key,i])),groups=new Map();
+    const monthTotals=cols.map(()=>0);let total=0,undated=0,outside=0,count=0;
+    for(const r of rows){
+      if(r.year!==year||(status!=='all'&&r.status!==status))continue;
+      count++;total+=r.amount;
+      const i=r.month===null?-1:at.has(r.month)?at.get(r.month):-2;
+      if(i>=0)monthTotals[i]+=r.amount;else if(i===-1)undated+=r.amount;else outside+=r.amount;
+      const name=r[def.name];if(name===null)continue; // Col2 IS NOT NULL
+      const code=r[def.code],key=JSON.stringify([typeof code,code,name]);
+      let g=groups.get(key);
+      if(!g){g={code,name,total:0,months:cols.map(()=>0)};groups.set(key,g);}
+      g.total+=r.amount;if(i>=0)g.months[i]+=r.amount;
+    }
+    return {def,year,status,columns:cols,lines:[...groups.values()].sort(compare),total,monthTotals,undated,outside,count};
+  }
+  const currency=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',minimumFractionDigits:2,maximumFractionDigits:2});
+  const money=v=>currency.format(v);
+  const statusLabel=s=>s==='all'?'Todos los estatus':(STATUSES.find(x=>x.id===s)||{label:s}).label;
+  const monthHead=c=>c.label.toUpperCase()+'\n'+c.year;
+  function notes(report){
+    const out=[];
+    if(report.undated!==0)out.push('Nota: gastos sin fecha por '+money(report.undated)+'. Están incluidos en el Total anual, pero en ningún mes.');
+    if(report.outside!==0)out.push('Nota: gastos con fecha fuera de estos meses por '+money(report.outside)+'. Están incluidos en el Total anual, pero en ningún mes.');
+    return out;
+  }
+  const FILE_STATUS={all:'Todos',APROBADO:'Aprobado',REEMBOLSO:'Reembolso',RECHAZADO:'Rechazado'};
+  function fileName(defs,year,status){return 'SUTIFINANZAS_'+(defs.length>1?'Reportes':defs[0].file)+'_'+(FILE_STATUS[status]||'Estatus')+'_'+year+'.xlsx';}
+  function stamp(value){
+    const date=new Date(value);if(Number.isNaN(date.getTime()))return 'sin dato';
+    return new Intl.DateTimeFormat('es-MX',{timeZone:'America/Hermosillo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);
+  }
+
+  // ---- Excel: letter size, landscape, one page wide, table header repeated on every page. ----
+  const C={guinda:'FF7A1230',ink:'FF221E1C',muted:'FF6B6560',head:'FFF6EEF1',line:'FFDCD5CF',alt:'FFFAF7F5',total:'FFF8EBEF',totalLine:'FFE7C3CE',zero:'FF8A8480',white:'FFFFFFFF'};
+  const HEAD_ROW=6,NAME_WIDTH=26;
+  const font=(size,extra)=>Object.assign({name:'Arial',size,color:{argb:C.ink}},extra||{});
+  const fill=argb=>({type:'pattern',pattern:'solid',fgColor:{argb}});
+  const columnName=n=>{let s='';for(;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;};
+  const AMOUNT='#,##0.00;-#,##0.00;"–"',MONEY='"$"#,##0.00;-"$"#,##0.00;"–"';
+  function writeSheet(book,report,generatedAt,consultedAt){
+    const {def,columns:cols}=report,last=3+cols.length,lastCol=columnName(last);
+    const sheet=book.addWorksheet(def.sheet,{views:[{state:'frozen',xSplit:2,ySplit:HEAD_ROW,topLeftCell:'C'+(HEAD_ROW+1),activeCell:'A1',showGridLines:false}]});
+    // Tight widths for Arial 9 amounts: the page is scaled to one page wide, so spare width only shrinks the print.
+    // «SEPTIEMBRE» (bold 7.5) and «$3,666,015.95» (bold 9.5) set the month and total widths.
+    sheet.columns=[{width:5.5},{width:NAME_WIDTH},{width:13},...cols.map(()=>({width:9.6}))];
+    sheet.properties.defaultRowHeight=12.75; // Data rows carry no fixed height: Excel fits wrapped names itself.
+    const head=[
+      ['SUTISSSTESON · SUTIFINANZAS',font(8.5,{bold:true,color:{argb:C.muted}}),14],
+      [def.title,font(15,{bold:true,color:{argb:C.guinda}}),22],
+      ['Estatus: '+statusLabel(report.status)+' · Ejercicio '+report.year,font(10.5,{bold:true}),17],
+      ['Importes en pesos mexicanos (MXN) · Generado el '+stamp(generatedAt)+' (hora de Sonora) · Datos de la hoja «Gasto por secretaría» consultados el '+stamp(consultedAt),font(8.5,{color:{argb:C.muted}}),14]
+    ];
+    head.forEach(([value,f,height],i)=>{
+      sheet.mergeCells(i+1,1,i+1,last);const cell=sheet.getCell(i+1,1);
+      cell.value=value;cell.font=f;cell.alignment={vertical:'middle',horizontal:'left'};sheet.getRow(i+1).height=height;
+    });
+    sheet.getRow(5).height=6;
+    const thin={style:'thin',color:{argb:C.line}},strong={style:'medium',color:{argb:C.guinda}};
+    const header=['CLAVE',def.nameHead,'TOTAL\nGASTADO',...cols.map(monthHead)];
+    header.forEach((value,i)=>{
+      const cell=sheet.getCell(HEAD_ROW,i+1);
+      cell.value=value;cell.font=font(7.5,{bold:true,color:{argb:C.guinda}});cell.fill=fill(C.head);
+      cell.alignment={vertical:'middle',horizontal:i===1?'left':'center',wrapText:true};
+      cell.border={top:thin,bottom:strong,left:thin,right:thin};
+    });
+    sheet.getRow(HEAD_ROW).height=24;
+    let row=HEAD_ROW+1;
+    const amountCell=(r,c,value,format,extra)=>{
+      const cell=sheet.getCell(r,c);cell.value=value;cell.numFmt=format;
+      cell.font=font(9,Object.assign(value===0?{color:{argb:C.zero}}:{},extra||{}));
+      cell.alignment={vertical:'middle',horizontal:'right'};return cell;
+    };
+    report.lines.forEach((line,index)=>{
+      const background=index%2?C.alt:C.white;
+      const code=sheet.getCell(row,1);code.value=line.code;code.font=font(9,{bold:true,color:{argb:C.muted}});code.alignment={vertical:'middle',horizontal:'center'};
+      const name=sheet.getCell(row,2);name.value=line.name;name.font=font(9);name.alignment={vertical:'middle',horizontal:'left',wrapText:true};
+      amountCell(row,3,line.total,MONEY,{bold:true});
+      line.months.forEach((v,i)=>amountCell(row,4+i,v,AMOUNT));
+      for(let c=1;c<=last;c++){const cell=sheet.getCell(row,c);cell.fill=fill(background);cell.border={bottom:thin,left:thin,right:thin};}
+      row++;
+    });
+    if(!report.lines.length){
+      sheet.mergeCells(row,1,row,last);const cell=sheet.getCell(row,1);
+      cell.value=report.count?'Los gastos de este periodo no tienen '+def.nameHead.toLowerCase()+' capturada.':report.status==='all'?'No hay gastos en '+report.year+'.':'No hay gastos con estatus '+statusLabel(report.status)+' en '+report.year+'.';
+      cell.font=font(9,{italic:true,color:{argb:C.muted}});cell.alignment={vertical:'middle',horizontal:'center'};sheet.getRow(row).height=20;row++;
+    }
+    const totalTop={style:'medium',color:{argb:C.totalLine}};
+    const label=sheet.getCell(row,2);label.value='Total anual';label.font=font(9.5,{bold:true,color:{argb:C.guinda}});label.alignment={vertical:'middle',horizontal:'left'};
+    amountCell(row,3,report.total,MONEY,{bold:true,size:9.5});
+    report.monthTotals.forEach((v,i)=>amountCell(row,4+i,v,AMOUNT,{bold:true}));
+    for(let c=1;c<=last;c++){const cell=sheet.getCell(row,c);cell.fill=fill(C.total);cell.border={top:totalTop,bottom:thin,left:thin,right:thin};}
+    sheet.getRow(row).height=16;
+    const totalRow=row;row++;
+    for(const text of notes(report)){
+      sheet.mergeCells(row,1,row,last);const cell=sheet.getCell(row,1);
+      cell.value=text;cell.font=font(8.5,{italic:true,color:{argb:C.muted}});cell.alignment={vertical:'middle',horizontal:'left',wrapText:true};
+      sheet.getRow(row).height=16;row++;
+    }
+    const title=(def.title+' · '+statusLabel(report.status)+' · Ejercicio '+report.year).replace(/&/g,'&&');
+    const footer='&L&"Arial,Regular"&8SUTIFINANZAS · '+title+'&R&"Arial,Regular"&8Página &P de &N';
+    sheet.headerFooter={differentFirst:true,firstHeader:'',firstFooter:footer,oddHeader:'&L&"Arial,Bold"&8'+title,oddFooter:footer};
+    sheet.pageSetup={paperSize:1,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,
+      margins:{left:0.25,right:0.25,top:0.55,bottom:0.55,header:0.25,footer:0.25},
+      printArea:'A1:'+lastCol+(row-1),printTitlesRow:HEAD_ROW+':'+HEAD_ROW};
+    return {sheet,totalRow};
+  }
+  function buildWorkbook({ExcelJS,reports,generatedAt=new Date(),consultedAt}){
+    if(typeof ExcelJS?.Workbook!=='function')throw Error('SUTIFINANZAS_EXCEL_UNAVAILABLE');
+    if(!Array.isArray(reports)||!reports.length)throw Error('REPORTS_REQUIRED');
+    const book=new ExcelJS.Workbook();
+    book.creator='SutiApp';book.created=new Date(generatedAt);book.modified=new Date(generatedAt);
+    for(const report of reports)writeSheet(book,report,generatedAt,consultedAt);
+    return book;
+  }
+
+  async function load(){
+    const repository=root.SutifinanzasRepository,subject=repository.identity();
+    const response=await root.SutiSupabase.getClient().functions.invoke('sutifinanzas',{body:{action:'PRINT_REPORTS'}});
+    if(repository.identity()!==subject)throw Error('CONTEXT_CHANGED');
+    if(response.error){let body;try{body=await response.error.context.clone().json();}catch(_){}const error=Error(body?.error||'SOURCE_UNAVAILABLE');error.details=body||{};throw error;}
+    const data=response.data;
+    if(!data||data.version!==1||!data.source)throw Error('RESPONSE_INVALID');
+    return {source:data.source,rows:normalize(data)};
+  }
+
+  const api=Object.freeze({FIELDS,MONTHS,FIRST_YEAR,STATUSES,REPORTS,normalize,years,missingYear,columns,build,notes,money,statusLabel,monthHead,fileName,stamp,buildWorkbook,load});
+  root.SutifinanzasPrintReports=api;
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);
+})();
+/* @@file sutifinanzas-print-reports.jsx */
+(function(){
+function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
+(function () {
+  'use strict';
+
+  /* SUTIFINANZAS · «Reportes para imprimir» (owner request 2026-12-14). Own read-only request
+     (PRINT_REPORTS), own filters; it never changes the pivot table, its filters or its Excel. */
+  const {
+      useState,
+      useEffect,
+      useLayoutEffect,
+      useRef,
+      useMemo
+    } = React,
+    P = window.SutifinanzasPrintReports;
+  const CSS = `
+.sfp{display:flex;flex-direction:column;gap:16px;margin-top:24px;color:#221E1C;min-width:0}
+.sfp-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+.sfp-intro{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sfp-intro h2{margin:0;font-size:22px;font-weight:900;display:flex;align-items:center;gap:10px}
+.sfp-intro p{margin:0;font-size:14px;color:#6B6560}
+.sfp-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px}
+.sfp-field{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#6B6560}
+.sfp-seg{display:flex;background:#EAE4DF;border-radius:12px;padding:3px;gap:3px}
+.sfp-seg button{height:38px;min-height:0;padding:0 16px;border:none;border-radius:10px;font:inherit;font-size:14px;cursor:pointer;background:transparent;color:#4A4440;font-weight:700}
+.sfp-seg button[aria-pressed="true"]{background:#7A1230;color:#FFFFFF;font-weight:800;box-shadow:0 1px 3px rgba(122,18,48,.35)}
+.sfp-field select{height:44px;min-width:150px;border:1px solid #E2DCD6;border-radius:12px;padding:0 12px;font:inherit;font-size:15px;font-weight:700;color:#221E1C;background:#FFFFFF;cursor:pointer}
+.sfp-all{height:44px;padding:0 18px;border-radius:12px;border:1.5px solid #7A1230;background:#FFFFFF;color:#7A1230;font:inherit;font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+.sfp-all[aria-busy="true"]{cursor:progress}
+.sfp-all:disabled:not([aria-busy="true"]){border-color:#E2DCD6;color:#8A8480;cursor:not-allowed}
+.sfp-alert{border:1px solid #F4C7C3;background:#FEF3F2;border-radius:12px;padding:18px;display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.sfp-alert-text{flex:1 1 260px;display:flex;flex-direction:column;gap:2px}
+.sfp-alert-text strong{font-size:15px;font-weight:800;color:#912018}
+.sfp-alert-text span{font-size:13px;color:#6B3A35}
+.sfp-alert button{height:44px;padding:0 18px;border-radius:12px;border:1.5px solid #B42318;background:#FFFFFF;color:#B42318;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.sfp-warn{border:1px solid #F1D59B;background:#FFF8E8;border-radius:12px;padding:14px 16px;display:flex;align-items:flex-start;gap:12px;font-size:14px;color:#5C4210;line-height:1.45}
+.sfp-warn svg{flex-shrink:0;margin-top:1px}
+.sfp-card{background:#FFFFFF;border-radius:18px;box-shadow:0 1px 2px rgba(34,30,28,.05),0 8px 24px rgba(34,30,28,.07);padding:22px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.sfp-card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.sfp-card-id{display:flex;align-items:center;gap:14px;min-width:0}
+.sfp-badge{width:46px;height:46px;flex-shrink:0;border-radius:14px;background:#F8EBEF;color:#7A1230;display:flex;align-items:center;justify-content:center}
+.sfp-card-id h3{margin:0;font-size:18px;font-weight:900}
+.sfp-card-id p{margin:0;font-size:14px;color:#57514C;font-weight:600}
+.sfp-card-title{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sfp-download{height:48px;padding:0 22px;border-radius:12px;border:none;font:inherit;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap;background:#7A1230;color:#FFFFFF;cursor:pointer;box-shadow:0 4px 12px rgba(122,18,48,.28)}
+.sfp-download[aria-busy="true"]{background:#9C4A61;cursor:progress;box-shadow:none}
+.sfp-download:disabled:not([aria-busy="true"]){background:#E9E4DF;color:#6B6560;cursor:not-allowed;box-shadow:none}
+.sfp-sk{display:block;border-radius:6px;background:#ECE7E2}
+.sfp-loading{border:1px solid #EDE8E3;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.sfp-loading>span:last-child{font-size:13px;color:#6B6560;font-weight:600}
+.sfp-empty{border:1.5px dashed #E2DCD6;border-radius:12px;padding:32px 20px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.sfp-empty-icon{width:52px;height:52px;border-radius:50%;background:#F4F1EE;display:flex;align-items:center;justify-content:center}
+.sfp-empty strong{font-size:16px;font-weight:800}
+.sfp-empty span{font-size:14px;color:#6B6560}
+.sfp-preview{display:flex;flex-direction:column;gap:8px}
+.sfp-scroll{overflow-x:auto;border:1px solid #EDE8E3;border-radius:12px}
+.sfp-grid{display:grid;width:max-content;min-width:100%}
+.sfp-c{padding:10px 14px;font-size:14px;border-bottom:1px solid #EFEBE7;white-space:nowrap;font-variant-numeric:tabular-nums;background:var(--bg,#FFFFFF)}
+.sfp-c.sfp-num{text-align:right}
+.sfp-c.sfp-zero{color:#767676}
+.sfp-c.sfp-s0{position:sticky;left:0;z-index:1}
+.sfp-c.sfp-s1{position:sticky;z-index:1;box-shadow:6px 0 8px -6px rgba(34,30,28,.18);overflow:hidden;text-overflow:ellipsis}
+.sfp-c.sfp-h{--bg:#FAF7F5;font-size:12px;font-weight:800;color:#4A4440;letter-spacing:.03em;white-space:pre-line;line-height:1.3;display:flex;align-items:center}
+.sfp-c.sfp-h.sfp-num{justify-content:flex-end;text-align:right}
+.sfp-c.sfp-code{font-weight:700;color:#57514C}
+.sfp-c.sfp-tot{font-weight:800}
+.sfp-more{grid-column:1 / span 2;position:sticky;left:0;z-index:1;background:#FFFFFF;padding:8px 14px;font-size:13px;font-weight:700;color:#6B6560;border-bottom:1px solid #EFEBE7;box-shadow:6px 0 8px -6px rgba(34,30,28,.18)}
+.sfp-more-fill{grid-column:3 / -1;background:#FFFFFF;border-bottom:1px solid #EFEBE7}
+.sfp-c.sfp-t{--bg:#F8EBEF;padding:12px 14px;font-weight:900;border-top:2px solid #E7C3CE;border-bottom:none}
+.sfp-c.sfp-t.sfp-s1{color:#7A1230;box-shadow:6px 0 8px -6px rgba(122,18,48,.25)}
+.sfp-notes{margin:0;padding:0;list-style:none;font-size:13px;color:#57514C;font-weight:600}
+.sfp-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:#6B6560}
+.sfp-foot>span:last-child{display:flex;align-items:center;gap:6px}
+.sfp-error-download{margin:0;font-size:14px;font-weight:700;color:#912018}
+.sfp-compact .sfp-intro h2{font-size:20px}
+.sfp-compact .sfp-controls{flex-direction:column;align-items:stretch;gap:12px;width:100%}
+.sfp-compact .sfp-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.sfp-compact.sfp-narrow .sfp-seg{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sfp-compact .sfp-seg button{height:40px;padding:0 4px;font-size:13px}
+.sfp-compact .sfp-field select{width:100%}
+.sfp-compact .sfp-all{justify-content:center}
+.sfp-compact .sfp-card{padding:16px;gap:14px}
+.sfp-compact .sfp-card-head{flex-direction:column;align-items:stretch;gap:14px}
+.sfp-compact .sfp-card-id{align-items:flex-start;gap:12px}
+.sfp-compact .sfp-badge{width:40px;height:40px;border-radius:12px}
+.sfp-compact .sfp-card-id h3{font-size:17px;line-height:1.25}
+.sfp-compact .sfp-card-id p{font-size:13px;line-height:1.4}
+.sfp-compact .sfp-c{padding:9px 10px;font-size:13px}
+.sfp-compact .sfp-c.sfp-s0{padding:9px 8px}
+.sfp-compact .sfp-c.sfp-h{font-size:11px}
+.sfp-compact .sfp-c.sfp-s1{white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+.sfp-compact .sfp-c.sfp-t{padding:11px 10px}
+@media (prefers-reduced-motion:no-preference){
+  .sfp-pulse{animation:sfp-pulse 1.4s ease-in-out infinite}
+  .sfp-spin{animation:sfp-spin .9s linear infinite}
+}
+@keyframes sfp-pulse{0%{opacity:1}50%{opacity:.45}100%{opacity:1}}
+@keyframes sfp-spin{to{transform:rotate(360deg)}}`;
+  const svg = (size, children, extra) => /*#__PURE__*/React.createElement("svg", _extends({
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": "true"
+  }, extra), children);
+  const PrinterIcon = () => svg(22, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M6 9V3h12v6"
+  }), /*#__PURE__*/React.createElement("rect", {
+    x: "3",
+    y: "9",
+    width: "18",
+    height: "8",
+    rx: "2"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M6 14h12v7H6z"
+  })), {
+    stroke: '#7A1230'
+  });
+  const TableIcon = () => svg(22, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("rect", {
+    x: "3",
+    y: "3",
+    width: "18",
+    height: "18",
+    rx: "2"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M3 9h18"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M9 21V9"
+  })));
+  const DownloadIcon = () => svg(18, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M12 3v12"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M7 10l5 5 5-5"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M5 21h14"
+  })), {
+    strokeWidth: '2.2'
+  });
+  const Spinner = () => svg(18, /*#__PURE__*/React.createElement("path", {
+    d: "M12 3a9 9 0 1 0 9 9"
+  }), {
+    strokeWidth: '2.6',
+    className: 'sfp-spin'
+  });
+  const AlertIcon = ({
+    color
+  }) => svg(24, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
+    cx: "12",
+    cy: "12",
+    r: "9"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M12 7v6"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M12 16.5v.5"
+  })), {
+    stroke: color
+  });
+  const InboxIcon = () => svg(24, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M4 13l2.5-7h11L20 13"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5h-5a3 3 0 0 1-6 0z"
+  })), {
+    stroke: '#6B6560'
+  });
+  const ArrowIcon = () => svg(16, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("path", {
+    d: "M5 12h14"
+  }), /*#__PURE__*/React.createElement("path", {
+    d: "M13 6l6 6-6 6"
+  })), {
+    strokeWidth: '2.2'
+  });
+  function describe(error) {
+    const d = error.details || {},
+      code = error.message;
+    if (code === 'MISSING_HEADERS') return 'La hoja «Gasto por secretaría» cambió: no se encuentra la columna ' + (d.missing || []).map(h => '«' + h + '»').join(', ') + '.';
+    if (code === 'AMBIGUOUS_HEADERS') return 'La hoja «Gasto por secretaría» cambió: la columna ' + (d.headers || []).map(h => '«' + h + '»').join(', ') + ' aparece más de una vez.';
+    if (code === 'GOOGLE_ACCESS_DENIED') return 'La cuenta de lectura de SUTIFINANZAS no tiene acceso al archivo. Revisa que siga compartido como Lector.';
+    if (['AUTH_REQUIRED', 'ADMIN_DENIED', 'CONTEXT_CHANGED'].includes(code)) return 'Tu sesión o permiso para consultar este informe cambió. Vuelve a entrar al módulo.';
+    return 'Revisa tu conexión. Si el problema sigue, avisa a la Secretaría de Finanzas. (' + code + ')';
+  }
+  function joinRows(rows) {
+    const shown = rows.slice(0, 40),
+      rest = rows.length - shown.length;
+    if (rest > 0) return shown.join(', ') + ' y ' + rest + ' más';
+    return shown.length > 1 ? shown.slice(0, -1).join(', ') + ' y ' + shown[shown.length - 1] : String(shown[0]);
+  }
+  function save(bytes, name) {
+    const url = URL.createObjectURL(new Blob([bytes], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    }));
+    const link = document.createElement('a');
+    try {
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+    } finally {
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  }
+  function Preview({
+    report,
+    compact,
+    width
+  }) {
+    const {
+        def,
+        columns
+      } = report,
+      lines = report.lines.slice(0, 5),
+      rest = report.lines.length - lines.length;
+    // On a phone the name column takes what is left so «TOTAL GASTADO» is never cut (card padding 16, border 1).
+    const widths = compact ? [56, Math.max(110, Math.floor(width - 34 - 56 - 118)), 118] : [104, 280, 150],
+      month = compact ? 108 : 124;
+    const template = widths.map(w => w + 'px').join(' ') + (columns.length ? ' repeat(' + columns.length + ', ' + month + 'px)' : '');
+    const sticky = i => i === 0 ? {
+      left: 0
+    } : i === 1 ? {
+      left: widths[0]
+    } : undefined;
+    const cls = (i, extra) => 'sfp-c' + (i === 0 ? ' sfp-s0' : i === 1 ? ' sfp-s1' : '') + (i >= 2 ? ' sfp-num' : '') + (extra ? ' ' + extra : '');
+    const amount = (v, i, extra, bg) => /*#__PURE__*/React.createElement("div", {
+      role: "cell",
+      key: i,
+      className: cls(i, (v === 0 ? 'sfp-zero ' : '') + (extra || '')),
+      style: bg ? {
+        '--bg': bg
+      } : undefined
+    }, v === 0 ? '–' : P.money(v));
+    const notes = P.notes(report),
+      noun = report.lines.length === 1 ? def.one : def.many,
+      first = columns[0],
+      last = columns[columns.length - 1];
+    const monthName = c => c.label + '/' + c.year;
+    return /*#__PURE__*/React.createElement("div", {
+      className: "sfp-preview"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfp-scroll",
+      role: "region",
+      "aria-label": 'Vista previa: ' + def.title,
+      tabIndex: 0
+    }, /*#__PURE__*/React.createElement("div", {
+      role: "table",
+      className: "sfp-grid",
+      style: {
+        gridTemplateColumns: template
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      role: "row",
+      style: {
+        display: 'contents'
+      }
+    }, ['CLAVE', def.nameHead, 'TOTAL GASTADO', ...columns.map(P.monthHead)].map((text, i) => /*#__PURE__*/React.createElement("div", {
+      role: "columnheader",
+      key: i,
+      className: cls(i, 'sfp-h'),
+      style: sticky(i)
+    }, text))), lines.map((line, r) => {
+      const bg = r % 2 ? '#FBF9F7' : '#FFFFFF';
+      return /*#__PURE__*/React.createElement("div", {
+        role: "row",
+        key: r,
+        style: {
+          display: 'contents'
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        role: "cell",
+        className: cls(0, 'sfp-code'),
+        style: {
+          ...sticky(0),
+          '--bg': bg
+        }
+      }, line.code === null ? '' : String(line.code)), /*#__PURE__*/React.createElement("div", {
+        role: "cell",
+        className: cls(1),
+        style: {
+          ...sticky(1),
+          '--bg': bg
+        },
+        title: line.name
+      }, line.name), amount(line.total, 2, 'sfp-tot', bg), line.months.map((v, i) => amount(v, 3 + i, '', bg)));
+    }), !report.lines.length && /*#__PURE__*/React.createElement("div", {
+      role: "row",
+      style: {
+        display: 'contents'
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      role: "cell",
+      className: "sfp-more"
+    }, "Los gastos de este periodo no tienen ", def.nameHead.toLowerCase(), " capturada."), /*#__PURE__*/React.createElement("div", {
+      role: "cell",
+      className: "sfp-more-fill"
+    })), rest > 0 && /*#__PURE__*/React.createElement("div", {
+      role: "row",
+      style: {
+        display: 'contents'
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      role: "cell",
+      className: "sfp-more"
+    }, "+ ", rest, " ", rest === 1 ? def.one : def.many, " m\xE1s en el Excel"), /*#__PURE__*/React.createElement("div", {
+      role: "cell",
+      className: "sfp-more-fill"
+    })), /*#__PURE__*/React.createElement("div", {
+      role: "row",
+      style: {
+        display: 'contents'
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      role: "cell",
+      className: cls(0, 'sfp-t'),
+      style: sticky(0)
+    }), /*#__PURE__*/React.createElement("div", {
+      role: "cell",
+      className: cls(1, 'sfp-t'),
+      style: sticky(1)
+    }, "Total anual"), amount(report.total, 2, 'sfp-t'), report.monthTotals.map((v, i) => amount(v, 3 + i, 'sfp-t'))))), notes.length > 0 && /*#__PURE__*/React.createElement("ul", {
+      className: "sfp-notes"
+    }, notes.map(n => /*#__PURE__*/React.createElement("li", {
+      key: n
+    }, n))), /*#__PURE__*/React.createElement("div", {
+      className: "sfp-foot"
+    }, /*#__PURE__*/React.createElement("span", null, "Vista previa \xB7 ", lines.length, " de ", report.lines.length, " ", noun, " \xB7 ordenadas por clave"), columns.length > 0 && /*#__PURE__*/React.createElement("span", null, "Desliza para ver ", columns.length === 1 ? 'el mes' : 'los ' + columns.length + ' meses', " (", monthName(first), columns.length > 1 ? ' a ' + monthName(last) : '', ") ", /*#__PURE__*/React.createElement(ArrowIcon, null))));
+  }
+  function ReportCard({
+    def,
+    report,
+    phase,
+    year,
+    status,
+    busy,
+    onDownload,
+    compact,
+    width
+  }) {
+    const ready = phase === 'ready' && !!report,
+      empty = ready && report.count === 0,
+      downloading = busy === def.id;
+    const statusText = P.statusLabel(status),
+      n = ready ? report.lines.length : 0;
+    const summary = !ready ? null : empty ? statusText + ' · Ejercicio ' + year : statusText + ' · Ejercicio ' + year + ' · ' + n + ' ' + (n === 1 ? def.one : def.many) + ' · ' + P.money(report.total);
+    return /*#__PURE__*/React.createElement("article", {
+      className: "sfp-card",
+      "data-print-report": def.id
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfp-card-head"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfp-card-id"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfp-badge"
+    }, /*#__PURE__*/React.createElement(TableIcon, null)), /*#__PURE__*/React.createElement("div", {
+      className: "sfp-card-title"
+    }, /*#__PURE__*/React.createElement("h3", null, def.title), phase === 'loading' && /*#__PURE__*/React.createElement("span", {
+      className: "sfp-sk sfp-pulse",
+      style: {
+        width: 320,
+        maxWidth: '100%',
+        height: 14
+      }
+    }), summary && /*#__PURE__*/React.createElement("p", null, summary))), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "sfp-download",
+      disabled: !ready || empty || !!busy,
+      "aria-busy": downloading,
+      onClick: onDownload
+    }, downloading ? /*#__PURE__*/React.createElement(Spinner, null) : /*#__PURE__*/React.createElement(DownloadIcon, null), downloading ? 'Generando Excel…' : 'Descargar Excel')), phase === 'loading' && /*#__PURE__*/React.createElement("div", {
+      className: "sfp-loading",
+      "aria-label": "Cargando datos"
+    }, [['100%', 18, '#ECE7E2'], ['92%', 14, '#F2EEEA'], ['86%', 14, '#F2EEEA'], ['90%', 14, '#F2EEEA'], ['80%', 14, '#F2EEEA'], ['100%', 18, '#F3E3E8']].map(([w, h, c], i) => /*#__PURE__*/React.createElement("span", {
+      key: i,
+      className: "sfp-sk sfp-pulse",
+      style: {
+        width: w,
+        height: h,
+        background: c
+      }
+    })), /*#__PURE__*/React.createElement("span", null, "Cargando datos de la hoja de Finanzas\u2026")), empty && /*#__PURE__*/React.createElement("div", {
+      className: "sfp-empty"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfp-empty-icon"
+    }, /*#__PURE__*/React.createElement(InboxIcon, null)), /*#__PURE__*/React.createElement("strong", null, status === 'all' ? 'No hay gastos en ' + year : 'No hay gastos con estatus ' + statusText + ' en ' + year), /*#__PURE__*/React.createElement("span", null, "Cambia el estatus o el a\xF1o del ejercicio para ver otro periodo.")), ready && !empty && /*#__PURE__*/React.createElement(Preview, {
+      report: report,
+      compact: compact,
+      width: width
+    }));
+  }
+  function SutifinanzasPrintReports({
+    refreshToken
+  }) {
+    const [state, setState] = useState({
+      phase: 'loading',
+      data: null,
+      error: ''
+    });
+    const [year, setYear] = useState(null),
+      [status, setStatus] = useState('APROBADO');
+    const [busy, setBusy] = useState(null),
+      [downloadError, setDownloadError] = useState('');
+    const [width, setWidth] = useState(1000);
+    const generation = useRef(0),
+      mounted = useRef(false),
+      running = useRef(false),
+      root = useRef(null);
+    const context = window.SutifinanzasRepository.identity();
+    const contextRef = useRef(context);
+    contextRef.current = context;
+    useLayoutEffect(() => {
+      const el = root.current;
+      if (!el) return;
+      const measure = () => setWidth(el.clientWidth || 1000);
+      measure();
+      const observer = new ResizeObserver(measure);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }, []);
+    useEffect(() => {
+      mounted.current = true;
+      return () => {
+        mounted.current = false;
+        generation.current++;
+      };
+    }, []);
+    async function read() {
+      const g = ++generation.current,
+        subject = contextRef.current;
+      setState({
+        phase: 'loading',
+        data: null,
+        error: ''
+      });
+      setDownloadError('');
+      try {
+        const data = await P.load();
+        if (!mounted.current || g !== generation.current || subject !== contextRef.current) return;
+        const years = P.years(data.rows),
+          now = String(new Date().getFullYear());
+        setYear(current => years.includes(current) ? current : years.includes(now) ? now : years[0] || null);
+        setState({
+          phase: 'ready',
+          data,
+          error: ''
+        });
+      } catch (e) {
+        if (mounted.current && g === generation.current) setState({
+          phase: 'error',
+          data: null,
+          error: describe(e)
+        });
+      }
+    }
+    useEffect(() => {
+      read();
+    }, [refreshToken, context]);
+    const years = useMemo(() => state.data ? P.years(state.data.rows) : [], [state.data]);
+    const missing = useMemo(() => state.data ? P.missingYear(state.data.rows) : null, [state.data]);
+    const reports = useMemo(() => state.data && year ? P.REPORTS.map(def => P.build(state.data.rows, def, year, status)) : null, [state.data, year, status]);
+    async function download(which) {
+      if (running.current || !reports) return;
+      const chosen = which === 'both' ? reports : reports.filter(r => r.def.id === which);
+      if (!chosen.some(r => r.count)) return;
+      const subject = window.SutifinanzasRepository.identity(),
+        g = generation.current,
+        generatedAt = new Date();
+      const consultedAt = state.data.source.consultedAt,
+        name = P.fileName(chosen.map(r => r.def), year, status);
+      if (subject !== contextRef.current) return;
+      const valid = () => mounted.current && g === generation.current && subject === contextRef.current && subject === window.SutifinanzasRepository.identity();
+      running.current = true;
+      setBusy(which);
+      setDownloadError('');
+      try {
+        const ExcelJS = await window.SutifinanzasExport.excel();
+        if (!valid()) return;
+        const bytes = await P.buildWorkbook({
+          ExcelJS,
+          reports: chosen,
+          generatedAt,
+          consultedAt
+        }).xlsx.writeBuffer();
+        if (!valid()) return;
+        save(bytes, name);
+      } catch (_) {
+        if (valid()) setDownloadError('No se pudo generar el archivo Excel. Vuelve a intentarlo.');
+      } finally {
+        running.current = false;
+        if (mounted.current) setBusy(null);
+      }
+    }
+    const compact = width < 640,
+      ready = state.phase === 'ready',
+      noYears = ready && !years.length;
+    const anyRows = !!reports && reports.some(r => r.count);
+    return /*#__PURE__*/React.createElement("section", {
+      ref: root,
+      className: 'sfp' + (compact ? ' sfp-compact' : '') + (width < 400 ? ' sfp-narrow' : ''),
+      "aria-labelledby": "sfp-title",
+      "data-sutifinanzas": "print-reports"
+    }, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement("div", {
+      className: "sfp-head"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfp-intro"
+    }, /*#__PURE__*/React.createElement("h2", {
+      id: "sfp-title"
+    }, /*#__PURE__*/React.createElement(PrinterIcon, null), "Reportes para imprimir"), /*#__PURE__*/React.createElement("p", null, "Excel listo para imprimir en hoja carta horizontal. Estos filtros solo cambian los reportes para imprimir.")), /*#__PURE__*/React.createElement("div", {
+      className: "sfp-controls"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfp-field"
+    }, /*#__PURE__*/React.createElement("span", {
+      id: "sfp-status-label"
+    }, "Estatus"), /*#__PURE__*/React.createElement("div", {
+      role: "group",
+      "aria-labelledby": "sfp-status-label",
+      className: "sfp-seg"
+    }, P.STATUSES.map(s => /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      key: s.id,
+      "aria-pressed": status === s.id,
+      onClick: () => setStatus(s.id)
+    }, s.label)))), /*#__PURE__*/React.createElement("label", {
+      className: "sfp-field"
+    }, "A\xF1o del ejercicio", /*#__PURE__*/React.createElement("select", {
+      value: year || '',
+      disabled: !years.length,
+      onChange: e => setYear(e.target.value)
+    }, years.length ? years.map(y => /*#__PURE__*/React.createElement("option", {
+      key: y,
+      value: y
+    }, y)) : /*#__PURE__*/React.createElement("option", {
+      value: ""
+    }, "\u2014"))), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "sfp-all",
+      disabled: !ready || !anyRows || !!busy,
+      "aria-busy": busy === 'both',
+      onClick: () => download('both')
+    }, busy === 'both' ? /*#__PURE__*/React.createElement(Spinner, null) : /*#__PURE__*/React.createElement(DownloadIcon, null), busy === 'both' ? 'Generando Excel…' : 'Descargar ambos en un solo Excel'))), state.phase === 'error' && /*#__PURE__*/React.createElement("div", {
+      role: "alert",
+      className: "sfp-alert"
+    }, /*#__PURE__*/React.createElement(AlertIcon, {
+      color: "#B42318"
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfp-alert-text"
+    }, /*#__PURE__*/React.createElement("strong", null, "No se pudo leer la hoja de Finanzas. Intenta de nuevo."), /*#__PURE__*/React.createElement("span", null, state.error)), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      onClick: read
+    }, "Reintentar")), downloadError && /*#__PURE__*/React.createElement("p", {
+      role: "alert",
+      className: "sfp-error-download"
+    }, downloadError), missing && missing.count > 0 && /*#__PURE__*/React.createElement("div", {
+      className: "sfp-warn",
+      role: "note"
+    }, /*#__PURE__*/React.createElement(AlertIcon, {
+      color: "#B7791F"
+    }), /*#__PURE__*/React.createElement("span", null, "Hay ", missing.count, " ", missing.count === 1 ? 'gasto' : 'gastos', " sin a\xF1o en la hoja \xABGasto por secretar\xEDa\xBB por ", P.money(missing.amount), ". No ", missing.count === 1 ? 'entra' : 'entran', " en ning\xFAn reporte. ", missing.rows.length === 1 ? 'Fila' : 'Filas', ": ", joinRows(missing.rows), ".")), noYears ? /*#__PURE__*/React.createElement("div", {
+      className: "sfp-empty"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfp-empty-icon"
+    }, /*#__PURE__*/React.createElement(InboxIcon, null)), /*#__PURE__*/React.createElement("strong", null, "No hay gastos de ", P.FIRST_YEAR, " en adelante en la hoja."), /*#__PURE__*/React.createElement("span", null, "Los reportes aparecen en cuanto la columna A\xD1O tenga gastos de ", P.FIRST_YEAR, " o posteriores.")) : P.REPORTS.map((def, i) => /*#__PURE__*/React.createElement(ReportCard, {
+      key: def.id,
+      def: def,
+      report: reports && reports[i],
+      phase: state.phase,
+      year: year,
+      status: status,
+      busy: busy,
+      onDownload: () => download(def.id),
+      compact: compact,
+      width: width
+    })));
+  }
+  window.SutifinanzasPrintReportsSection = SutifinanzasPrintReports;
+})();
+})();
 /* @@file sutifinanzas-admin.jsx */
 (function(){
 (function () {
@@ -1342,6 +2147,8 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
       [notice, setNotice] = useState('');
     const [exportBusy, setExportBusy] = useState(false),
       [exportError, setExportError] = useState('');
+    const [printToken, setPrintToken] = useState(0),
+      PrintReports = window.SutifinanzasPrintReportsSection;
     const exportRunning = useRef(false);
     const generation = useRef(0),
       busy = useRef(false),
@@ -1539,7 +2346,10 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     }, "Consulta y analiza el gasto autorizado por secretar\xEDa.")), /*#__PURE__*/React.createElement("button", {
       className: "sf-button",
       disabled: phase === 'loading',
-      onClick: () => refresh()
+      onClick: () => {
+        refresh();
+        setPrintToken(t => t + 1);
+      }
     }, phase === 'loading' ? 'Consultando…' : 'Actualizar')), /*#__PURE__*/React.createElement("p", {
       className: "sf-muted"
     }, data ? 'Datos consultados de Google Sheets: ' + new Date(data.source.consultedAt).toLocaleString('es-MX') : 'Fuente: Google Sheets · Gasto por secretaría'), phase === 'loading' && /*#__PURE__*/React.createElement("div", {
@@ -1604,7 +2414,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
       className: "sf-kpi-value"
     }, value)))), Object.values(data.quality).some(Boolean) && /*#__PURE__*/React.createElement("p", {
       className: "sf-note"
-    }, "Datos faltantes en la hoja: ", data.quality.missingSecretariat, " filas sin secretar\xEDa; ", data.quality.missingRequisition, " sin n\xFAmero de requisici\xF3n; ", data.quality.missingYear, " sin a\xF1o; ", data.quality.missingDate, " sin fecha de gasto; ", data.quality.missingStatus, " sin estatus. Puedes consultarlas con las categor\xEDas \u201CSin\u2026\u201D. El a\xF1o usa A\xD1O; el mes usa FECHA DEL GASTO."), /*#__PURE__*/React.createElement("div", {
+    }, "Datos faltantes en la hoja: ", data.quality.missingSecretariat, " filas sin secretar\xEDa; ", data.quality.missingRequisition, " sin n\xFAmero de requisici\xF3n; ", data.quality.missingYear, " sin a\xF1o; ", data.quality.missingDate, " sin fecha de gasto; ", data.quality.missingStatus, " sin estatus. Puedes consultarlas con las categor\xEDas \u201CSin\u2026\u201D. El a\xF1o usa A\xD1O; el mes usa FECHA DEL GASTO.")), PrintReports && /*#__PURE__*/React.createElement(PrintReports, {
+      refreshToken: printToken
+    }), data && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       className: "sf-card sf-pivot-card"
     }, /*#__PURE__*/React.createElement("div", {
       className: "sf-pivot-heading sf-list-head"

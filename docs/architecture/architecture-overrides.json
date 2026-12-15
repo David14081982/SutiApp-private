@@ -620,6 +620,40 @@
       }
     },
     {
+      "type": "admin_section",
+      "name": "SutifinanzasPrintReportsSection",
+      "file": "app/sutifinanzas-print-reports.jsx",
+      "domain": "finance",
+      "aliases": [
+        "Reportes para imprimir",
+        "Gasto por Secretaría (QUERY)",
+        "Gasto por Partida Presupuestal"
+      ],
+      "source_of_truth": "GOOGLE_SHEETS_DIRECT",
+      "properties": {
+        "route": "Admin / sutifinanzas (between KPIs and pivot table)",
+        "status": "IMPLEMENTED",
+        "evidence": "docs/audits/H-SUTIFINANZAS-PRINT-REPORTS-001.md",
+        "permission": "program_requests.read AND admin_module_boundary(sutifinanzas,read)",
+        "edge_action": "PRINT_REPORTS",
+        "filters": "own Año (BP >= 2026) and Estatus (Todos/Aprobado/Reembolso/Rechazado); never changes the pivot filters",
+        "excel": "one file per report or one workbook with both; letter landscape, one page wide",
+        "cache": "component memory only"
+      }
+    },
+    {
+      "type": "model",
+      "name": "SutifinanzasPrintReports",
+      "file": "app/sutifinanzas-print-reports.js",
+      "domain": "finance",
+      "source_of_truth": "GOOGLE_SHEETS_DIRECT",
+      "properties": {
+        "rules": "owner QUERY: GROUP BY Col1,Col2 exact; Col2 IS NOT NULL; ORDER BY Col1; Total anual = FILTER(year,status) without Col2",
+        "columns": "G,H,O,AC,AQ,AR,BE,BP located by exact row-1 header",
+        "persistent_cache": false
+      }
+    },
+    {
       "type": "repository",
       "name": "SutifinanzasRepository",
       "file": "app/sutifinanzas-repository.js",
@@ -639,6 +673,7 @@
       "properties": {
         "source": "Google Gasto por secretaría",
         "deployment": "v14 dedicated service account; expense-type header and live configurable pivot verified; legacy untouched",
+        "actions": "LOAD (whole tab, pivot); PRINT_REPORTS (row-1 header read + batchGet of the eight QUERY columns, read-only)",
         "writes": 0
       }
     },

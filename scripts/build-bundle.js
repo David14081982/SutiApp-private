@@ -18,7 +18,7 @@ if (babelPath) {
 const files = [
   'document-transfer.js', 'document-integration.js', 'financial-document-review-repository.js', 'financial-document-review.jsx',
   'finance-blocks-repository.js', 'finance-blocks.jsx', 'loan-availability-admin.js',
-  'sutifinanzas-repository.js', 'sutifinanzas-admin.jsx',
+  'sutifinanzas-repository.js', 'sutifinanzas-print-reports.js', 'sutifinanzas-print-reports.jsx', 'sutifinanzas-admin.jsx',
   'reports-jc-repository.js', 'reports-jc-export.js', 'cash-flow-export.js', 'cash-flow-report.jsx', 'reports-jc-admin.jsx', 'savings-refunds-repository.js', 'savings-refunds-admin.jsx', 'savings-regularization-admin.jsx',
   'investors-model.js', 'investors-repository.js', 'investors-admin.jsx',
   'sicof-repository.js', 'sicof-payment-behavior.jsx', 'sicof-simulation-client.js', 'sicof-file-repository.js', 'sicof-file-flow.jsx', 'sicof-admin.jsx', 'savings-period-breakdown.jsx',

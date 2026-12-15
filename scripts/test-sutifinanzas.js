@@ -15,6 +15,16 @@ async function main(){
  assert.throws(()=>projectSheet(values.map(r=>r.slice(1))),e=>e.message==='MISSING_HEADERS'&&e.details.missing.includes(HEADERS.requisitionId));
  assert.throws(()=>projectSheet([[...headers,HEADERS.amount],...values.slice(1)]),/AMBIGUOUS_HEADERS/);
  assert.throws(()=>projectSheet([headers,row({...base,amount:'10.12'})]),/INVALID_AMOUNT/);
+ const mixedAmounts=[headers,...[null,undefined,'',0,10.12,-2.5].map((amount,index)=>{
+  const cells=row({...base,id:'amount-'+index});cells[fields.indexOf('amount')]=amount;return cells;
+ })];
+ const originalAmounts=structuredClone(mixedAmounts),projectedAmounts=projectSheet(mixedAmounts);
+ assert.deepEqual(projectedAmounts.records.map(r=>r.amount),[0,0,0,0,10.12,-2.5],'empty amounts retain rows as zero alongside valid amounts');
+ assert.deepEqual(projectedAmounts.records.map(r=>r.id),Array.from({length:6},(_,i)=>'amount-'+i),'no row dropped or identity changed');
+ assert.deepEqual(mixedAmounts,originalAmounts,'projection never overwrites source cells');
+ assert.deepEqual(projectSheet(mixedAmounts.map(r=>r.slice().reverse()),projectedAmounts.source.consultedAt),projectedAmounts,'empty handling follows the exact header after columns move');
+ for(const amount of [' ','0','#VALUE!','#N/A',false,true,NaN,Infinity,-Infinity,Number.MAX_SAFE_INTEGER,{}])
+  assert.throws(()=>projectSheet([headers,row({...base,amount})]),e=>e.message==='INVALID_AMOUNT'&&e.details.row===2&&e.details.header===HEADERS.amount,'invalid nonempty amount remains an error');
  assert.equal(projectSheet([headers,row({...base,amount:1.001})]).records[0].amount,1.001);
  assert.equal(projectSheet([headers,row({...base,year:''})]).records[0].year,null,'empty year stays an explicit missing value');
  assert.throws(()=>projectSheet([headers,row(base),row(base)]),/DUPLICATE_PRODUCT_ID/);

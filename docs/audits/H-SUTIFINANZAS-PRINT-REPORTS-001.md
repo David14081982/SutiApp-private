@@ -30,7 +30,7 @@
 
 ## H-SUTIFINANZAS-PRINT-REPORTS-001 RESULT
 
-- Status: PUBLISHING. El propietario revisó la vista local y autorizó «haz commit push y publícalo» (2026-12-14). Edge publicado; frontend en publicación.
+- Status: PASS. PUBLICADO el 2026-12-14 con la autorización del propietario («haz commit push y publícalo»), después de revisar la vista local y los Excel con datos reales. Edge v22; main bec9e67 (5d25674 función + bec9e67 versión); Pages v2026121401; verificación en vivo PASS.
 - Edge (`report.mjs`):
   - `printColumns` ubica las 8 columnas por su encabezado exacto y único en el renglón 1: Clave Secretaría, Secretaría, Gran total Comprobado, FECHA DEL GASTO, Partida presupuestal, Clave presupuestal, Estatus, AÑO. Si una columna se mueve en la hoja, la lectura la sigue; si falta o se repite, falla con `MISSING_HEADERS` / `AMBIGUOUS_HEADERS`.
   - `readPrintColumns` hace una lectura del renglón 1 y un `values:batchGet` de las 8 columnas (`UNFORMATTED_VALUE`, `SERIAL_NUMBER`). Devuelve los valores crudos con su número de renglón; no agrupa ni suma.
@@ -101,8 +101,25 @@ Con `scripts/release-sutifinanzas-print-reports.js` (evidencia: `docs/qa/evidenc
    - `PRINT_REPORTS` → 200 con 1,562 filas (~147 KB, < 1 s), columnas G, H, O, AC, AQ, AR, BE, BP en el renglón 1.
    - Comprobaciones del modelo con datos exactos: las del «Invariant verdict».
 5. Frontend: versión 2026121401 en los 4 lugares. `test-admin-access-impersonation-global-permissions.js` y `test-pages-deployment.js` PASS; `build-pages-site.js` PASS (34 archivos).
+6. Push a main (fast-forward 800e426 → bec9e67). Pages run 49466426891 success, incluidas sus verificaciones de backend y de producción. sutiapp.com sirve `sutiapp-v2026121401`.
+7. Verificación en vivo en sutiapp.com, sólo lectura (`scripts/test-sutifinanzas-print-reports-live.js`, evidencia `browser-live.json`): PASS.
+   - Carga v2026121401. La cuenta de administración controlada abre Admin › SUTIFINANZAS y ve «Reportes para imprimir».
+   - Filtros: Todos, Aprobado (elegido), Reembolso, Rechazado. Años: sólo 2026.
+   - Aviso de gastos sin año y notas iguales a los datos del Edge.
+   - Los resúmenes de las dos tarjetas en los 4 estatus coinciden con el modelo calculado sobre los datos del Edge.
+   - La tabla dinámica y su «Exportar a Excel» siguen en su lugar.
+   - «Descargar ambos en un solo Excel» baja `SUTIFINANZAS_Reportes_Aprobado_2026.xlsx` con las hojas «Por Secretaría» y «Por Partida», carta horizontal a una página de ancho; Total anual y los 14 meses de cada hoja iguales al modelo.
+   - 390 px sin desborde horizontal. Peticiones al Edge: sólo `PRINT_REPORTS` y `LOAD`; 0 escrituras; 0 errores de página. El Excel descargado se guardó fuera del repositorio.
 
 Recovery:
 - Edge: `node scripts/release-sutifinanzas-print-reports.js edge-rollback --confirm-rollback` vuelve a desplegar la copia guardada (v21).
 - Frontend: revertir el commit.
 - No hay datos que restaurar.
+
+## ARCHITECT REVIEW
+
+Verdict: APPROVED.
+
+`PRINT_REPORTS` es una lectura nueva del mismo libro, con la misma cuenta de sólo lectura y los mismos permisos que `LOAD`; `LOAD` no cambió y su prueba de contrato sigue en PASS. El reporte se calcula en el navegador cada vez y no se guarda. El Excel es un derivado que pide el usuario. El despliegue partió de la copia viva del Edge (v21) y no de main, para no perder la línea de montos vacíos; preflight lo comprobó por huella antes de desplegar.
+
+Owner decision: autorizada («haz commit push y publícalo», 2026-12-14).

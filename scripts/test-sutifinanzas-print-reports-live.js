@@ -1,0 +1,76 @@
+'use strict';
+// H-SUTIFINANZAS-PRINT-REPORTS-001 live check on the published site. Read only: opens Admin › SUTIFINANZAS with the
+// controlled admin account, compares the section with the Edge data, downloads the combined Excel and reads it back.
+// The repository is public: evidence keeps checks and counts only, never amounts. Downloads go outside the repository.
+const fs=require('fs'),path=require('path'),os=require('os'),assert=require('assert/strict');
+const {chromium}=require(process.env.SUTIAPP_PLAYWRIGHT_PATH||'C:/tmp/sutiapp-playwright-audit/node_modules/playwright-core');
+const ExcelJS=require('../app/vendor/exceljs-4.4.0/exceljs.min.js');
+const P=require('../app/sutifinanzas-print-reports.js');
+const {env:readEnv}=require('./voting-consultas-db.js');
+const env=readEnv(),target=process.argv[2]||'https://sutiapp.com/',version='2026121401';
+const out=path.resolve(__dirname,'../docs/qa/evidence/sutifinanzas-print-reports');
+const downloads=process.env.SUTIFINANZAS_LIVE_DOWNLOADS||fs.mkdtempSync(path.join(os.tmpdir(),'sutifinanzas-live-'));
+async function edgeRows(){
+ const r=await fetch(env.SUPABASE_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:env.H005_TEST_EMAIL,password:env.H005_TEST_PASSWORD})});
+ assert(r.ok,'CONTROLLED_LOGIN_FAILED');const token=(await r.json()).access_token;
+ const e=await fetch(env.SUPABASE_URL+'/functions/v1/sutifinanzas',{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'PRINT_REPORTS'})});
+ assert.equal(e.status,200,'PRINT_REPORTS_'+e.status);return P.normalize(await e.json());
+}
+const summaryText=(report)=>`${P.statusLabel(report.status)} · Ejercicio ${report.year} · ${report.lines.length} ${report.lines.length===1?report.def.one:report.def.many} · ${P.money(report.total)}`;
+async function main(){
+ let browser;const report={status:'FAIL',target,version,checks:{},edgeActions:[],writes:0,pageErrors:[]};
+ try{
+  const rows=await edgeRows(),year=P.years(rows)[0];assert(year,'NO_YEAR');
+  browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+  const context=await browser.newContext({viewport:{width:1440,height:950},reducedMotion:'reduce',acceptDownloads:true}),page=await context.newPage();page.setDefaultTimeout(45000);
+  page.on('pageerror',e=>report.pageErrors.push(e.message));
+  page.on('request',r=>{const u=r.url();if(u.includes('/functions/v1/sutifinanzas')&&r.method()==='POST'){try{report.edgeActions.push(JSON.parse(r.postData()||'{}').action);}catch(_){report.edgeActions.push('?');}}
+   else if(['POST','PATCH','PUT','DELETE'].includes(r.method())&&u.includes('/rest/v1/')&&!u.includes('/rpc/'))report.writes++;});
+  await page.goto(target,{waitUntil:'domcontentloaded'});
+  const loaded=await page.evaluate(()=>document.querySelector('script[src*="app/bundle.js?v="]')?.getAttribute('src'));assert.equal(loaded,'app/bundle.js?v='+version,'VERSION_NOT_LIVE');report.checks.version='PASS';
+  await page.locator('input[type=email]').fill(env.H005_TEST_EMAIL);await page.locator('input[type=password]').fill(env.H005_TEST_PASSWORD);await page.locator('button[type=submit]').click();
+  await page.locator('[data-app-tab=admin]').waitFor();
+  for(let i=0;i<3;i++){try{await page.locator('[data-app-tab=admin]').click({timeout:5000});break;}catch(_){await page.keyboard.press('Escape');}}
+  await page.locator('[data-admin-module=sutifinanzas]').click();
+  const section=page.locator('section,div').filter({has:page.getByRole('heading',{name:'Reportes para imprimir',exact:true})}).last();
+  await page.getByRole('heading',{name:'Reportes para imprimir',exact:true}).waitFor();
+  await page.getByText('Ejercicio '+year,{exact:false}).first().waitFor();
+  report.checks.sectionVisible='PASS';
+  // Filters: four statuses, Aprobado selected; only years ≥ 2026 that exist in BP.
+  const seg=await page.locator('.sfp-seg button').evaluateAll(bs=>bs.map(b=>({t:b.innerText.trim(),p:b.getAttribute('aria-pressed')})));
+  assert.deepEqual(seg.map(s=>s.t),['Todos','Aprobado','Reembolso','Rechazado']);assert.equal(seg.find(s=>s.p==='true')?.t,'Aprobado');
+  const options=await page.locator('.sfp-field select option').evaluateAll(o=>o.map(x=>x.value||x.textContent.trim()));assert.deepEqual(options,P.years(rows));
+  report.checks.filters='PASS';report.years=options;
+  // Missing-year warning, summaries and notes match the Edge data for every status.
+  const missing=P.missingYear(rows);
+  if(missing.count){const warn=await page.locator('.sfp-warn').innerText();assert(warn.includes(`Hay ${missing.count} gastos sin año`)&&warn.includes(P.money(missing.amount)),'MISSING_YEAR_WARNING');}
+  report.checks.missingYearWarning=missing.count?'PASS':'NOT_APPLICABLE';
+  for(const s of ['Todos','Rechazado','Reembolso','Aprobado']){
+   const id=P.STATUSES.find(x=>x.label===s).id;await page.locator('.sfp-seg button',{hasText:s}).click();
+   for(const def of P.REPORTS){const r=P.build(rows,def,year,id);await page.getByText(r.lines.length?summaryText(r):'No hay gastos',{exact:false}).first().waitFor({timeout:15000});}
+  }
+  const cards=await page.locator('.sfp-card').count();assert.equal(cards,2);
+  const notes=await page.locator('.sfp-notes').allInnerTexts(),expected=P.notes(P.build(rows,P.REPORTS[0],year,'APROBADO'));
+  for(const n of expected)assert(notes.some(t=>t.includes(n)),'NOTE_MISSING');
+  report.checks.summariesAllStatuses='PASS';report.checks.notes='PASS';
+  // Existing pivot table and its export stay in place.
+  await page.getByRole('heading',{name:'Tabla dinámica del gasto'}).waitFor();assert(await page.getByRole('button',{name:'Exportar a Excel'}).isVisible());report.checks.pivotUnchanged='PASS';
+  // Combined Excel: same numbers as the model, letter landscape, one page wide.
+  const [dl]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Descargar ambos en un solo Excel'}).click()]);
+  assert.equal(dl.suggestedFilename(),P.fileName(P.REPORTS,year,'APROBADO'));const file=path.join(downloads,dl.suggestedFilename());await dl.saveAs(file);
+  const book=new ExcelJS.Workbook();await book.xlsx.load(fs.readFileSync(file));assert.deepEqual(book.worksheets.map(w=>w.name),P.REPORTS.map(d=>d.sheet));
+  for(const def of P.REPORTS){const ws=book.getWorksheet(def.sheet),r=P.build(rows,def,year,'APROBADO');
+   assert.equal(ws.pageSetup.paperSize,1);assert.equal(ws.pageSetup.orientation,'landscape');assert.equal(ws.pageSetup.fitToWidth,1);
+   let totalRow=null;ws.eachRow((row,i)=>{if(String(row.getCell(2).value||'').trim()==='Total anual'||String(row.getCell(1).value||'').trim()==='Total anual')totalRow=row;});assert(totalRow,'TOTAL_ROW_MISSING');
+   assert.equal(Math.round(totalRow.getCell(3).value*100),Math.round(r.total*100),'TOTAL_MISMATCH_'+def.id);
+   r.monthTotals.forEach((v,i)=>assert.equal(Math.round((Number(totalRow.getCell(4+i).value)||0)*100),Math.round(v*100),'MONTH_MISMATCH_'+def.id+'_'+i));
+  }
+  report.checks.combinedExcel='PASS';
+  // Phone width: no horizontal overflow.
+  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(400);
+  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);assert(overflow<=1,'OVERFLOW_390_'+overflow);report.checks.phone390='PASS';
+  assert.deepEqual(report.pageErrors,[]);assert.equal(report.writes,0);assert(report.edgeActions.every(a=>a==='LOAD'||a==='PRINT_REPORTS'));
+  report.edgeActions=[...new Set(report.edgeActions)];report.status='PASS';
+ }finally{if(browser)await browser.close();fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'browser-live.json'),JSON.stringify({at:new Date().toISOString(),...report},null,2)+'\n');console.log(JSON.stringify(report));}
+}
+main().catch(e=>{console.error(e.message);process.exitCode=1;});

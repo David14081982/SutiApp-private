@@ -1,6 +1,6 @@
 # Bitácora de agentes
 
-## H-SUTIFINANZAS-PRINT-REPORTS-001 — 2026-12-14 — PUBLISHING
+## H-SUTIFINANZAS-PRINT-REPORTS-001 — 2026-12-14 — PUBLISHED
 
 «Reportes para imprimir» en Admin › SUTIFINANZAS: «Gasto por Secretaría» (G/H) y «Gasto por Partida
 Presupuestal» (AR/AQ), igual que las QUERY del propietario. TOTAL GASTADO = SUM(O), un mes por
@@ -13,7 +13,10 @@ que falta en main). Sección nueva entre los indicadores y la tabla dinámica; l
 Excel no cambian. Datos reales: Aprobado 2026 en 21 secretarías y 36 partidas, Total anual y meses
 iguales al centavo a la QUERY. Pruebas: `test-sutifinanzas-print-reports.js`, `test-sutifinanzas.js` y
 `test-sutifinanzas-export.js` PASS; Excel 16: cada hoja mide 1 página carta; Chrome 1440/390 PASS.
-Autorizado por el propietario: Edge v21 → v22 con verificación en vivo PASS; frontend v2026121401.
+Publicado con autorización del propietario: Edge v21 → v22 (preflight, compile, deploy con relectura,
+verify), main bec9e67, Pages v2026121401. En vivo PASS (sólo lectura,
+`scripts/test-sutifinanzas-print-reports-live.js`): sección, filtros, aviso, resúmenes de los 4 estatus,
+Excel combinado igual al modelo, 390 px, 0 escrituras, 0 errores.
 [H-SUTIFINANZAS-PRINT-REPORTS-001](audits/H-SUTIFINANZAS-PRINT-REPORTS-001.md).
 
 ## H-DOCUMENT-SIGNER-REMOVAL-001 — 2026-12-08 — PUBLISHED

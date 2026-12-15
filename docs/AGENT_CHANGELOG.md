@@ -13,7 +13,8 @@ recovery; Edge nueva `savings-saver-removal`; bundle v2026121501. Réplica priva
 1440/390 11/11; regresión de Historial, Importar JC y versión PASS. ADR-125. Publicado con el «sí» del
 propietario («sí, publícalo») con `scripts/release-savings-saver-removal.js`: preflight, db-apply,
 db-verify, Edge v1 y edge-verify PASS, sin cambiar ningún dato ni eliminar a nadie; frontend
-v2026121501 en este commit.
+v2026121501 (main 6750f4d, Pages PASS). Verificación en vivo de sólo lectura PASS: botón y aviso en
+sutiapp.com, «Cancelar» cierra, 416 ahorradores y 0 eliminaciones.
 
 ## H-SUTIFINANZAS-PRINT-REPORTS-001 (ajuste) — 2026-12-14 — PUBLISHED
 

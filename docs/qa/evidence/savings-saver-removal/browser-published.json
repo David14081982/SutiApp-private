@@ -1,0 +1,16 @@
+{
+  "at": "2026-12-15T17:59:38.163Z",
+  "status": "PASS",
+  "base": "https://sutiapp.com/SutiApp.html",
+  "checks": [
+    "La página publicada carga la versión 2026121501",
+    "La ficha de la persona muestra «Eliminar de Ahorro» al final",
+    "El aviso dice nombre, folio y saldo, con «Cancelar» y «Sí, eliminar»",
+    "«Cancelar» cierra el aviso sin eliminar a nadie"
+  ],
+  "blocked": [],
+  "browserErrors": [],
+  "skippedBackgroundReads": 2,
+  "peopleListed": 416,
+  "detailMs": 288
+}

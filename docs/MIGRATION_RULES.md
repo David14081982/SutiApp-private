@@ -613,3 +613,27 @@ Applied 2026-12-08 with owner approval via `scripts/release-document-signer-remo
 edge-compile, db-apply, edge-deploy, db-verify, edge-verify; evidence in
 `docs/qa/evidence/document-signer-removal/release.json`). Rollback: revert the frontend, then
 `edge-rollback --confirm-rollback` and `db-recovery --confirm-recovery` (refused once a removal exists).
+
+## 20261215000100 - H-SAVINGS-SAVER-REMOVAL-001 - APPLIED / VERIFIED 2026-12-15
+
+Creates private schema `savings_removal_private` (`function_backup`, `steps`, `remove`, `restore`; no
+grants) and two public functions: `get_admin_savings_removal_context(uuid)` (SECURITY DEFINER,
+`authenticated`, requires `savings.read`) and `service_savings_saver_removal(...)` (SECURITY DEFINER,
+`service_role` only; checks the Auth session, the effective affiliate and the loan reading). Replaces
+the four history guards (`reject_savings_history_mutation`, `savings_review_immutable`,
+`savings_review_normalization_immutable`, `savings_refunds_private.immutable`) with the same body plus
+one first line that lets a DELETE through only inside the removal's own transaction; owner, ACL, OID
+and attributes are kept and the originals are saved in `function_backup`. Guarded: owner `postgres`,
+not installed, dependencies present, the four guard MD5s equal the reviewed baseline. No row changes.
+Tested on a private replica of production (`scripts/test-savings-saver-removal-replica.js`, all 416
+savers removed and restored byte for byte). Apply only with `scripts/release-savings-saver-removal.js`
+(preflight, db-apply, db-verify, edge-deploy, edge-verify) after the owner's approval. Recovery:
+`supabase/recovery/20261215000100_savings_saver_removal.sql` after reverting the frontend and
+`edge-rollback`; restores the four guards byte for byte and drops the functions, keeping the archive
+rows and `restore`. Both SQL files are `-text` in `.gitattributes`.
+Applied 2026-12-15 after the owner's approval («sí, publícalo»): preflight (guard baselines equal, 416
+participants, 40 tables fingerprinted, live loan reader equal to ours), db-apply in one transaction
+(data identical before/after, 8 definitions equal to the tested replica, guard OID/owner/ACL kept),
+db-verify (anonymous 401, unknown person NOT_FOUND, writer 403 for users, data unchanged), Edge
+`savings-saver-removal` v1 (verify_jwt, readback) and edge-verify (CORS, 401, 400, NOT_FOUND, loan
+sheet readable, data unchanged, 0 removals). Evidence: `docs/qa/evidence/savings-saver-removal/release.json`.

@@ -1,5 +1,13 @@
 # Fuentes de verdad
 
+## Eliminar de Ahorro — H-SAVINGS-SAVER-REMOVAL-001
+
+Sin fuente nueva. Quien no está en `savings_participants` no es ahorrador: al eliminarlo desaparece de
+todos los lectores de Ahorro (Resumen, Personas, Reporte JC y su Excel, Historial, RH, app del
+afiliado) porque sus filas ya no existen. Préstamo activo: «HISTORIAL P V2» en vivo (mismo lector que
+el retiro); la foto `loan_history_private.observations` no se usa. La copia en
+`savings_registration_removal_archive` es respaldo oculto, nunca fuente ni fallback.
+
 ## Importar en el Reporte JC — publicado 2026-12-08
 
 «Importar» no es una fuente nueva: cada monto del archivo se guarda como una captura de la tabla

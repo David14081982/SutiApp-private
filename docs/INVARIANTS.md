@@ -1,5 +1,17 @@
 # Invariantes
 
+## Eliminar de Ahorro — excepción autorizada, H-SAVINGS-SAVER-REMOVAL-001 (2026-12-15)
+
+- **INV-SAV-REMOVAL-1:** INV-176 (ledger append-only) admite una sola excepción: la eliminación completa
+  de una persona desde «Eliminar de Ahorro», en una transacción, con marcador local de esa transacción
+  y respaldo en `savings_registration_removal_archive`. Cualquier otro UPDATE o DELETE del historial de
+  Ahorro sigue rechazado.
+- **INV-SAV-REMOVAL-2:** No se elimina a quien tiene un préstamo AL CORRIENTE o SALDO ATRASADO en
+  «HISTORIAL P V2», ni cuando la hoja no se puede leer: sin lectura confirmada no hay eliminación.
+- **INV-SAV-REMOVAL-3:** Sólo se borran filas ligadas a la persona por id o por su Folio exacto; un Folio
+  vacío, repetido o con registros de otro Folio detiene todo (`SAVINGS_REMOVAL_IDENTITY_AMBIGUOUS`).
+  Afiliados y la cuenta de la SutiApp nunca se tocan.
+
 ## Número de empleado corregido — excepción autorizada y aplicada
 
 H-EMPLOYEE-NUMBER-CORRECTION-001 enmienda únicamente la reserva histórica

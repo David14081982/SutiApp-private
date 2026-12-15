@@ -102,7 +102,28 @@
  function QueryStatus({state,retry}){
   return state.loading?h(Loading):state.error?h('div',{role:'alert',className:'svp-error'},state.error,h(Btn,{onClick:retry},'Reintentar consulta')):null;
  }
- function InlinePerson({row,cache,revision,onSaved,onDirty,dirty,app,requestId,initialSection}){
+ // H-SAVINGS-SAVER-REMOVAL-001 (owner decision 2026-12-15): anyone with access to Ahorro, one confirmation,
+ // blocked by an active loan. The server checks the loans live and keeps a hidden backup of what it removes.
+ function removalMessage(e,name){const s=String(e&&e.message||'');
+  if(/ACTIVE_LOAN/.test(s)){const loans=(e.loans||[]).map(l=>'ID '+l.id+' · '+l.fund+' · '+(l.status==='SALDO ATRASADO'?'saldo atrasado':'al corriente')).join('; ');return 'No se puede eliminar: '+name+' tiene un préstamo activo'+(loans?' ('+loans+')':'')+'. Primero debe quedar liquidado.';}
+  if(/LOAN_STATUS_DATA_INCONSISTENCY/.test(s))return 'Los préstamos de este Folio no coinciden en la hoja de préstamos. No se eliminó nada; hay que revisarlos primero.';
+  if(/LOAN_VERIFICATION_UNAVAILABLE/.test(s))return 'No se pudo revisar si tiene préstamos activos, así que no se eliminó nada. Vuelve a intentar en unos minutos.';
+  return explain(e);}
+ function RemoveSaver({participantId,name,folio,balance,onRemoved}){
+  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');const lock=useRef(false);
+  async function remove(){if(lock.current)return;lock.current=true;setBusy(true);setError('');
+   try{const result=await window.SavingsPanelRepository.removeParticipant(participantId);setOpen(false);onRemoved('removed',{name,folio:result.folio||folio});}
+   catch(e){const s=String(e&&e.message||'');if(/REMOVAL_NOT_FOUND|REMOVAL_UNCONFIRMED/.test(s)){setOpen(false);onRemoved(/NOT_FOUND/.test(s)?'gone':'unconfirmed',{name,folio});}else setError(removalMessage(e,name));}
+   finally{lock.current=false;setBusy(false);}}
+  return h('div',{className:'svp-wide svp-remove'},
+   h(Btn,{tone:'danger',onClick:()=>{setError('');setOpen(true);}},'Eliminar de Ahorro'),
+   open&&h(Modal,{title:'Eliminar de Ahorro',busy,onClose:()=>setOpen(false)},h('div',{className:'svp-remove-confirm'},
+    h('p',null,'Se eliminará a ',h('b',null,name),', folio ',h('b',null,folio||'sin registro'),', de la base de ahorradores junto con su saldo',balance==null?null:h(React.Fragment,null,' de ',h('b',null,M(balance))),'.'),
+    h('p',null,'Dejará de aparecer en Ahorro, en el Reporte JC y en los totales. Seguirá siendo usuario de la SutiApp.'),
+    error&&h('p',{role:'alert',className:'svp-error'},error),
+    h('div',{className:'svp-actions'},h(Btn,{onClick:()=>setOpen(false),disabled:busy},'Cancelar'),h(Btn,{tone:'primary',onClick:remove,disabled:busy},busy?'Eliminando…':'Sí, eliminar')))));
+ }
+ function InlinePerson({row,cache,revision,onSaved,onDirty,dirty,app,requestId,initialSection,onRemoved}){
   const id=row.participant_id||row.id;
   const currentContext=window.SavingsPanelRepository.contextKey(),currentEpoch=window.SavingsPanelRepository.revision();
   const [state,reload]=useWorkspaceQuery(async signal=>{
@@ -158,7 +179,8 @@
      // original load values; captures live in Reporte JC. Hidden, not deleted. Scheduled amounts and receipts stay.
      h(RecordSection,{title:'Aportaciones, correcciones y proyección'},
       h(window.SavingsCertificationAdmin,{...financialProps,version:revision,app,onSaved:saved,sourceReview:SHOW_LEGACY_REVIEW})),
-     SHOW_LEGACY_REVIEW&&d.record_id&&h(RecordSection,{title:'Auditoría y antecedentes'},h(LegacyPersonAudit,{recordId:d.record_id,onSaved:saved,app})))));
+     SHOW_LEGACY_REVIEW&&d.record_id&&h(RecordSection,{title:'Auditoría y antecedentes'},h(LegacyPersonAudit,{recordId:d.record_id,onSaved:saved,app})),
+     onRemoved&&h(RemoveSaver,{participantId:id,name:row.nombre||p.nombre,folio:p.folio,balance:b?b.total:null,onRemoved}))));
  }
  function LegacyPersonAudit({recordId,onSaved,app}){
   const [state,reload]=useQuery(()=>window.SavingsPanelRepository.detail(recordId),[recordId]),[sheet,setSheet]=useState(null),[request,setRequest]=useState(null);
@@ -231,7 +253,7 @@
  function SavingsPanelAdmin({app,onBack,header,initialAffiliateId}){
   const [tab,setTab]=useState(initialAffiliateId?'personas':'resumen'),[search,setSearch]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('todos'),[offset,setOffset]=useState(0),[expanded,setExpanded]=useState(null);
   const [attention,setAttention]=useState('incidencias'),[program,setProgram]=useState('conciliacion'),[period,setPeriod]=useState(null),[revision,setRevision]=useState(0),[navigationError,setNavigationError]=useState(''),[requestNavigation,setRequestNavigation]=useState(null),[requestOnly,setRequestOnly]=useState(null);
-  const [focusRequest,setFocusRequest]=useState(null),[dirty,setDirty]=useState(false),[showAttentionPeople,setShowAttentionPeople]=useState(false);
+  const [focusRequest,setFocusRequest]=useState(null),[dirty,setDirty]=useState(false),[showAttentionPeople,setShowAttentionPeople]=useState(false),[removalNotice,setRemovalNotice]=useState('');
   const cache=useRef(new Map()),root=useRef(null),requestSequence=useRef(0);
   const [summary,reloadSummary]=useWorkspaceQuery(signal=>window.SavingsPanelRepository.summary({signal}),[revision]);
   const listing=tab==='personas'||tab==='atencion'&&attention==='incidencias'&&showAttentionPeople,listFilter=tab==='atencion'?'incidencias':filter;
@@ -239,10 +261,12 @@
   useEffect(()=>{if(search===query)return;const timer=setTimeout(()=>{setQuery(search);setOffset(0);},250);return()=>clearTimeout(timer);},[search,query]);
   useEffect(()=>()=>{requestSequence.current++;cache.current.clear();},[]);
   function mayLeave(){return !dirty||window.confirm('Hay una captura sin guardar. ¿Quieres cerrarla y continuar?');}
-  function changeTab(value){if(!mayLeave())return;setDirty(false);setExpanded(null);setFocusRequest(null);setTab(value);setOffset(0);setNavigationError('');}
-  function togglePerson(row){if(!mayLeave())return;setDirty(false);setFocusRequest(null);setExpanded(previous=>previous===(row.participant_id||row.id)?null:row.participant_id||row.id);}
-  function changeSearch(value){if(dirty&&!mayLeave())return;setDirty(false);setExpanded(null);setSearch(value);}
+  function changeTab(value){if(!mayLeave())return;setRemovalNotice('');setDirty(false);setExpanded(null);setFocusRequest(null);setTab(value);setOffset(0);setNavigationError('');}
+  function togglePerson(row){if(!mayLeave())return;setRemovalNotice('');setDirty(false);setFocusRequest(null);setExpanded(previous=>previous===(row.participant_id||row.id)?null:row.participant_id||row.id);}
+  function changeSearch(value){if(dirty&&!mayLeave())return;setRemovalNotice('');setDirty(false);setExpanded(null);setSearch(value);}
   function refresh(){cache.current.clear();setDirty(false);setRevision(value=>value+1);}
+  function removed(kind,person){setExpanded(null);setFocusRequest(null);refresh();
+   setRemovalNotice(kind==='removed'?'Se eliminó a '+person.name+' (folio '+person.folio+') de Ahorro.':kind==='gone'?'Esa persona ya no estaba en Ahorro. La lista se actualizó.':'No se pudo confirmar la eliminación de '+person.name+'. La lista se actualizó: si sigue apareciendo, vuelve a intentar.');}
   function reconcile(date){if(!mayLeave())return;setDirty(false);setExpanded(null);setPeriod(date||summary.data?.today||null);setProgram('conciliacion');setTab('programa');}
   async function revealFolio(folio,requestId){
    const seq=++requestSequence.current;setNavigationError('');
@@ -255,7 +279,7 @@
   useEffect(()=>{if(!initialAffiliateId)return;let active=true;window.SavingsPanelRepository.affiliate(initialAffiliateId).then(data=>{if(active&&data.folio)revealFolio(data.folio);}).catch(error=>{if(active)setNavigationError(explain(error));});return()=>{active=false;requestSequence.current++;};},[initialAffiliateId]);
   const heading=header||(({title,sub,onBack:back})=>h('header',{className:'svp-header'},h(Btn,{onClick:back,'aria-label':'Volver al administrador'},'‹'),h('div',null,h('h1',null,title),h('p',null,sub))));
   const d=summary.data,k=d?.kpis,rows=people.data?.rows||[],total=people.data?.total;
-  const extraCss='.svp-inline-detail{padding:16px 12px 20px;margin:0 3px 12px;border:1px solid var(--hairline-strong);border-top:0;border-radius:0 0 16px 16px;background:var(--surface-2)}.svp-person[aria-expanded=true]{border-radius:15px 15px 0 0!important;box-shadow:inset 0 0 0 1px var(--hairline-strong)!important}.svp-history-state{display:inline-block;padding:5px 9px;border-radius:999px;background:#E4F5EC;color:#0E6B41;font-size:12px;font-weight:800}.svp-history-state.is-pending{background:#FDF2DC;color:#805600}.svp-wide{grid-column:1/-1}.svp-inline-detail .svp-hero{box-shadow:none}.svp-compact-summary{margin-bottom:18px}.svp-body.is-wide{max-width:none}@container savings-panel (max-width:600px){.svp-inline-detail{padding:12px 8px}.svp-tabs[role=tablist]{flex-wrap:wrap}.svp .svp-tabs[role=tablist] button{flex:1 1 40%}}';
+  const extraCss='.svp-remove{display:flex;justify-content:flex-end}.svp-modal:has(.svp-remove-confirm){min-height:0}.svp-remove-confirm>p{margin:0 0 12px;line-height:1.45}.svp-btn.danger{background:#fce8ed;color:#99002d}.svp-inline-detail{padding:16px 12px 20px;margin:0 3px 12px;border:1px solid var(--hairline-strong);border-top:0;border-radius:0 0 16px 16px;background:var(--surface-2)}.svp-person[aria-expanded=true]{border-radius:15px 15px 0 0!important;box-shadow:inset 0 0 0 1px var(--hairline-strong)!important}.svp-history-state{display:inline-block;padding:5px 9px;border-radius:999px;background:#E4F5EC;color:#0E6B41;font-size:12px;font-weight:800}.svp-history-state.is-pending{background:#FDF2DC;color:#805600}.svp-wide{grid-column:1/-1}.svp-inline-detail .svp-hero{box-shadow:none}.svp-compact-summary{margin-bottom:18px}.svp-body.is-wide{max-width:none}@container savings-panel (max-width:600px){.svp-inline-detail{padding:12px 8px}.svp-tabs[role=tablist]{flex-wrap:wrap}.svp .svp-tabs[role=tablist] button{flex:1 1 40%}}';
   return h('div',{key:window.SavingsPanelRepository.contextKey(),className:'svp',ref:root},h('style',null,css+extraCss),
    heading({title:'Ahorro',sub:d?'Información al '+fmt(d.today):'Administración del programa',onBack:()=>{if(mayLeave())onBack();}}),
    // «Reporte JC» is read horizontally: its tab uses the full width of the module instead of the 1120px column.
@@ -284,9 +308,10 @@
      h('label',{className:'svp-search'},h(window.Icon,{name:'search',size:18}),h('input',{'aria-label':'Buscar por nombre o folio',placeholder:'Buscar por nombre o folio',value:search,onChange:event=>changeSearch(event.target.value)})),
      tab==='personas'&&h('div',{className:'svp-tabs','aria-label':'Filtros'},[['todos','Todos'],['ahorrando','Ahorrando'],['pausado','Sin aportación programada'],['baja','Dejó de ahorrar']].map(([value,label])=>h('button',{key:value,'aria-pressed':filter===value,onClick:()=>{if(!mayLeave())return;setDirty(false);setExpanded(null);setFilter(value);setOffset(0);}},label))),
      tab==='atencion'&&h('p',{className:'svp-note'},'No se incluyen ceros de antecedentes históricos. Una fecha pendiente requiere revisar por qué no se aplicó; no equivale a una falta de pago.'),
+     removalNotice&&h('p',{role:'status',className:'svp-note'},removalNotice),
      h(QueryStatus,{state:people,retry:reloadPeople}),people.data&&!people.loading&&!people.error&&h(React.Fragment,null,
       h('div',{className:'svp-totals'},h('span',null,total+' persona(s) en esta consulta'),rows.length>0&&h('span',null,(offset+1)+'–'+(offset+rows.length))),
-      !rows.length?h(Empty,{title:query?'Sin coincidencias':tab==='atencion'?'Sin incidencias para esta consulta':'Sin ahorradores para este filtro'}):h('div',{className:'svp-stack'},rows.map(row=>{const id=row.participant_id||row.id,isOpen=expanded===id;return h('div',{key:id},h(Row,{a:row,onOpen:()=>togglePerson(row),expanded:isOpen,controls:'savings-person-'+id}),row.identity_conflict&&h('p',{role:'alert',className:'svp-note warn'},'Identidad por resolver. El Folio no tiene una coincidencia única válida; sus movimientos no se asignan a otra persona.'),isOpen&&h(InlinePerson,{key:id,row,cache,revision,onSaved:refresh,onDirty:setDirty,dirty,app,requestId:focusRequest,initialSection:focusRequest?'requests':undefined}));})),
+      !rows.length?h(Empty,{title:query?'Sin coincidencias':tab==='atencion'?'Sin incidencias para esta consulta':'Sin ahorradores para este filtro'}):h('div',{className:'svp-stack'},rows.map(row=>{const id=row.participant_id||row.id,isOpen=expanded===id;return h('div',{key:id},h(Row,{a:row,onOpen:()=>togglePerson(row),expanded:isOpen,controls:'savings-person-'+id}),row.identity_conflict&&h('p',{role:'alert',className:'svp-note warn'},'Identidad por resolver. El Folio no tiene una coincidencia única válida; sus movimientos no se asignan a otra persona.'),isOpen&&h(InlinePerson,{key:id,row,cache,revision,onSaved:refresh,onDirty:setDirty,dirty,app,requestId:focusRequest,initialSection:focusRequest?'requests':undefined,onRemoved:removed}));})),
       h('div',{className:'svp-actions'},offset>0&&h(Btn,{onClick:()=>{if(!mayLeave())return;setDirty(false);setExpanded(null);setOffset(value=>Math.max(0,value-20));}},'Anteriores'),offset+rows.length<total&&h(Btn,{onClick:()=>{if(!mayLeave())return;setDirty(false);setExpanded(null);setOffset(value=>value+20);}},'Ver más personas')))),
     tab==='programa'&&h(React.Fragment,null,h(Titulo,{sub:'Reglas, operaciones por periodo y consulta de antecedentes.'},'Programa'),
      h('label',{className:'svp-field'},'Operación del programa',h('select',{value:program,onChange:event=>{if(mayLeave()){setDirty(false);setProgram(event.target.value);}}},programViews.map(([value,label])=>h('option',{key:value,value},label)))),

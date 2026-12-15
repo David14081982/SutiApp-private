@@ -1,5 +1,15 @@
 # Gobierno de datos
 
+## Eliminar de Ahorro — H-SAVINGS-SAVER-REMOVAL-001
+
+«Eliminar de Ahorro» borra a una persona del programa con todo su saldo (decisión del propietario,
+2026-12-15). Respaldo: una fila por eliminación en `savings_registration_removal_archive` (privada,
+inmutable, RLS forzada, sin grants API) con cada fila borrada, el saldo, la lectura de préstamos que
+lo permitió, el actor y la hora; los contextos de documentos de sus solicitudes quedan archivados, no
+borrados. No hay pantalla para restaurar: `savings_removal_private.restore(archive_id)` a mano, que
+rechaza si la persona o su Folio ya existen otra vez. Nunca borra Afiliados, la cuenta de la SutiApp,
+documentos de Afiliados ni las hojas de Google originales.
+
 ## Ahorro sin proyecci?n ? H-SAVINGS-P1-DATA-CERTIFICATION-CLOSURE-001
 
 La autorizaci?n OWNER posterior permite eliminar s?lo registros de Ahorro que jam?s

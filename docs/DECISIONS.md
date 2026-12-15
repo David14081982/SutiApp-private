@@ -1,5 +1,36 @@
 # Registro de decisiones arquitectónicas
 
+## H-SAVINGS-SAVER-REMOVAL-001 — Eliminar de Ahorro, 2026-12-15 (ADR-125)
+
+El propietario hizo pruebas de Ahorro con usuarios reales de la SutiApp que no son ahorradores y los
+dejó correr para ver crecer el saldo. Pide un botón que los quite de la base de ahorradores junto con
+su saldo, sin que vuelvan a salir en el Reporte JC: «simplemente eliminarse de ahorradores y ya».
+Decisiones (2026-12-15): (1) cualquier persona con acceso a la pantalla Ahorro puede eliminar
+(`savings.read`); (2) se guarda una copia de respaldo oculta; (3) basta con un «Sí, eliminar»; (4) si
+la persona tiene un préstamo activo, no se elimina.
+
+Es una excepción autorizada al ledger append-only (INV-176) y a la regla de no borrar historia: no
+corrige inconsistencias, retira a una persona completa por decisión del propietario. El borrado ocurre
+en una sola transacción (`savings_removal_private.remove`) que recorre 38 pasos de hijos a padres y
+borra sólo filas ligadas a la persona por id o por su Folio exacto (cuenta, inscripciones, movimientos,
+solicitudes, planes, recibos, beneficiarios, capturas y retiros del Reporte JC, bitácora y sus filas de
+las hojas de Google importadas). Los cuatro guardias de historia siguen rechazando todo UPDATE y todo
+DELETE salvo un DELETE dentro de esa transacción (marcador local `savings_removal.txid` =
+`txid_current()`). La copia de respaldo es una fila de `savings_registration_removal_archive` (la del
+retiro del 2026-09-21; los lectores históricos ya la cuentan) con cada fila borrada y los contextos de
+documentos archivados; `savings_removal_private.restore(archive_id)` la devuelve a mano, byte por byte.
+Afiliados, la cuenta de la SutiApp y los documentos de Afiliados no se tocan; la persona puede volver a
+«Unirme».
+
+Préstamo activo: la autoridad es «HISTORIAL P V2», leída en vivo por la Edge `savings-saver-removal`
+con el mismo lector que el retiro (`loan-status.js`, copia idéntica). AL CORRIENTE o SALDO ATRASADO en
+cualquiera de sus Folios bloquea; si la hoja no se puede leer o sus datos no cuadran, tampoco se
+elimina. El servidor (`service_savings_saver_removal`, sólo `service_role`) vuelve a validar la lectura
+(reciente, de exactamente sus Folios, estados conocidos). El botón vive al final de la ficha de la
+persona en Personas/Atención; el aviso dice nombre, folio y saldo. Rollback:
+`supabase/recovery/20261215000100_savings_saver_removal.sql` (restaura los guardias byte por byte y
+retira las funciones; conserva respaldos y `restore`) tras revertir frontend y Edge.
+
 ## H-DOCUMENT-SIGNER-REMOVAL-001 — Eliminar firmantes, 2026-12-08 (ADR-124)
 
 El propietario pide eliminar firmantes en Admin › Documentos y Firmas y que dejen de aparecer en los

@@ -1,5 +1,20 @@
 # Bitácora de agentes
 
+## H-SAVINGS-SAVER-REMOVAL-001 — 2026-12-15 — PUBLISHED
+
+«Eliminar de Ahorro» al final de la ficha de la persona en Admin › Ahorro (Personas/Atención): aviso
+con nombre, folio y saldo, «Cancelar» / «Sí, eliminar». Borra a la persona del programa con todo su
+saldo y sus filas (también las importadas de Google), así que deja de salir en Ahorro, el Reporte JC y
+los totales; sigue en Afiliados y puede volver a «Unirme». Decisiones del propietario: cualquiera con
+acceso a Ahorro, respaldo oculto, un solo «Sí», bloqueo con préstamo activo (lectura en vivo de
+«HISTORIAL P V2» con el lector del retiro). Migración `20261215000100_savings_saver_removal` con
+recovery; Edge nueva `savings-saver-removal`; bundle v2026121501. Réplica privada de producción PASS
+9/9 (416 personas eliminadas y restauradas byte por byte), Edge sin red 29/29, navegador sintético
+1440/390 11/11; regresión de Historial, Importar JC y versión PASS. ADR-125. Publicado con el «sí» del
+propietario («sí, publícalo») con `scripts/release-savings-saver-removal.js`: preflight, db-apply,
+db-verify, Edge v1 y edge-verify PASS, sin cambiar ningún dato ni eliminar a nadie; frontend
+v2026121501 en este commit.
+
 ## H-SUTIFINANZAS-PRINT-REPORTS-001 (ajuste) — 2026-12-14 — PUBLISHED
 
 Reportes para imprimir: las dos tablas muestran todas las secretarías y partidas en pantalla (sin «+ N

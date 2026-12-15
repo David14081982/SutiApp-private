@@ -1229,6 +1229,25 @@
       }
     },
     {
+      "type": "edge_function",
+      "name": "savings-saver-removal",
+      "file": "supabase/functions/savings-saver-removal/index.ts",
+      "domain": "finance",
+      "aliases": [
+        "Eliminar de Ahorro",
+        "Eliminar ahorrador",
+        "Baja definitiva de ahorrador"
+      ],
+      "properties": {
+        "status": "IMPLEMENTED",
+        "evidence": "docs/audits/H-SAVINGS-SAVER-REMOVAL-001.md",
+        "permission": "savings.read (owner decision 2026-12-15: anyone with access to Ahorro)",
+        "authority": "HISTORIAL P V2 read live with the withdrawal reader (byte-identical loan-status.js); AL CORRIENTE or SALDO ATRASADO blocks; unreadable sheet blocks",
+        "writer": "public.service_savings_saver_removal (service_role only) -> savings_removal_private.remove: one transaction, children first, hidden backup in public.savings_registration_removal_archive",
+        "restore": "savings_removal_private.restore(archive_id), manual SQL only"
+      }
+    },
+    {
       "type": "external_legacy_source",
       "name": "Google HISTORIAL P V2",
       "file": "supabase/functions/savings-settlement/loan-status.js",
@@ -1273,12 +1292,14 @@
         "Ahorradores",
         "Retiros y cambios",
         "Historial de retiros",
-        "Historial Ahorro"
+        "Historial Ahorro",
+        "Eliminar de Ahorro"
       ],
       "properties": {
         "entry": "SavingsAdminModule existing administrative route",
         "publication": "PRIVATE installed; explicit readiness-checked publication coordinates Savings, Home and Finance after physical acceptance",
-        "withdrawal_history": "Additive Historial tab uses WithdrawalHistory with its paginated readonly repository; existing InlinePerson and exact request documents reused"
+        "withdrawal_history": "Additive Historial tab uses WithdrawalHistory with its paginated readonly repository; existing InlinePerson and exact request documents reused",
+        "saver_removal": "H-SAVINGS-SAVER-REMOVAL-001: «Eliminar de Ahorro» at the end of the person detail (Personas/Atención list only); one confirmation; savings.read; blocked by an active loan"
       }
     },
     {
@@ -2323,6 +2344,27 @@
       "to_type": "edge_function",
       "to": "savings-settlement",
       "type": "CALLS"
+    },
+    {
+      "from_type": "repository",
+      "from": "SavingsPanelRepository",
+      "to_type": "edge_function",
+      "to": "savings-saver-removal",
+      "type": "CALLS"
+    },
+    {
+      "from_type": "edge_function",
+      "from": "savings-saver-removal",
+      "to_type": "external_legacy_source",
+      "to": "Google HISTORIAL P V2",
+      "type": "READS"
+    },
+    {
+      "from_type": "edge_function",
+      "from": "savings-saver-removal",
+      "to_type": "table",
+      "to": "public.savings_registration_removal_archive",
+      "type": "WRITES"
     },
     {
       "from_type": "edge_function",

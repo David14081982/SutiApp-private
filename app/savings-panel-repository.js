@@ -33,6 +33,16 @@
   if(error){let body;try{body=await error.context.clone().json();}catch(_){}throw Error(body&&body.error||'SAVINGS_LOAN_VERIFICATION_UNAVAILABLE');}
   if(!data||data.error||!data.data)throw Error(data&&data.error||'SAVINGS_LOAN_VERIFICATION_UNAVAILABLE');return data.data;
  }
+ // H-SAVINGS-SAVER-REMOVAL-001: the Edge function checks the loans live and removes in one transaction.
+ // An unreadable reply is reported as unconfirmed: the removal may have happened, the list is reloaded.
+ async function removeParticipant(participantId){
+  const context=contextKey();invalidate();
+  let result;try{result=await window.SutiSupabase.getClient().functions.invoke('savings-saver-removal',{body:{participant_id:participantId}});}finally{invalidate();}
+  if(context!==contextKey())throw Error('SAVINGS_CONTEXT_CHANGED');
+  const {data,error}=result;
+  if(error){let body;try{body=await error.context.clone().json();}catch(_){}throw Object.assign(Error(body&&body.error||'SAVINGS_REMOVAL_UNCONFIRMED'),{loans:Array.isArray(body&&body.loans)?body.loans:[]});}
+  if(!data||data.error||!data.data||data.data.removed!==true)throw Error(data&&data.error||'SAVINGS_REMOVAL_UNCONFIRMED');return data.data;
+ }
  window.SavingsPanelRepository=Object.freeze({
   contextKey,revision:()=>revision,invalidate,
   summary:(options={})=>workspace('get_admin_savings_workspace_summary',{},options.signal),
@@ -62,6 +72,7 @@
   operation:c=>c.command.kind==='SETTLE'?settlement('SETTLE',c.command.request_id,c.command,c.key):rpc('admin_save_savings_operation',{p_command:c.command,p_client_action_id:c.key}),
   checkWithdrawal:id=>settlement('PREVIEW',id),
   authorizeWithdrawal:c=>settlement('OVERRIDE',c.requestId,c.command,c.key),
+  removeParticipant,
   revokeException:c=>rpc('admin_revoke_savings_exception',{p_event_id:c.eventId,p_reason:c.reason,p_key:c.key}),
   authorizeYieldOverride:c=>rpc('admin_authorize_savings_yield_override',{p_period_id:c.periodId,p_participant_id:c.participantId||null,p_reason:c.reason,p_justification:c.justification,p_confirmed:c.confirmed===true,p_key:c.key}),
   report:c=>rpc('get_admin_savings_period_report',{p_from:c.from,p_to:c.to}),

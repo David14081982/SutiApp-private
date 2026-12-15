@@ -70714,6 +70714,16 @@ Object.assign(window, {
   if(error){let body;try{body=await error.context.clone().json();}catch(_){}throw Error(body&&body.error||'SAVINGS_LOAN_VERIFICATION_UNAVAILABLE');}
   if(!data||data.error||!data.data)throw Error(data&&data.error||'SAVINGS_LOAN_VERIFICATION_UNAVAILABLE');return data.data;
  }
+ // H-SAVINGS-SAVER-REMOVAL-001: the Edge function checks the loans live and removes in one transaction.
+ // An unreadable reply is reported as unconfirmed: the removal may have happened, the list is reloaded.
+ async function removeParticipant(participantId){
+  const context=contextKey();invalidate();
+  let result;try{result=await window.SutiSupabase.getClient().functions.invoke('savings-saver-removal',{body:{participant_id:participantId}});}finally{invalidate();}
+  if(context!==contextKey())throw Error('SAVINGS_CONTEXT_CHANGED');
+  const {data,error}=result;
+  if(error){let body;try{body=await error.context.clone().json();}catch(_){}throw Object.assign(Error(body&&body.error||'SAVINGS_REMOVAL_UNCONFIRMED'),{loans:Array.isArray(body&&body.loans)?body.loans:[]});}
+  if(!data||data.error||!data.data||data.data.removed!==true)throw Error(data&&data.error||'SAVINGS_REMOVAL_UNCONFIRMED');return data.data;
+ }
  window.SavingsPanelRepository=Object.freeze({
   contextKey,revision:()=>revision,invalidate,
   summary:(options={})=>workspace('get_admin_savings_workspace_summary',{},options.signal),
@@ -70743,6 +70753,7 @@ Object.assign(window, {
   operation:c=>c.command.kind==='SETTLE'?settlement('SETTLE',c.command.request_id,c.command,c.key):rpc('admin_save_savings_operation',{p_command:c.command,p_client_action_id:c.key}),
   checkWithdrawal:id=>settlement('PREVIEW',id),
   authorizeWithdrawal:c=>settlement('OVERRIDE',c.requestId,c.command,c.key),
+  removeParticipant,
   revokeException:c=>rpc('admin_revoke_savings_exception',{p_event_id:c.eventId,p_reason:c.reason,p_key:c.key}),
   authorizeYieldOverride:c=>rpc('admin_authorize_savings_yield_override',{p_period_id:c.periodId,p_participant_id:c.participantId||null,p_reason:c.reason,p_justification:c.justification,p_confirmed:c.confirmed===true,p_key:c.key}),
   report:c=>rpc('get_admin_savings_period_report',{p_from:c.from,p_to:c.to}),
@@ -76941,6 +76952,83 @@ Object.assign(window, {
       onClick: retry
     }, 'Reintentar consulta')) : null;
   }
+  // H-SAVINGS-SAVER-REMOVAL-001 (owner decision 2026-12-15): anyone with access to Ahorro, one confirmation,
+  // blocked by an active loan. The server checks the loans live and keeps a hidden backup of what it removes.
+  function removalMessage(e, name) {
+    const s = String(e && e.message || '');
+    if (/ACTIVE_LOAN/.test(s)) {
+      const loans = (e.loans || []).map(l => 'ID ' + l.id + ' · ' + l.fund + ' · ' + (l.status === 'SALDO ATRASADO' ? 'saldo atrasado' : 'al corriente')).join('; ');
+      return 'No se puede eliminar: ' + name + ' tiene un préstamo activo' + (loans ? ' (' + loans + ')' : '') + '. Primero debe quedar liquidado.';
+    }
+    if (/LOAN_STATUS_DATA_INCONSISTENCY/.test(s)) return 'Los préstamos de este Folio no coinciden en la hoja de préstamos. No se eliminó nada; hay que revisarlos primero.';
+    if (/LOAN_VERIFICATION_UNAVAILABLE/.test(s)) return 'No se pudo revisar si tiene préstamos activos, así que no se eliminó nada. Vuelve a intentar en unos minutos.';
+    return explain(e);
+  }
+  function RemoveSaver({
+    participantId,
+    name,
+    folio,
+    balance,
+    onRemoved
+  }) {
+    const [open, setOpen] = useState(false),
+      [busy, setBusy] = useState(false),
+      [error, setError] = useState('');
+    const lock = useRef(false);
+    async function remove() {
+      if (lock.current) return;
+      lock.current = true;
+      setBusy(true);
+      setError('');
+      try {
+        const result = await window.SavingsPanelRepository.removeParticipant(participantId);
+        setOpen(false);
+        onRemoved('removed', {
+          name,
+          folio: result.folio || folio
+        });
+      } catch (e) {
+        const s = String(e && e.message || '');
+        if (/REMOVAL_NOT_FOUND|REMOVAL_UNCONFIRMED/.test(s)) {
+          setOpen(false);
+          onRemoved(/NOT_FOUND/.test(s) ? 'gone' : 'unconfirmed', {
+            name,
+            folio
+          });
+        } else setError(removalMessage(e, name));
+      } finally {
+        lock.current = false;
+        setBusy(false);
+      }
+    }
+    return h('div', {
+      className: 'svp-wide svp-remove'
+    }, h(Btn, {
+      tone: 'danger',
+      onClick: () => {
+        setError('');
+        setOpen(true);
+      }
+    }, 'Eliminar de Ahorro'), open && h(Modal, {
+      title: 'Eliminar de Ahorro',
+      busy,
+      onClose: () => setOpen(false)
+    }, h('div', {
+      className: 'svp-remove-confirm'
+    }, h('p', null, 'Se eliminará a ', h('b', null, name), ', folio ', h('b', null, folio || 'sin registro'), ', de la base de ahorradores junto con su saldo', balance == null ? null : h(React.Fragment, null, ' de ', h('b', null, M(balance))), '.'), h('p', null, 'Dejará de aparecer en Ahorro, en el Reporte JC y en los totales. Seguirá siendo usuario de la SutiApp.'), error && h('p', {
+      role: 'alert',
+      className: 'svp-error'
+    }, error), h('div', {
+      className: 'svp-actions'
+    }, h(Btn, {
+      onClick: () => setOpen(false),
+      disabled: busy
+    }, 'Cancelar'), h(Btn, {
+      tone: 'primary',
+      onClick: remove,
+      disabled: busy
+    }, busy ? 'Eliminando…' : 'Sí, eliminar')))));
+  }
   function InlinePerson({
     row,
     cache,
@@ -76950,7 +77038,8 @@ Object.assign(window, {
     dirty,
     app,
     requestId,
-    initialSection
+    initialSection,
+    onRemoved
   }) {
     const id = row.participant_id || row.id;
     const currentContext = window.SavingsPanelRepository.contextKey(),
@@ -77160,7 +77249,13 @@ Object.assign(window, {
       recordId: d.record_id,
       onSaved: saved,
       app
-    })))));
+    })), onRemoved && h(RemoveSaver, {
+      participantId: id,
+      name: row.nombre || p.nombre,
+      folio: p.folio,
+      balance: b ? b.total : null,
+      onRemoved
+    }))));
   }
   function LegacyPersonAudit({
     recordId,
@@ -77586,7 +77681,8 @@ Object.assign(window, {
       [requestOnly, setRequestOnly] = useState(null);
     const [focusRequest, setFocusRequest] = useState(null),
       [dirty, setDirty] = useState(false),
-      [showAttentionPeople, setShowAttentionPeople] = useState(false);
+      [showAttentionPeople, setShowAttentionPeople] = useState(false),
+      [removalNotice, setRemovalNotice] = useState('');
     const cache = useRef(new Map()),
       root = useRef(null),
       requestSequence = useRef(0);
@@ -77619,6 +77715,7 @@ Object.assign(window, {
     }
     function changeTab(value) {
       if (!mayLeave()) return;
+      setRemovalNotice('');
       setDirty(false);
       setExpanded(null);
       setFocusRequest(null);
@@ -77628,12 +77725,14 @@ Object.assign(window, {
     }
     function togglePerson(row) {
       if (!mayLeave()) return;
+      setRemovalNotice('');
       setDirty(false);
       setFocusRequest(null);
       setExpanded(previous => previous === (row.participant_id || row.id) ? null : row.participant_id || row.id);
     }
     function changeSearch(value) {
       if (dirty && !mayLeave()) return;
+      setRemovalNotice('');
       setDirty(false);
       setExpanded(null);
       setSearch(value);
@@ -77642,6 +77741,12 @@ Object.assign(window, {
       cache.current.clear();
       setDirty(false);
       setRevision(value => value + 1);
+    }
+    function removed(kind, person) {
+      setExpanded(null);
+      setFocusRequest(null);
+      refresh();
+      setRemovalNotice(kind === 'removed' ? 'Se eliminó a ' + person.name + ' (folio ' + person.folio + ') de Ahorro.' : kind === 'gone' ? 'Esa persona ya no estaba en Ahorro. La lista se actualizó.' : 'No se pudo confirmar la eliminación de ' + person.name + '. La lista se actualizó: si sigue apareciendo, vuelve a intentar.');
     }
     function reconcile(date) {
       if (!mayLeave()) return;
@@ -77710,7 +77815,7 @@ Object.assign(window, {
       k = d?.kpis,
       rows = people.data?.rows || [],
       total = people.data?.total;
-    const extraCss = '.svp-inline-detail{padding:16px 12px 20px;margin:0 3px 12px;border:1px solid var(--hairline-strong);border-top:0;border-radius:0 0 16px 16px;background:var(--surface-2)}.svp-person[aria-expanded=true]{border-radius:15px 15px 0 0!important;box-shadow:inset 0 0 0 1px var(--hairline-strong)!important}.svp-history-state{display:inline-block;padding:5px 9px;border-radius:999px;background:#E4F5EC;color:#0E6B41;font-size:12px;font-weight:800}.svp-history-state.is-pending{background:#FDF2DC;color:#805600}.svp-wide{grid-column:1/-1}.svp-inline-detail .svp-hero{box-shadow:none}.svp-compact-summary{margin-bottom:18px}.svp-body.is-wide{max-width:none}@container savings-panel (max-width:600px){.svp-inline-detail{padding:12px 8px}.svp-tabs[role=tablist]{flex-wrap:wrap}.svp .svp-tabs[role=tablist] button{flex:1 1 40%}}';
+    const extraCss = '.svp-remove{display:flex;justify-content:flex-end}.svp-modal:has(.svp-remove-confirm){min-height:0}.svp-remove-confirm>p{margin:0 0 12px;line-height:1.45}.svp-btn.danger{background:#fce8ed;color:#99002d}.svp-inline-detail{padding:16px 12px 20px;margin:0 3px 12px;border:1px solid var(--hairline-strong);border-top:0;border-radius:0 0 16px 16px;background:var(--surface-2)}.svp-person[aria-expanded=true]{border-radius:15px 15px 0 0!important;box-shadow:inset 0 0 0 1px var(--hairline-strong)!important}.svp-history-state{display:inline-block;padding:5px 9px;border-radius:999px;background:#E4F5EC;color:#0E6B41;font-size:12px;font-weight:800}.svp-history-state.is-pending{background:#FDF2DC;color:#805600}.svp-wide{grid-column:1/-1}.svp-inline-detail .svp-hero{box-shadow:none}.svp-compact-summary{margin-bottom:18px}.svp-body.is-wide{max-width:none}@container savings-panel (max-width:600px){.svp-inline-detail{padding:12px 8px}.svp-tabs[role=tablist]{flex-wrap:wrap}.svp .svp-tabs[role=tablist] button{flex:1 1 40%}}';
     return h('div', {
       key: window.SavingsPanelRepository.contextKey(),
       className: 'svp',
@@ -77872,7 +77977,10 @@ Object.assign(window, {
       }
     }, label))), tab === 'atencion' && h('p', {
       className: 'svp-note'
-    }, 'No se incluyen ceros de antecedentes históricos. Una fecha pendiente requiere revisar por qué no se aplicó; no equivale a una falta de pago.'), h(QueryStatus, {
+    }, 'No se incluyen ceros de antecedentes históricos. Una fecha pendiente requiere revisar por qué no se aplicó; no equivale a una falta de pago.'), removalNotice && h('p', {
+      role: 'status',
+      className: 'svp-note'
+    }, removalNotice), h(QueryStatus, {
       state: people,
       retry: reloadPeople
     }), people.data && !people.loading && !people.error && h(React.Fragment, null, h('div', {
@@ -77904,7 +78012,8 @@ Object.assign(window, {
         dirty,
         app,
         requestId: focusRequest,
-        initialSection: focusRequest ? 'requests' : undefined
+        initialSection: focusRequest ? 'requests' : undefined,
+        onRemoved: removed
       }));
     })), h('div', {
       className: 'svp-actions'

@@ -1,0 +1,81 @@
+{
+  "preflight": {
+    "at": "2026-12-15T17:55:53.750Z",
+    "status": "PASS",
+    "migrationSha256": "deb5e027d069c8ada03ba4c74479774b53099a18ae26ea1cfa2f756733ea0a3a",
+    "recoverySha256": "c3e2855172fba0ae6ff0337dd56902f6487797d453ca21ec30027e082c16b6f3",
+    "testedOnReplica": "2026-12-15T17:49:54.562Z",
+    "guardBaselinesMatch": true,
+    "guards": {
+      "public.reject_savings_history_mutation()": {
+        "md5": "dba0110aca964829443d7521ace08e05",
+        "acl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+      },
+      "public.savings_review_immutable()": {
+        "md5": "3f2dcd7d91983d7d7326604b20a96c41",
+        "acl": "{postgres=X/postgres}"
+      },
+      "public.savings_review_normalization_immutable()": {
+        "md5": "31678c92d4070cc979cbc52418e6f536",
+        "acl": "{postgres=X/postgres}"
+      },
+      "savings_refunds_private.immutable()": {
+        "md5": "ff93c1b461b9674b12be398b3619f9f8",
+        "acl": "{postgres=X/postgres}"
+      }
+    },
+    "participants": 416,
+    "tables": 40,
+    "rows": 54733,
+    "edgeNameFree": true,
+    "liveLoanReaderEqual": true
+  },
+  "db-apply": {
+    "at": "2026-12-15T17:56:04.882Z",
+    "status": "PASS",
+    "migrationSha256": "deb5e027d069c8ada03ba4c74479774b53099a18ae26ea1cfa2f756733ea0a3a",
+    "dataUnchangedInTransaction": true,
+    "tables": 40,
+    "appliedDefinitionsMatchTestedReplica": 8,
+    "guardOidOwnerAclPreserved": true
+  },
+  "db-verify": {
+    "at": "2026-12-15T17:56:12.142Z",
+    "status": "PASS",
+    "definitionsMatchReplica": 8,
+    "grants": "context: authenticated only; writer: service_role only; remove/restore: nobody",
+    "anonymousContextStatus": 401,
+    "controlledAdminUnknownPerson": "SAVINGS_REMOVAL_NOT_FOUND",
+    "writerFromUserStatus": 403,
+    "dataUnchanged": true,
+    "writes": 0
+  },
+  "edge-deploy": {
+    "at": "2026-12-15T17:56:20.641Z",
+    "status": "PASS",
+    "version": 1,
+    "verifyJwt": true,
+    "files": [
+      "index.ts",
+      "loan-status.js"
+    ],
+    "sourcesSha256": "259072f70450db1886d98395e79893f55f39544817136a065e8c0b6d96c9ffff",
+    "readbackVerified": true,
+    "secretChanges": 0
+  },
+  "edge-verify": {
+    "at": "2026-12-15T17:56:37.639Z",
+    "status": "PASS",
+    "corsAllowOrigin": "https://sutiapp.com",
+    "anonymousStatus": 401,
+    "invalidBody": "SAVINGS_COMMAND_INVALID",
+    "unknownPerson": "SAVINGS_REMOVAL_NOT_FOUND",
+    "loanSource": {
+      "status": "PASS",
+      "scannedRows": 22306,
+      "readOnly": true
+    },
+    "dataUnchanged": true,
+    "removals": 0
+  }
+}

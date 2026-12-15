@@ -1,0 +1,117 @@
+{
+ "hito": "H-SAVINGS-SAVER-REMOVAL-001",
+ "started_at": "2026-12-15T17:43:42.014Z",
+ "data": "PRIVATE_REPLICA_OF_PRODUCTION",
+ "sources": {
+  "supabase/migrations/20261215000100_savings_saver_removal.sql": "deb5e027d069c8ada03ba4c74479774b53099a18ae26ea1cfa2f756733ea0a3a",
+  "supabase/recovery/20261215000100_savings_saver_removal.sql": "c3e2855172fba0ae6ff0337dd56902f6487797d453ca21ec30027e082c16b6f3"
+ },
+ "replica": {
+  "participants": 416,
+  "transactions": 2954,
+  "review_records": 1425,
+  "archive_rows": 2
+ },
+ "subjects": [
+  {
+   "kind": "app_created",
+   "removal_ms": 121,
+   "document_contexts_archived": 3,
+   "jc_withdrawals_removed": 1,
+   "join_before": "REASON:ALREADY_SAVING",
+   "join_again": "CAN_JOIN",
+   "restore_ms": 100,
+   "rows_removed": 95,
+   "tables_touched": 14,
+   "balance_sign": 1
+  },
+  {
+   "kind": "imported_with_google_withdrawals",
+   "removal_ms": 306,
+   "document_contexts_archived": 0,
+   "jc_withdrawals_removed": 1,
+   "join_before": "REASON:ALREADY_SAVING",
+   "join_again": "CAN_JOIN",
+   "restore_ms": 165,
+   "rows_removed": 169,
+   "tables_touched": 15,
+   "balance_sign": 1
+  },
+  {
+   "kind": "request_with_document_context",
+   "removal_ms": 46,
+   "document_contexts_archived": 1,
+   "jc_withdrawals_removed": 0,
+   "join_before": "REASON:ALREADY_SAVING",
+   "join_again": "CAN_JOIN",
+   "restore_ms": 55,
+   "rows_removed": 10,
+   "tables_touched": 8,
+   "balance_sign": 1
+  }
+ ],
+ "checks": [
+  {
+   "name": "migration changes no view and no row",
+   "ms": 20412
+  },
+  {
+   "name": "history guards keep rejecting every change outside a removal",
+   "ms": 48
+  },
+  {
+   "name": "permissions: only Ahorro admins read the context; only the service writes",
+   "ms": 51
+  },
+  {
+   "name": "loan rule: an active loan, a stale or foreign reading blocks without changing anything",
+   "ms": 8298
+  },
+  {
+   "name": "removal · app_created",
+   "ms": 68020
+  },
+  {
+   "name": "removal · imported_with_google_withdrawals",
+   "ms": 70686
+  },
+  {
+   "name": "removal · request_with_document_context",
+   "ms": 60675
+  },
+  {
+   "name": "every saver in production can be removed, and all come back byte for byte",
+   "ms": 119370
+  },
+  {
+   "name": "recovery of the release restores the four guards byte for byte",
+   "ms": 15
+  }
+ ],
+ "timings": {
+  "open_ms": 2604,
+  "readers_ms": 22166,
+  "migration_ms": 96,
+  "remove_all_ms": 46241,
+  "restore_all_ms": 68210
+ },
+ "applied_md5": {
+  "public.reject_savings_history_mutation()": "6e5b5e3634a089e6a657aa00514bf9e6",
+  "public.savings_review_immutable()": "4b810a252967ddcedefc825587c5dc26",
+  "public.savings_review_normalization_immutable()": "34e342a86026cfcbe34bc64612a4e2cd",
+  "savings_refunds_private.immutable()": "971b51c80155feec7a7495b278d580ff",
+  "public.get_admin_savings_removal_context(uuid)": "caf4ae059fcf5d91faf3385c284277bf",
+  "public.service_savings_saver_removal(uuid,uuid,uuid,uuid,jsonb)": "9ad3eb7d136885c62d52ebbf18961bbc",
+  "savings_removal_private.remove(uuid,uuid,jsonb)": "ce20950f84df9408e3e84d5c6a79a522",
+  "savings_removal_private.restore(uuid)": "4353c59d35fa8267079481a89d1f336b"
+ },
+ "paid_loans_allowed": true,
+ "leftover_program_audit_events": 4,
+ "leftover_unowned_legacy_evidence": 152,
+ "leftover_unowned_beneficiary_rows": 22,
+ "leftover_unowned_sheet_rows": 79,
+ "removed_and_restored": 416,
+ "finished_at": "2026-12-15T17:49:54.562Z",
+ "status": "PASS",
+ "total_ms": 372544
+}

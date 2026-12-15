@@ -1,5 +1,14 @@
 # Bitácora de agentes
 
+## H-SUTIFINANZAS-PRINT-REPORTS-001 (ajuste) — 2026-12-14 — PUBLISHED
+
+Reportes para imprimir: las dos tablas muestran todas las secretarías y partidas en pantalla (sin «+ N
+más en el Excel»), con su propio desplazamiento de casi una pantalla, títulos y «Total anual» fijos, y
+nombres completos en dos líneas. Excel, filtros, descargas, Edge y tabla dinámica sin cambios. main
+af9be7a + ebb2f4f, Pages v2026121402. En vivo PASS (sólo lectura): 19 y 36 renglones, títulos/total
+fijos, 0 escrituras, 0 errores.
+[H-SUTIFINANZAS-PRINT-REPORTS-001](audits/H-SUTIFINANZAS-PRINT-REPORTS-001.md).
+
 ## H-SUTIFINANZAS-PRINT-REPORTS-001 — 2026-12-14 — PUBLISHED
 
 «Reportes para imprimir» en Admin › SUTIFINANZAS: «Gasto por Secretaría» (G/H) y «Gasto por Partida

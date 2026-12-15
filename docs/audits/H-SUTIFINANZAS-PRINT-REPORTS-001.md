@@ -123,3 +123,22 @@ Verdict: APPROVED.
 `PRINT_REPORTS` es una lectura nueva del mismo libro, con la misma cuenta de sólo lectura y los mismos permisos que `LOAD`; `LOAD` no cambió y su prueba de contrato sigue en PASS. El reporte se calcula en el navegador cada vez y no se guarda. El Excel es un derivado que pide el usuario. El despliegue partió de la copia viva del Edge (v21) y no de main, para no perder la línea de montos vacíos; preflight lo comprobó por huella antes de desplegar.
 
 Owner decision: autorizada («haz commit push y publícalo», 2026-12-14).
+
+## Ajuste publicado — todas las filas en pantalla (2026-12-14, v2026121402)
+
+- Pedido del propietario: que el director de finanzas vea en pantalla todas las secretarías y todas las partidas sin descargar; las descargas se quedan. Propuesta aceptada: «hazlo así»; publicación: «haz commit push y publícalo».
+- Cambio (sólo `app/sutifinanzas-print-reports.jsx` y su fragmento del bundle):
+  - Cada tabla lista todos sus renglones. Se quitó «+ N más en el Excel». El pie dice «N secretarías · ordenadas por clave».
+  - Cada tabla se desplaza dentro de su propio espacio, de casi el alto de la pantalla. Los títulos se quedan arriba y el «Total anual» abajo; la clave y el nombre siguen fijos a la izquierda.
+  - Los nombres se ven completos, en dos líneas cuando no caben, sin «…».
+- Sin cambios: Edge, Excel, filtros, descargas, tabla dinámica.
+- Pruebas: `test-sutifinanzas*.js`, `test-admin-access-impersonation-global-permissions.js` y `test-pages-deployment.js` PASS. Bundle: cambia sólo el fragmento `sutifinanzas-print-reports.jsx` (186 archivos).
+- Local (Chrome 1440×900 y 390×844, datos del Edge de hoy):
+  - 19 y 36 renglones; ningún nombre cortado.
+  - Con la tabla desplazada a la mitad y 300 px a la derecha, títulos, total y clave quedan a ≤1 px del borde.
+  - Sin desborde en 390 px.
+- Publicación: main af9be7a (función) + ebb2f4f (versión); Pages run 49476022971 success; sutiapp.com sirve `sutiapp-v2026121402`.
+- En vivo (`scripts/test-sutifinanzas-print-reports-live.js https://sutiapp.com/ 2026121402`, sólo lectura): PASS.
+  - Todas las comprobaciones anteriores, más todas las filas (19 y 36), nombres completos, y títulos y total fijos.
+  - 0 escrituras, 0 errores.
+- Recovery: revertir af9be7a y ebb2f4f (o volver a v2026121401). No hay datos que restaurar.

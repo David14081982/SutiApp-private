@@ -1,14 +1,18 @@
 # Bitácora de agentes
 
-## H-SAVINGS-JC-WITHDRAWALS-FLOAT-001 — 2026-12-16 — PASS (sin publicar)
+## H-SAVINGS-JC-WITHDRAWALS-FLOAT-001 — 2026-12-16 — PUBLISHED
 
 Reporte JC (orden del propietario): el detalle de «Retiros» se abre como ventana flotante centrada sobre
 la tabla, en lugar de aparecer debajo de los ahorradores. Mismo contenido, botones, permisos y guardado;
 Esc o «Cerrar» la cierran y el foco vuelve a la celda. Sólo app, sin cambios de servidor, montos ni Excel.
-Pruebas de navegador del Reporte JC (cuadrícula, importar, Excel, rendimientos) PASS. Rama
-`feat/savings-jc-withdrawals-float`; publicación pendiente del «sí» del propietario.
+Pruebas de navegador del Reporte JC (cuadrícula, importar, Excel, rendimientos) PASS. Publicado con el
+«publícalo» del propietario: main `9b21438` (feature `888b6a6`), versión `2026121603`, Pages run
+`49852549219`; prueba en vivo de sólo lectura PASS (`scripts/test-savings-jc-withdrawals-float-live.js`,
+ventana modal centrada, Esc regresa a la celda, 0 escrituras). Rollback: `git revert 9b21438 888b6a6` y
+republicar.
 Consulta del propietario sobre «$0.00» con retiros: respondido sin cambios; son retiros anteriores al
 05-07-2026 (p. ej. 01-07-2026) ya restados dentro de «Saldo inicial» (burbuja gris), decisión del 2026-11-27.
+El propietario decidió dejar la columna Retiros como está.
 
 ## H-SUTIFINANZAS-PRINT-REPORTS-004 — 2026-12-16 — PUBLISHED
 

@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "base": "https://sutiapp.com/SutiApp.html",
+  "checks": [
+    "The deployed page loads bundle v2026121603",
+    "Clicking the Retiros cell opens a floating modal window centered over the table, with the title focused",
+    "Esc closes it and focus returns to the Retiros cell"
+  ],
+  "blockedWrites": [
+    {
+      "endpoint": "financial-legacy"
+    },
+    {
+      "endpoint": "financial-legacy"
+    }
+  ],
+  "browserErrors": [],
+  "detail": {
+    "modal": true,
+    "centered": true,
+    "width": 780,
+    "withdrawalRows": 2
+  }
+}

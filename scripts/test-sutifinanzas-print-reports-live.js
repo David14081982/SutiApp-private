@@ -105,6 +105,8 @@ async function main(){
   // Phone width: no horizontal overflow.
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(400);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);assert(overflow<=1,'OVERFLOW_390_'+overflow);report.checks.phone390='PASS';
+  // At 390 px the admin module mounts again and reloads its data: wait for both tables before measuring.
+  await page.locator('.sfp-card .sfp-scroll').nth(P.REPORTS.length-1).waitFor();await page.waitForTimeout(400);
   report.scrollbars.phone=barsOk(await bars(),'PHONE');report.checks.visibleScrollbars='PASS';
   assert.deepEqual(report.pageErrors,[]);assert.equal(report.writes,0);assert(report.edgeActions.every(a=>a==='LOAD'||a===P.ACTION)&&report.edgeActions.includes(P.ACTION),'EDGE_ACTIONS');
   report.edgeActions=[...new Set(report.edgeActions)];report.status='PASS';

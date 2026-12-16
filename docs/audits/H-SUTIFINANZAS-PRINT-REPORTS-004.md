@@ -47,15 +47,28 @@ las dos tablas de «Reportes para imprimir» (Gasto por Secretaría y Gasto por 
     publicado; la medición corregida de «Total anual» da 0 px en ambos (la anterior daba 13 px con
     barra).
 
-## Publicación (pendiente de autorización del propietario)
+## Publicación (2026-12-16, autorizada por el propietario)
 
-Sólo app: versión v2026121602 en los cuatro lugares, commit y push a main, Pages y
-`node scripts/test-sutifinanzas-print-reports-live.js https://sutiapp.com/ 2026121602`.
-Rollback: revertir los commits de esta H y republicar (el Edge no cambia).
+Sólo app (el Edge `sutifinanzas` sigue en v23, sin cambios).
+
+- Commit `83596cc` (cambio) y `a09238c` (versión v2026121602 en los cuatro lugares), push a main.
+- GitHub Pages run `49837331457`: success. `https://sutiapp.com/sw.js` sirve `sutiapp-v2026121602`.
+- Primera corrida de la prueba en vivo: el sitio pasó todo hasta `phone390`, pero el paso nuevo de
+  barras en celular midió 0 tablas: a 390 px el módulo de Admin se vuelve a montar y recarga sus datos,
+  y la prueba midió antes de que aparecieran. Ajuste sólo de la prueba: esperar las dos tablas antes de
+  medir. Una segunda corrida se detuvo al entrar a Admin (un elemento tapó el clic, pasajero).
+- Tercera corrida `node scripts/test-sutifinanzas-print-reports-live.js https://sutiapp.com/ 2026121602`:
+  PASS en las 16 verificaciones (nueva `visibleScrollbars`: las dos tablas con barra vertical y
+  horizontal de 12 px en 1440 y en 390 px), acciones del Edge sólo `PRINT_REPORTS_V2` y `LOAD`,
+  0 escrituras, 0 errores, renglones mostrados [18, 39] (la hoja cambió desde 003; pantalla = modelo).
+  Evidencia: `docs/qa/evidence/sutifinanzas-print-reports/browser-live-2026121602.json` (sin importes).
+
+Rollback: `git revert a09238c 83596cc`, subir la versión de nuevo en los cuatro lugares y publicar
+(el Edge no cambia).
 
 ```text
 H-SUTIFINANZAS-PRINT-REPORTS-004 RESULT
-Status: PASS (local) — publicación pendiente de autorización
+Status: PUBLISHED — v2026121602 (main a09238c), Pages 49837331457, prueba en vivo PASS
 Files changed: app/sutifinanzas-print-reports.jsx; app/bundle.js (generado);
   scripts/test-sutifinanzas-print-reports-live.js; docs (esta auditoría y bitácora)
 Source-of-truth verdict: PASS — sin cambios de fuente ni de servidor
@@ -66,5 +79,5 @@ Security: NOT APPLICABLE — sin cambios de permisos ni de servidor
 Legacy impact: NONE
 Unexpected files changed: none
 Known limitations: Safari de iPhone/iPad no admite barra con estilo propio (muestra la del sistema al desplazar)
-Evidence: pruebas locales; browser-live-2026121602.json tras publicar
+Evidence: pruebas locales; docs/qa/evidence/sutifinanzas-print-reports/browser-live-2026121602.json
 ```

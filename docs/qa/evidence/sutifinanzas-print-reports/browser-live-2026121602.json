@@ -1,0 +1,63 @@
+{
+  "at": "2026-12-16T15:50:52.048Z",
+  "status": "PASS",
+  "target": "https://sutiapp.com/",
+  "version": "2026121602",
+  "checks": {
+    "version": "PASS",
+    "sectionVisible": "PASS",
+    "filters": "PASS",
+    "missingYearWarning": "PASS",
+    "summariesAllStatuses": "PASS",
+    "notes": "PASS",
+    "monthsByTransferDate": "PASS",
+    "transferDateNote": "PASS",
+    "redTotals": "PASS",
+    "undatedAccordion": "PASS",
+    "allRowsFullNames": "PASS",
+    "pinnedHeaderTotal": "PASS",
+    "pivotUnchanged": "PASS",
+    "combinedExcel": "PASS",
+    "phone390": "PASS",
+    "visibleScrollbars": "PASS"
+  },
+  "edgeActions": [
+    "PRINT_REPORTS_V2",
+    "LOAD"
+  ],
+  "writes": 0,
+  "pageErrors": [],
+  "years": [
+    "2026"
+  ],
+  "undatedListed": [
+    79,
+    79
+  ],
+  "rowsShown": [
+    18,
+    39
+  ],
+  "scrollbars": {
+    "desktop": [
+      {
+        "horizontal": 12,
+        "vertical": 12
+      },
+      {
+        "horizontal": 12,
+        "vertical": 12
+      }
+    ],
+    "phone": [
+      {
+        "horizontal": 12,
+        "vertical": 12
+      },
+      {
+        "horizontal": 12,
+        "vertical": 12
+      }
+    ]
+  }
+}

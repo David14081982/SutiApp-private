@@ -84,15 +84,29 @@ G/H y AR/AQ, importe O). Sólo cambia de qué columna sale el mes. Cero escritur
 - `preflight` del script de publicación PASS (sólo lectura): Edge en producción v22, `verify_jwt` true,
   igual a origin/main (SHA 48f0068a…94b2); copia guardada fuera del repositorio.
 
-## Publicación (pendiente de autorización del propietario)
+## Publicación (2026-12-15, orden del propietario «haz commit push y publícalo»)
 
-1. `edge-compile` → 2. `edge-deploy` (v22 → v23) → 3. `edge-verify` → 4. versión v2026121504 en los
-   cuatro lugares, commit y push a main → 5. Pages → 6.
-   `node scripts/test-sutifinanzas-print-reports-live.js https://sutiapp.com/ 2026121504`.
+1. `edge-compile` PASS: producción siguió en v22.
+2. `edge-deploy` PASS: v22 → v23, `verify_jwt` true, fuentes leídas de vuelta iguales a las locales,
+   sin cambios de secretos.
+3. `edge-verify` PASS (datos reales): anónimo 401; llaves extra, acción desconocida y `toString` 400;
+   `LOAD` 200 (1,567 registros); `PRINT_REPORTS` v1 200 con el contrato intacto (AC); `PRINT_REPORTS_V2`
+   200 con BK, 1,567 filas, idéntico a v1 salvo la columna del mes fila por fila. AÑO 2026 sin fecha en
+   BK: Todos 83 · Aprobado 79 · Reembolso 0 · Rechazado 4; en los cuatro estatus ambos reportes dan el
+   mismo Total anual y meses + notas = Total anual. Las cifras coinciden con la vista previa local.
+4. main 080afb5 (función) + f4427c1 (versión v2026121504 en los cuatro lugares).
+5. Pages run 49717239932 success; sutiapp.com sirve `sutiapp-v2026121504`.
+6. Verificación en vivo PASS (`browser-live-2026121504.json`): versión, filtros, aviso sin año,
+   resúmenes de los cuatro estatus, notas, meses por BK, nota «sin fecha de transferencia (columna
+   BK)», todas las filas, encabezado y total fijos, tabla dinámica intacta, Excel combinado igual al
+   modelo, 390 px sin desbordamiento; sólo `PRINT_REPORTS_V2` y `LOAD`; 0 escrituras; 0 errores.
+
+Rollback: app → revertir f4427c1 y 080afb5 y republicar (el Edge v23 sigue sirviendo v1); Edge →
+`edge-rollback --confirm-rollback` (vuelve a v22).
 
 ```text
 H-SUTIFINANZAS-PRINT-REPORTS-002 RESULT
-Status: PASS (local) — publicación pendiente de autorización
+Status: PASS — PUBLICADO 2026-12-15 (Edge v23; main 080afb5 + f4427c1; Pages v2026121504; en vivo PASS)
 Files changed: supabase/functions/sutifinanzas/{report.mjs,index.ts}; app/sutifinanzas-print-reports.{js,jsx};
   app/bundle.js (generado); scripts/test-sutifinanzas-print-reports.js; scripts/test-sutifinanzas-print-reports-live.js;
   scripts/release-sutifinanzas-print-transfer-date.js (nuevo); docs (esta auditoría, bitácora, overrides + registry)

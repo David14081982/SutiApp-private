@@ -79,5 +79,117 @@
       "loan_context_without_permission": "SAVINGS_JC_EDIT_DENIED"
     },
     "ms": 61431
+  },
+  "db-apply": {
+    "at": "2026-12-16T18:03:26.975Z",
+    "status": "PASS",
+    "migrationSha256": "a1d2c2a9f8d07ae3e766211194ec19a9edf7bbb750aa4acd1d483db8455e152c",
+    "rowCountsUnchanged": true,
+    "unchangedReaders": {
+      "people": 411,
+      "withdrawals": 230,
+      "becameDeliverable": 1,
+      "historyRows": 3,
+      "cashFlowIdentical": true
+    },
+    "newMd5": {
+      "savings_jc_private.report(uuid)": "79ec72fc46cebba88f438cedb3408d34",
+      "public.get_admin_reports_jc_cash_flow(date)": "de0c96a2d5ac07118b5780ea7805a104",
+      "public.get_admin_savings_withdrawal_history(text,text,integer,integer)": "01ab4c2c8027462d4ca6229bcea019a3",
+      "public.save_admin_savings_jc_withdrawal(uuid,text,date,numeric,text,uuid)": "cb01f391e72f1c78200e79da84cb4c26"
+    },
+    "added": {
+      "public.get_admin_savings_jc_loan_context(uuid)": {
+        "md5": "c88cfa39e2bed08ff052afafc5074928",
+        "anon": false,
+        "definer": true,
+        "service_role": false,
+        "authenticated": true
+      },
+      "savings_jc_private.terminate_after_withdrawal(uuid)": {
+        "md5": "80a40f4256818a9b7d90c95970038768",
+        "anon": false,
+        "definer": true,
+        "service_role": false,
+        "authenticated": false
+      },
+      "public.save_admin_savings_jc_withdrawal(uuid,text,date,numeric,text,boolean,text,uuid)": {
+        "md5": "d52af4d963867f678357b6bcd2952548",
+        "anon": false,
+        "definer": true,
+        "service_role": false,
+        "authenticated": true
+      }
+    }
+  },
+  "db-verify": {
+    "at": "2026-12-16T18:03:37.484Z",
+    "status": "PASS",
+    "grants": {
+      "public.save_admin_savings_jc_withdrawal(uuid,text,date,numeric,text,boolean,text,uuid)": {
+        "authenticated": true,
+        "anon": false,
+        "service_role": false
+      },
+      "public.get_admin_savings_jc_loan_context(uuid)": {
+        "authenticated": true,
+        "anon": false,
+        "service_role": false
+      },
+      "savings_jc_private.terminate_after_withdrawal(uuid)": {
+        "authenticated": false,
+        "anon": false,
+        "service_role": false
+      }
+    },
+    "gridWithdrawals": 230,
+    "deliverable": 1,
+    "historyRows": 3,
+    "deniedWithoutPermission": "SAVINGS_JC_EDIT_DENIED",
+    "dataUnchanged": true
+  },
+  "edge-deploy": {
+    "at": "2026-12-16T18:03:45.623Z",
+    "status": "PASS",
+    "version": 1,
+    "verifyJwt": true,
+    "files": [
+      "index.ts",
+      "loan-status.js"
+    ],
+    "sourcesSha256": "bfc5c2702fb9fa3e823ff7fdf62c17c28652dcb83d49f9c0216d02f434663cae",
+    "readbackVerified": true,
+    "secretChanges": 0
+  },
+  "edge-verify": {
+    "at": "2026-12-16T18:04:01.622Z",
+    "status": "PASS",
+    "corsAllowOrigin": "https://sutiapp.com",
+    "anonymousStatus": 401,
+    "invalidBody": "SAVINGS_COMMAND_INVALID",
+    "unknownPerson": "SAVINGS_JC_PARTICIPANT_INVALID",
+    "realPersonStatus": 200,
+    "dataUnchanged": true,
+    "writes": 0
+  },
+  "deliver": {
+    "at": "2026-12-16T18:08:53.514Z",
+    "status": "PASS",
+    "requestRef": "1f15c71cff77",
+    "category": "Parcial",
+    "deliveredOn": "2026-12-16",
+    "requestSettled": true,
+    "settlementSource": "SAVINGS_JC_REPORT",
+    "payments": 1,
+    "capitalPayment": true,
+    "settleAudit": true,
+    "noAdjustment": true,
+    "reportColumn": "COLUMN",
+    "reportState": "Completado",
+    "reportSaldoEqualsLedger": true,
+    "historyShowsDelivery": true,
+    "cashFlowShowsDelivery": true,
+    "enrollment": "ACTIVE",
+    "actor": "admin test account"
   }
 }

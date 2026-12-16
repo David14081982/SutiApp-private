@@ -14,6 +14,7 @@
 //   edge-verify   read only: anonymous 401, CORS, invalid body 400, unknown person 409, a real person 200.
 //   deliver       write, needs --confirm-delivery --folio=<Folio> [--date=YYYY-MM-DD]: delivers the one approved
 //                 app withdrawal of that saver through the new capture, as the admin test account.
+//   deliver-verify read only, needs --folio=<Folio>: re-checks a delivery already made by `deliver` and records it.
 //   db-recovery   write, needs --confirm-recovery: supabase/recovery/20261216000100_savings_jc_withdrawal_delivery.sql.
 //   edge-rollback write, needs --confirm-rollback: deletes the new Edge function.
 // Evidence keeps counts, booleans and hashes only (no names, Folios or amounts).
@@ -210,6 +211,38 @@ const deployed=async(fn,names)=>modules(Buffer.from(await(await management('/fun
 async function login(){const r=await fetch(e.SUPABASE_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:e.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:e.H005_TEST_EMAIL,password:e.H005_TEST_PASSWORD}),signal:AbortSignal.timeout(30000)});assert(r.ok,'CONTROLLED_LOGIN_FAILED');const j=await r.json();return {apikey:e.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+j.access_token,'Content-Type':'application/json'};}
 async function edge(headers,payload,origin='https://sutiapp.com'){const r=await fetch(e.SUPABASE_URL+'/functions/v1/'+slug,{method:'POST',headers:{...headers,Origin:origin},body:typeof payload==='string'?payload:JSON.stringify(payload),signal:AbortSignal.timeout(90000)});const j=await r.json().catch(()=>({}));return {status:r.status,error:j.error||null,data:j.data||null};}
 const arg=k=>{const a=process.argv.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):null;};
+// Read-only checks after a delivery. The subqueries name the request as q.id: a bare `id` inside a subquery over
+// savings_transactions would be that table's own id (the first `deliver` run, 2026-12-16, counted 0 payments that way).
+async function checkDelivered(id,pid,date,cat,w){
+ const after=(await query(`select q.status,(q.settled_at at time zone 'America/Hermosillo')::date::text settled_on,q.metadata->>'settlement_source' source,
+   (select count(*)::int from public.savings_transactions t where t.idempotency_key like 'SAVINGS_RUNTIME_PAYMENT:'||q.id||':%') payments,
+   (select count(*)::int from public.savings_transactions t where t.idempotency_key like 'SAVINGS_RUNTIME_PAYMENT:'||q.id||':%' and t.transaction_type='WITHDRAWAL' and t.component='CAPITAL' and t.direction='DEBIT' and t.amount=q.requested_capital_amount) capital_payment,
+   (select count(*)::int from public.savings_audit_events a where a.resource='savings_runtime' and a.action='SETTLE' and a.target_id=q.id::text) settle_audit,
+   (select count(*)::int from public.savings_jc_withdrawal_entries j where j.entry_key='APP:'||q.id) entries,
+   (select count(*)::int from public.savings_jc_withdrawal_entries j where j.entry_key='APP:'||q.id and j.transaction_id is not null) adjustments,
+   (select e.status from public.savings_enrollments e where e.id=q.enrollment_id) enrollment
+  from public.savings_requests q where q.id=${lit(id)}::uuid`))[0];
+ const person=(await query(`select savings_jc_private.report(${lit(pid)}::uuid)->'people'->0 p`))[0].p;
+ const ledger=(await query(`select coalesce(sum(case when direction='CREDIT' then amount else -amount end),0)::numeric(14,2)::text s from public.savings_transactions where participant_id=${lit(pid)}::uuid and data_classification='CANONICAL'`))[0].s;
+ assert.equal(after.status,'SETTLED');assert.equal(after.settled_on,date);assert.equal(after.source,'SAVINGS_JC_REPORT');
+ assert.equal(after.payments,1,'PAYMENTS');assert.equal(after.capital_payment,1,'CAPITAL_PAYMENT');assert.equal(after.settle_audit,1,'SETTLE_AUDIT');
+ assert.equal(after.entries,1,'ENTRY');assert.equal(after.adjustments,0,'NO_ADJUSTMENT');
+ assert.equal(w.aplica,'COLUMN');assert.equal(Number(person.saldo).toFixed(2),Number(ledger).toFixed(2),'REPORT_SALDO_EQUALS_LEDGER');
+ // Ahorro › Historial and the cash flow of the delivery month, read as the admin test account (rolled back).
+ const uid=await adminUid(),seen=(await query(`begin;${claims(uid)}
+  with q as (select id,requested_capital_amount amt from public.savings_requests where id=${lit(id)}::uuid),
+   hist as (select public.get_admin_savings_withdrawal_history('','settled',0,50) h),
+   cash as (select public.get_admin_reports_jc_cash_flow(date_trunc('month',${lit(date)}::date)::date) c)
+  select exists(select 1 from hist,q,jsonb_array_elements(hist.h->'rows') r where r->>'id'=q.id::text and r->>'status'='SETTLED' and (r->>'delivered_amount')::numeric=q.amt and r->>'origin'='APP') history,
+   exists(select 1 from cash,q,jsonb_array_elements(cash.c->'events') v join public.savings_transactions t on v->>'source_id'=t.id::text
+    where t.idempotency_key='SAVINGS_RUNTIME_PAYMENT:'||q.id||':CAPITAL' and v->>'kind' like 'withdrawal_%' and (v->>'amount')::numeric=q.amt)
+   and not exists(select 1 from cash,q,jsonb_array_elements(cash.c->'events') v where v->>'id'='pending:'||q.id) cash_flow;
+  rollback;`)).find(x=>'history' in x);
+ assert.equal(seen.history,true,'HISTORY_SHOWS_DELIVERY');assert.equal(seen.cash_flow,true,'CASH_FLOW_SHOWS_DELIVERY');
+ proof('deliver',{status:'PASS',requestRef:sha(id).slice(0,12),category:cat,deliveredOn:date,requestSettled:true,settlementSource:after.source,payments:after.payments,
+  capitalPayment:true,settleAudit:true,noAdjustment:true,reportColumn:w.aplica,reportState:w.estado,reportSaldoEqualsLedger:true,historyShowsDelivery:true,cashFlowShowsDelivery:true,
+  enrollment:after.enrollment,actor:'admin test account'});
+}
 async function main(){
  const mode=process.argv[2];
  if(mode==='db-preflight'){
@@ -301,10 +334,18 @@ async function main(){
   const uid=await adminUid(),key=crypto.randomUUID();
   const res=(await query(`begin;${claims(uid)}select public.save_admin_savings_jc_withdrawal(${lit(r.pid)}::uuid,${lit('APP:'+r.id)},${lit(date)}::date,${r.amount}::numeric,${lit(cat)},${cont},${cat==='Extraordinario'?lit(r.reason):'null'},${lit(key)}::uuid) result;commit;`,{write:true})).find(x=>x.result).result;
   const w=res.withdrawals.find(x=>x.ref==='APP:'+r.id);
-  const after=(await query(`select status,(settled_at at time zone 'America/Hermosillo')::date::text settled_on,(select count(*)::int from public.savings_transactions where idempotency_key like 'SAVINGS_RUNTIME_PAYMENT:'||id||':%') payments,
-   (select e.status from public.savings_enrollments e where e.id=q.enrollment_id) enrollment from public.savings_requests q where id=${lit(r.id)}::uuid`))[0];
-  assert.equal(after.status,'SETTLED');assert.equal(after.settled_on,date);assert.equal(after.payments,1);assert.equal(w.aplica,'COLUMN');assert.equal(w.estado,'Completado');
-  proof('deliver',{status:'PASS',requestRef:sha(r.id).slice(0,12),category:cat,deliveredOn:date,requestSettled:true,payments:after.payments,reportColumn:w.aplica,enrollment:after.enrollment,actor:'admin test account'});return;
+  await checkDelivered(r.id,r.pid,date,cat,w);return;
+ }
+ // Read only: re-checks a delivery already made by `deliver` (the request is SETTLED from the Reporte JC).
+ if(mode==='deliver-verify'){
+  const folio=arg('folio');assert(folio,'DELIVERY_NEEDS_--folio');
+  const q=await query(`select q.id::text id,q.participant_id::text pid,q.withdrawal_kind kind,(q.settled_at at time zone 'America/Hermosillo')::date::text settled_on
+   from public.savings_requests q join public.savings_participants p on p.id=q.participant_id
+   where p.legacy_folio=${lit(folio)} and p.data_classification='CANONICAL' and q.data_classification='CANONICAL' and q.status='SETTLED'
+    and q.metadata->>'settlement_source'='SAVINGS_JC_REPORT' and q.request_type in ('WITHDRAW','EXTRAORDINARY_WITHDRAWAL')`);
+  assert.equal(q.length,1,'EXACTLY_ONE_JC_DELIVERY');const r=q[0],cat={TOTAL:'Completo',EXTRAORDINARY:'Extraordinario'}[r.kind]||'Parcial';
+  const w=(await query(`select v from jsonb_array_elements(savings_jc_private.report(${lit(r.pid)}::uuid)->'withdrawals') v where v->>'ref'=${lit('APP:'+r.id)}`))[0].v;
+  await checkDelivered(r.id,r.pid,r.settled_on,cat,w);return;
  }
  if(mode==='db-recovery'){
   assert(process.argv.includes('--confirm-recovery'),'RECOVERY_NEEDS_--confirm-recovery');
@@ -319,6 +360,6 @@ async function main(){
   if(await exists(slug))await (await management('/functions/'+slug,{method:'DELETE'})).text();
   assert.equal(await exists(slug),false,'EDGE_NOT_DELETED');proof('edge-rollback',{status:'PASS',deleted:slug});return;
  }
- throw Error('MODE: db-preflight | db-rehearsal | db-apply | db-verify | edge-deploy | edge-verify | deliver --confirm-delivery --folio=F [--date=D] | db-recovery --confirm-recovery | edge-rollback --confirm-rollback');
+ throw Error('MODE: db-preflight | db-rehearsal | db-apply | db-verify | edge-deploy | edge-verify | deliver --confirm-delivery --folio=F [--date=D] | deliver-verify --folio=F | db-recovery --confirm-recovery | edge-rollback --confirm-rollback');
 }
 main().catch(error=>{console.error('FAIL',error.message);process.exit(1);});

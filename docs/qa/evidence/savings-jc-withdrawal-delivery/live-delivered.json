@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "mode": "delivered",
+  "base": "https://sutiapp.com/SutiApp.html",
+  "checks": [
+    "The deployed page loads bundle v2026121604",
+    "The Retiros window is a modal of 940 px with «¿Seguirá ahorrando?» and the «registra como entregado» note",
+    "The loan check (Edge savings-jc-loans) answers 200 and no «unavailable» notice is shown",
+    "After the delivery the same row is still listed and no «Marcar entregado» button is left"
+  ],
+  "blockedWrites": [
+    {
+      "endpoint": "financial-legacy"
+    },
+    {
+      "endpoint": "financial-legacy"
+    }
+  ],
+  "browserErrors": [],
+  "detail": {
+    "modal": true,
+    "width": 940,
+    "withdrawalRows": 1,
+    "deliverButtons": 0,
+    "loanCheckStatus": 200
+  }
+}

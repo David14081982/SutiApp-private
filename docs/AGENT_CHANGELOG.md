@@ -1,5 +1,23 @@
 # Bitácora de agentes
 
+## H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001 — 2026-12-16 — PUBLISHED
+
+Reporte JC (orden del propietario): la ventana «Retiros» es la base de control de retiros. Guardar o
+corregir un retiro ahí lo da por entregado (sin permiso, solicitud, aprobación ni bloqueo por
+préstamo). Columna «¿Seguirá ahorrando?» (obligatoria con Completo; Parcial y Extraordinario siempre
+«Sí»), motivo obligatorio en Extraordinario, botón «Marcar entregado» para una solicitud aprobada en la
+app, avisos de préstamo atrasado y saldo negativo. Completo + «No» desde el 05-07-2026 da de baja desde
+el día siguiente; antes de esa fecha es sólo dato; una corrección no reactiva. Historial de retiros y
+Flujo de efectivo muestran estas capturas como retiro pagado. Punto 8 no se hizo (decisión del
+propietario). Migración `20261216000100` (con recovery) aplicada y verificada, Edge nueva
+`savings-jc-loans` v1 (sólo lectura), main `8d5f47f`, versión `2026121604`, Pages run `49867045574`.
+La solicitud aprobada y pendiente desde el 13-nov quedó entregada el 2026-12-16 (Parcial, sigue
+ahorrando); `deliver-verify` PASS (pago único de capital, auditoría, Historial y Flujo de efectivo).
+Pruebas en vivo de sólo lectura antes y después PASS, 0 escrituras. Rollback: `edge-rollback
+--confirm-rollback`, `db-recovery --confirm-recovery`, `git revert 8d5f47f` y republicar con versión
+nueva; la entrega ya hecha no se deshace con eso.
+[H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001](audits/H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001.md).
+
 ## H-SAVINGS-JC-WITHDRAWALS-FLOAT-001 — 2026-12-16 — PUBLISHED
 
 Reporte JC (orden del propietario): el detalle de «Retiros» se abre como ventana flotante centrada sobre

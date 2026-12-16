@@ -1,7 +1,7 @@
 # H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001 — Los retiros del Reporte JC cuentan como entregados
 
 Fecha: 2026-12-16 · Estado: PUBLISHED (orden del propietario: «haz todo como lo mencionas hasta el
-punto 7. el 8 no lo hagas. Referente al retiro de 5900 ponlo como entregado, haz lo que tengas que
+punto 7. el 8 no lo hagas. Referente al retiro de [importe] ponlo como entregado, haz lo que tengas que
 hacer.» y «al terminar haz push commit y publica»)
 
 ## Problema
@@ -86,11 +86,36 @@ Además: entregar en producción el retiro aprobado de la app que estaba pendien
 
 ## Publicación
 
-Ver [evidencia](../qa/evidence/savings-jc-withdrawal-delivery/release.json) y la bitácora.
+Publicado el 2026-12-16 con la orden del propietario
+([evidencia](../qa/evidence/savings-jc-withdrawal-delivery/release.json)):
+
+- `db-apply` PASS: en la misma transacción, lectores iguales (411 personas, 230 retiros, 1 entregable,
+  Historial 3 filas, Flujo de efectivo idéntico), filas sin cambio, permisos: las funciones públicas
+  nuevas sólo para `authenticated`, el ayudante sin acceso de clientes.
+- `db-verify` PASS: sin permiso → `SAVINGS_JC_EDIT_DENIED`, sin escrituras.
+- `edge-deploy` PASS (`savings-jc-loans` v1, verify_jwt, fuente verificada, 0 secretos);
+  `edge-verify` PASS (CORS sutiapp.com, anónimo 401, cuerpo inválido 400, persona desconocida 409,
+  persona real 200, 0 escrituras).
+- main `8d5f47f`, Pages PASS, sutiapp.com sirve v2026121604 (`SutiApp.html` y `sw.js`).
+- En vivo, sólo lectura (`scripts/test-savings-jc-withdrawal-delivery-live.js pending`): ventana de
+  940 px con «¿Seguirá ahorrando?», revisión de préstamos 200 (la persona tiene un préstamo con saldo
+  atrasado: aviso visible, no bloquea, decisión 1), un solo botón «Marcar entregado» en la solicitud
+  aprobada; 0 escrituras.
+- `deliver --confirm-delivery --folio=<folio>`: la solicitud aprobada (Parcial, sigue ahorrando) quedó
+  entregada el 2026-12-16 por la cuenta de administración de prueba. La primera corrida escribió bien
+  pero su comprobación posterior falló: contaba los pagos con un `id` que dentro de la subconsulta era
+  el del movimiento, no el de la solicitud (0 en vez de 1). Se corrigió la consulta y se agregó
+  `deliver-verify` (sólo lectura), que dio PASS: solicitud `SETTLED` con origen `SAVINGS_JC_REPORT`,
+  un solo pago de capital por el importe, auditoría `SETTLE`, una entrada sin ajuste, renglón en la
+  columna Retiros («Completado»), saldo del reporte = ledger, aparece en Historial de retiros y en el
+  Flujo de efectivo de diciembre, inscripción `ACTIVE`.
+- En vivo después (`... delivered`): mismo renglón, sin botón «Marcar entregado»; 0 escrituras.
 
 Pasos: `scripts/release-savings-jc-withdrawal-delivery.js`: `db-preflight` → `db-rehearsal` →
 `db-apply` → `db-verify` → `edge-deploy` → `edge-verify` → push a main (Pages) →
-`deliver --confirm-delivery --folio=<folio>`.
+`scripts/test-savings-jc-withdrawal-delivery-live.js pending` →
+`deliver --confirm-delivery --folio=<folio>` → `deliver-verify --folio=<folio>` →
+`scripts/test-savings-jc-withdrawal-delivery-live.js delivered`.
 
 ## Limitaciones conocidas
 
@@ -109,6 +134,10 @@ la ventana (importe $0 quita un retiro) y la baja se revierte por separado.
 
 ## H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001 RESULT
 
-- Estado: PUBLISHED.
+- Estado: PUBLISHED (2026-12-16).
 - Alcance: puntos 1–7 aprobados; punto 8 no se hizo.
-- Datos: entrega en producción de la única solicitud de retiro aprobada y pendiente.
+- Producción: migración `20261216000100` aplicada y verificada; Edge `savings-jc-loans` v1; main
+  `8d5f47f`, v2026121604.
+- Datos: la única solicitud de retiro aprobada y pendiente quedó entregada (2026-12-16, Parcial, sigue
+  ahorrando); verificada en reporte, Historial de retiros y Flujo de efectivo.
+- Pendiente: nada de este H. Limitaciones conocidas arriba.

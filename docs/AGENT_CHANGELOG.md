@@ -1,5 +1,15 @@
 # Bitácora de agentes
 
+## H-SAVINGS-JC-WITHDRAWALS-FLOAT-001 — 2026-12-16 — PASS (sin publicar)
+
+Reporte JC (orden del propietario): el detalle de «Retiros» se abre como ventana flotante centrada sobre
+la tabla, en lugar de aparecer debajo de los ahorradores. Mismo contenido, botones, permisos y guardado;
+Esc o «Cerrar» la cierran y el foco vuelve a la celda. Sólo app, sin cambios de servidor, montos ni Excel.
+Pruebas de navegador del Reporte JC (cuadrícula, importar, Excel, rendimientos) PASS. Rama
+`feat/savings-jc-withdrawals-float`; publicación pendiente del «sí» del propietario.
+Consulta del propietario sobre «$0.00» con retiros: respondido sin cambios; son retiros anteriores al
+05-07-2026 (p. ej. 01-07-2026) ya restados dentro de «Saldo inicial» (burbuja gris), decisión del 2026-11-27.
+
 ## H-SUTIFINANZAS-PRINT-REPORTS-004 — 2026-12-16 — PUBLISHED
 
 Reportes para imprimir de SUTIFINANZAS (orden del propietario): barra de desplazamiento visible,

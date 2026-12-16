@@ -5,23 +5,23 @@
   "sourceHashes": {
     "app/icons.jsx": "b4f95ea86d3a4c907f88236555ba038e9477527646517759a8559cd596687464",
     "app/savings-panel-reference.jsx": "45bf219683caddbefd5b87c32bba3149c234633516a4109c586b025296ee4671",
-    "app/savings-panel-repository.js": "6e590b57f05c5dbdf4c671c846783eb0b54de0fd9c255ebc39c038062b5196d4",
+    "app/savings-panel-repository.js": "8182686dde0058f6ce81fdecbf59ece861d7eb28502e3a63caf4e536caf40035",
     "app/savings-withdrawal-history-repository.js": "a5883f8ded224d7178fdb1011ed5bfa1d301b65734fe3c71bd24f412d5dc95c6",
-    "app/savings-certification-admin.jsx": "a9d63a2957b8d9cbc30e5d004ce90ce1fa62310a2df790cec74f9016afdfafbb",
-    "app/savings-runtime-admin.jsx": "ba27bdf4a1bd2b6765b976f685075d1424de355ec7968cad1a13495ac2cf3958",
+    "app/savings-certification-admin.jsx": "60144aeb80e9a8a1d751557c7ef4d0a4828eb1fabc37e268cb83911dfbc569ad",
+    "app/savings-runtime-admin.jsx": "6d366bf1e5cce53f8bd362d42ac28f2fd6d159b6ce0c0d91c228124c67d8e234",
     "app/savings-bulk-admin.jsx": "397e85d149bc70af727cbb6231c10bdeb2f63d8c0249dde0e8022a5b20f65b05",
     "app/savings-access-admin.jsx": "d9216b6b6700bc06b3f3bfe84b3efbe8e03233284a34fbd3db3c983d0ffc37e0",
     "app/savings-individual-withdrawal-repository.js": "bd5c3b95357eb8fdaeab1d6254326bb0bce588cd8eb6c7713be5a6d47ba092bf",
     "app/savings-individual-withdrawal.jsx": "4feb145d843865075c2525dda30bf20bf6840b92cfff2e690af6c2d7acbfb681",
     "app/savings-rh-repository.js": "511a57a4f52501aa6fbc27208bfe8fd5c57703d30dd382d481e95825015d3cf6",
     "app/savings-rh-report.jsx": "5bfbc8d35549183b4a090e7d59428978b8a1771f7368d7d3f35b732dc2bc544b",
-    "app/savings-jc-repository.js": "f09227ab8e363b2d854ed58f9b1bc9056d40739b10d145e506aba0bcf01f1a22",
-    "app/savings-jc-import.js": "42d5125af857fb28eb9a7450ccb87f94c015a30085bdaec29e3416af09f649d2",
-    "app/savings-jc-grid.jsx": "0532ddd3d4032065cf00a7a4721f864ddc4a998e19997c41902e0c9aa8cd46dd",
+    "app/savings-jc-repository.js": "029629b927cb6d66883667eea1519e4c869f71a4f2e23b0cb88c28f87461d797",
+    "app/savings-jc-import.js": "92ae4b39a2b283c0000afd7be7411c8a24946ff7f57f7529e18034786d5d53d9",
+    "app/savings-jc-grid.jsx": "f2bf10aaae80ae183644d63c3d4917c302f13e0e134d2592091f70bc4b6fc789",
     "app/document-generation-design.js": "120ff1456b8f827db6297df68e7185a2e6a509cdf201994c953644f16309e2df",
     "app/document-generation-repository.js": "7607eea6f6bc4df3ef98b57f0679cdcf35f09ef241d037e186140b638e66f4c8",
-    "app/screens-admin-document-generation.jsx": "9d552e4e127c9555299d093036db0a1325ee2a25aac99a7ebaefe0c942355e45",
-    "app/savings-panel-admin.jsx": "5b48586f9fe9aa57a59811330012c7b1fc9bfa71c5049dd1b5c5ee2770289615"
+    "app/screens-admin-document-generation.jsx": "15a3371a20ef238dd83ce5eba94cd63b7e9a74dc6ce297209b6ee3591bdd86c8",
+    "app/savings-panel-admin.jsx": "9e456a7708fac19f325e2738046ab9c2cc19b304374cfb2cbe310b1ab8fb34a2"
   },
   "checks": [
     "Antecedentes, revisión de lo importado y certificación (saldo del archivo, descuentos nuevos del archivo, confirmar o corregir el saldo certificado) quedan ocultos; importes programados, recibos y proyección se conservan; código y datos intactos"
@@ -30,7 +30,8 @@
     "390": {
       "status": "PASS",
       "checks": [
-        "En teléfono la cuadrícula se desplaza dentro de su recuadro sin desbordar la página; la captura funciona igual"
+        "En teléfono la cuadrícula se desplaza dentro de su recuadro sin desbordar la página; la captura funciona igual",
+        "En teléfono la ventana flotante de Retiros cabe en la pantalla, sin desbordes"
       ]
     },
     "1440": {
@@ -38,6 +39,7 @@
       "checks": [
         "Pestaña «Reporte JC» junto a las existentes; carga al abrirla; columnas, orden por nombre y KPIs del programa",
         "Retiros: burbuja rosa solo para lo restado en la columna; gris = ya incluido en el saldo inicial; amarilla = sin entregar; la celda sigue abriendo el detalle",
+        "El detalle de Retiros es una ventana flotante centrada sobre la tabla (fondo oscurecido); Esc la cierra y el foco vuelve a la celda",
         "«Reporte JC» usa todo el ancho del módulo (las demás pestañas conservan su columna de 1,120 px) y la tabla muestra barras de desplazamiento horizontal y vertical",
         "Fechas fuera del proceso en gris y no editables (1/3: días 15 y 30; JUB: día 5); saldo negativo en rojo",
         "Folio y Nombre fijos al desplazar horizontalmente",
@@ -45,6 +47,7 @@
         "Tab guarda y avanza a la derecha; Esc cancela sin guardar y deja el foco en la celda",
         "Datos inválidos (texto, negativos, más de 2 decimales) se marcan en rojo sin llamar al servidor; «$1,200.50» se acepta; un rechazo del servidor deja la celda en rojo con mensaje corto y se puede reintentar; «Saldo inicial» editable",
         "Retiros en línea: importe y tipo se guardan con Enter/al cambiar; $0 quita el duplicado; fila vacía al final agrega uno nuevo; «sin entregar» solo lectura; fechas futuras rechazadas",
+        "Dentro de la ventana flotante, Esc en una fila solo deshace esa fila; «Cerrar» la cierra y regresa a la celda de Retiros",
         "Revisado por persona («X de N revisados»); búsqueda por folio o nombre, filtro por proceso y fila de Totales de lo visible",
         "«Descargar Excel» dentro de la pestaña descarga el Excel actual del servidor",
         "Programa ya no muestra antecedentes, certificación ni evidencia original; «Accesos al programa» se conserva",

@@ -74883,7 +74883,7 @@ Object.assign(window, {
 .jc-cell.is-editable{cursor:text}.jc-cell.is-editable:hover{box-shadow:inset 0 0 0 1px var(--guinda)}.svp-jc-table .jc-cell:focus-visible,.svp-jc-table .jc-ret:focus-visible{outline:2px solid #456bc0;outline-offset:-2px}.svp-jc-table .jc-cell.is-locked{background:var(--surface-2);color:var(--ink-3)}.svp-jc-table .jc-cell.is-editing{box-shadow:inset 0 0 0 2px var(--guinda);padding:0 3px}.jc-cell input{width:100%;min-width:76px;border:0;outline:0;background:transparent;text-align:right;font:inherit;font-weight:800;color:var(--ink);padding:0 5px;height:30px}.svp-jc-table .jc-cell.is-saving{color:var(--ink-3)}.svp-jc-table .jc-cell.is-ok{animation:jc-ok 1.4s ease-out}.svp-jc-table .jc-cell.is-error{background:#fce8ed;color:#99002d;box-shadow:inset 0 0 0 1px #d11f3a}.jc-check{margin-left:4px;color:#0E6B41;font-weight:900}.svp-jc-table .jc-ret{cursor:pointer;color:#b4152b;font-weight:800}.svp-jc-table .jc-ret.jc-zero{color:var(--ink-3);font-weight:600}.svp-jc-table .jc-ret.is-open{box-shadow:inset 0 0 0 2px var(--guinda)}.jc-count{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:#fce8ed;color:#99002d;font-size:11px;font-weight:900}.jc-count+.jc-count{margin-left:4px}.jc-count.is-initial{background:var(--surface-2);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--hairline-strong)}.jc-count.is-pending{background:#FDF2DC;color:#805600}.svp-jc-table .jc-yield.is-pending{color:#9a6813;font-weight:700;font-style:italic}.jc-pend{color:#9a6813;font-weight:800;font-style:italic;margin-right:5px}.svp-jc-table .jc-center{text-align:center}.jc-center input{width:18px;height:18px;accent-color:#910022;margin:0;vertical-align:middle}@keyframes jc-ok{0%{background:#cdeedb}100%{background:#fff}}
 .svp-jc-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink-2);margin:10px 0}.svp-jc-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}.svp-jc-status{min-height:20px;font-size:12.5px;margin:8px 0;color:var(--ink-3)}.svp-jc-status.is-error{color:#99002d;font-weight:800}
 @media (hover:hover) and (pointer:fine){.svp-jc-scroll::-webkit-scrollbar{width:14px;height:14px}.svp-jc-scroll::-webkit-scrollbar-track{background:#f1f2f5}.svp-jc-scroll::-webkit-scrollbar-thumb{background:#b9bcc6;border-radius:10px;border:3px solid #f1f2f5}.svp-jc-scroll::-webkit-scrollbar-thumb:hover{background:#868b98}.svp-jc-scroll::-webkit-scrollbar-corner{background:#f1f2f5}@supports not selector(::-webkit-scrollbar){.svp-jc-scroll{scrollbar-width:auto;scrollbar-color:#b9bcc6 #f1f2f5}}}
-.svp-jc-wd{margin-top:14px;background:#fff;border-radius:16px;box-shadow:var(--neo-sm);padding:14px 16px}.svp-jc-wd header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px}.svp-jc-wd h3{margin:0;font-size:15px;outline:0}.svp-jc-wd header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-wrow{display:grid;grid-template-columns:150px 130px 150px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hairline);font-size:13px}.svp-jc-wrow.is-head{font-size:11.5px;font-weight:800;color:var(--ink-3);padding-top:0}.svp-jc-wrow .jc-amount{text-align:right;font-weight:800}.svp-jc-wrow input,.svp-jc-wrow select{width:100%;min-height:38px;border:1px solid var(--hairline-strong);border-radius:10px;padding:0 9px;background:#fff;color:var(--ink);font-size:13px}.svp-jc-wrow input[inputmode]{text-align:right}.svp-jc-wrow.is-error input,.svp-jc-wrow.is-error select{border-color:#d11f3a;background:#fff6f8}.svp-jc-wrow.is-ok input,.svp-jc-wrow.is-ok select{animation:jc-ok 1.4s ease-out}.svp-jc-wrow.is-saving{opacity:.6}.jc-pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:3px}.jc-pill.is-neutral{background:var(--surface-2);color:var(--ink-2)}.jc-pill.is-danger{background:#fce8ed;color:#99002d}.jc-pill.is-warn{background:#FDF2DC;color:#805600}.jc-wmsg{grid-column:1/-1;font-size:12px;color:#99002d;font-weight:800}.jc-wnote{grid-column:1/-1;font-size:12px;color:var(--ink-3)}
+.svp-jc-wd{box-sizing:border-box;margin:auto;border:0;width:min(780px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:min(86dvh,760px);overflow:auto;overscroll-behavior:contain;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 24px 56px -18px #14213d66;padding:0 18px 16px}.svp-jc-wd::backdrop{background:#14213d80}.svp-jc-wd header{position:sticky;top:0;z-index:1;background:#fff;padding:16px 0 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}.svp-jc-wd h3{margin:0;font-size:15px;outline:0}.svp-jc-wd header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-wrow{display:grid;grid-template-columns:150px 130px 150px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hairline);font-size:13px}.svp-jc-wrow.is-head{font-size:11.5px;font-weight:800;color:var(--ink-3);padding-top:0}.svp-jc-wrow .jc-amount{text-align:right;font-weight:800}.svp-jc-wrow input,.svp-jc-wrow select{width:100%;min-height:38px;border:1px solid var(--hairline-strong);border-radius:10px;padding:0 9px;background:#fff;color:var(--ink);font-size:13px}.svp-jc-wrow input[inputmode]{text-align:right}.svp-jc-wrow.is-error input,.svp-jc-wrow.is-error select{border-color:#d11f3a;background:#fff6f8}.svp-jc-wrow.is-ok input,.svp-jc-wrow.is-ok select{animation:jc-ok 1.4s ease-out}.svp-jc-wrow.is-saving{opacity:.6}.jc-pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:3px}.jc-pill.is-neutral{background:var(--surface-2);color:var(--ink-2)}.jc-pill.is-danger{background:#fce8ed;color:#99002d}.jc-pill.is-warn{background:#FDF2DC;color:#805600}.jc-wmsg{grid-column:1/-1;font-size:12px;color:#99002d;font-weight:800}.jc-wnote{grid-column:1/-1;font-size:12px;color:var(--ink-3)}
 .svp-jc-imp{margin:0 0 14px;background:#fff;border-radius:16px;box-shadow:var(--neo-sm);padding:14px 16px}.svp-jc-imp h3{margin:0;font-size:15px}.svp-jc-imp header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-imp h4{margin:14px 0 6px;font-size:13px}.svp-jc-imp .svp-jc-kpis{margin:12px 0 6px}.svp-jc-imp-list{max-height:min(40vh,340px);overflow:auto;border:1px solid var(--hairline-strong);border-radius:12px;overscroll-behavior:contain}.svp-jc-imp-table{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}.svp-jc-imp-table th,.svp-jc-imp-table td{padding:7px 9px;border-bottom:1px solid var(--hairline);text-align:left;vertical-align:top;background:#fff}.svp-jc-imp-table thead th{position:sticky;top:0;z-index:1;background:#f7f8fa;color:var(--ink-2);font-size:11.5px;font-weight:800}.svp-jc-imp-table .jc-num{text-align:right;white-space:nowrap}.svp-jc-imp-table .jc-items span{display:block;white-space:nowrap}.jc-imp-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}.jc-imp-progress{font-weight:800;color:var(--ink-2);margin:12px 0 0}
 @container savings-panel (max-width:600px){.svp-jc-wrow{grid-template-columns:1fr 1fr}.svp-jc-wrow.is-head{display:none}.svp-jc-scroll{max-height:65vh;scroll-padding-left:200px}.svp-jc-table .jc-folio{width:52px;min-width:52px;padding:0 6px}.svp-jc-table .jc-name{left:52px;min-width:124px;max-width:124px;padding:0 6px}}`;
   function Cell({
@@ -75220,6 +75220,10 @@ Object.assign(window, {
       role: 'alert'
     }, st.msg));
   }
+  // Owner request 2026-12-16: the detail floats over the table instead of opening below it. A modal <dialog>
+  // stays centered on screen and dims the grid. Esc inside a row only undoes that row (its keydown is canceled,
+  // so the window stays open); anywhere else Esc closes it like «Cerrar». The dialog is closed before onClose
+  // so the grid is no longer inert when focus goes back to the Retiros cell.
   function Withdrawals({
     person,
     rows,
@@ -75228,21 +75232,38 @@ Object.assign(window, {
     onSave,
     onClose
   }) {
-    const title = useRef(null);
+    const dialog = useRef(null),
+      title = useRef(null),
+      closeRef = useRef(null);
+    closeRef.current = () => {
+      const el = dialog.current;
+      if (el && el.open) el.close();
+      onClose();
+    };
     useEffect(() => {
-      title.current && title.current.focus();
-    }, [person.pid]);
-    return h('section', {
+      const el = dialog.current;
+      if (el && !el.open) el.showModal();
+      if (title.current) title.current.focus();
+      return () => {
+        if (el && el.open) el.close();
+      };
+    }, []);
+    return h('dialog', {
+      ref: dialog,
       className: 'svp-jc-wd',
       'aria-label': 'Retiros de ' + person.nombre,
-      'data-jc-withdrawals': person.pid
+      'data-jc-withdrawals': person.pid,
+      onCancel: e => {
+        e.preventDefault();
+        closeRef.current();
+      }
     }, h('header', null, h('div', null, h('h3', {
       ref: title,
       tabIndex: -1
     }, 'Retiros · ' + person.folio + ' ' + person.nombre), h('p', null, rows.length + ' retiro(s) · restado en la columna Retiros: ' + money(person.retiros))), h('button', {
       type: 'button',
       className: 'svp-btn',
-      onClick: onClose
+      onClick: () => closeRef.current()
     }, 'Cerrar')), h('div', {
       className: 'svp-jc-wrow is-head'
     }, h('span', null, 'Fecha'), h('span', {

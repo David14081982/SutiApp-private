@@ -122,8 +122,15 @@ async function main(){try{
    await page.locator('tr[data-pid=p1] td.jc-ret').click();
    const panelI=page.locator('[data-jc-withdrawals=p1]');await panelI.waitFor();
    assert.match(await text(panelI.locator('[data-withdrawal="IMPORT:55555555-5555-4555-8555-555555555555"]')),/Ya incluido en saldo inicial/);
-   await panelI.getByRole('button',{name:'Cerrar'}).click();await panelI.waitFor({state:'detached'});
+   // Owner request 2026-12-16: the detail is a floating window centered over the table, not a block below it.
+   const floatI=await panelI.evaluate(d=>{const r=d.getBoundingClientRect();return {tag:d.tagName,modal:d.matches(':modal'),cx:Math.round(r.left+r.width/2),top:r.top,bottom:r.bottom,width:r.width,
+    title:document.activeElement===d.querySelector('h3'),inert:!document.querySelector('[data-savings-jc-grid] table').contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};});
+   assert.deepEqual({tag:floatI.tag,modal:floatI.modal,cx:floatI.cx,title:floatI.title,inert:floatI.inert},{tag:'DIALOG',modal:true,cx:720,title:true,inert:true},JSON.stringify(floatI));
+   assert(floatI.top>0&&floatI.bottom<900&&floatI.width>=700&&floatI.width<=780,JSON.stringify(floatI));
+   await page.keyboard.press('Escape');await panelI.waitFor({state:'detached'});
+   assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('tr[data-pid=p1] td.jc-ret')),true);
    checks.push('Retiros: burbuja rosa solo para lo restado en la columna; gris = ya incluido en el saldo inicial; amarilla = sin entregar; la celda sigue abriendo el detalle');
+   checks.push('El detalle de Retiros es una ventana flotante centrada sobre la tabla (fondo oscurecido); Esc la cierra y el foco vuelve a la celda');
    // Owner request 2026-12-07: the JC tab uses the full module width and its table shows both scrollbars with a mouse.
    const wide=await page.evaluate(()=>({body:document.querySelector('.svp-body').getBoundingClientRect().width,box:document.querySelector('.svp-jc-scroll').getBoundingClientRect().width}));
    assert(wide.body>1300&&wide.box>1300,JSON.stringify(wide));
@@ -222,8 +229,13 @@ async function main(){try{
    await fresh.locator('input[type=date]').fill('2027-01-10');await fresh.locator('input[inputmode]').press('Enter');assert.match(await text(fresh),/Fecha no válida\./);
    assert.equal((await calls(page,'save_admin_savings_jc_withdrawal')).length,wc.length);
    await fresh.locator('input[inputmode]').press('Escape');
+   assert.equal(await panelW.evaluate(d=>d.open&&d.matches(':modal')),true,'Esc inside a row only undoes that row');
+   assert.equal(await fresh.locator('input[inputmode]').inputValue(),'');
+   await page.screenshot({path:path.join(out,'withdrawals-1440.png'),fullPage:false});
    await panelW.getByRole('button',{name:'Cerrar'}).click();await panelW.waitFor({state:'detached'});
+   assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('tr[data-pid=p2] td.jc-ret')),true);
    checks.push('Retiros en línea: importe y tipo se guardan con Enter/al cambiar; $0 quita el duplicado; fila vacía al final agrega uno nuevo; «sin entregar» solo lectura; fechas futuras rechazadas');
+   checks.push('Dentro de la ventana flotante, Esc en una fila solo deshace esa fila; «Cerrar» la cierra y regresa a la celda de Retiros');
 
    stage='desktop_reviewed_filters';
    await page.getByRole('checkbox',{name:'Revisado: ACOSTA CAMPOS LEONEL'}).check();
@@ -276,7 +288,13 @@ async function main(){try{
    await cell(page,'p1','2026-11-15').click();await page.keyboard.type('320');await page.keyboard.press('Enter');
    await page.waitForFunction(()=>/is-ok/.test(document.querySelector('[data-cell="p1|2026-11-15"]').className));await page.keyboard.press('Escape');
    await page.screenshot({path:path.join(out,'grid-390.png'),fullPage:false});
-   report.viewports[390]={status:'PASS',checks:['En teléfono la cuadrícula se desplaza dentro de su recuadro sin desbordar la página; la captura funciona igual']};
+   await page.locator('tr[data-pid=p2] td.jc-ret').click();
+   const panelP=page.locator('[data-jc-withdrawals=p2]');await panelP.waitFor();
+   const floatP=await panelP.evaluate(d=>{const r=d.getBoundingClientRect();return {modal:d.matches(':modal'),left:r.left,right:r.right,top:r.top,bottom:r.bottom,overflow:d.scrollWidth>d.clientWidth+1};});
+   assert(floatP.modal&&floatP.left>=0&&floatP.right<=390&&floatP.top>=0&&floatP.bottom<=900&&!floatP.overflow,JSON.stringify(floatP));
+   await page.screenshot({path:path.join(out,'withdrawals-390.png'),fullPage:false});
+   await panelP.getByRole('button',{name:'Cerrar'}).click();await panelP.waitFor({state:'detached'});
+   report.viewports[390]={status:'PASS',checks:['En teléfono la cuadrícula se desplaza dentro de su recuadro sin desbordar la página; la captura funciona igual','En teléfono la ventana flotante de Retiros cabe en la pantalla, sin desbordes']};
   }finally{await context.close();}
  }
  assert.deepEqual(report.browserErrors,[]);assert.deepEqual(report.networkAttempts,[]);assert.deepEqual(report.unexpectedCalls,[]);report.status='PASS';

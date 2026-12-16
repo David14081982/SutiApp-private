@@ -1,6 +1,7 @@
 'use strict';
-// H-SUTIFINANZAS-PRINT-REPORTS-001/002/003 live check on the published site (002: months by BK, action PRINT_REPORTS_V2;
-// 003: red «TOTAL GASTADO» for lines with expenses without BK and the note's accordion list). Read only: opens Admin › SUTIFINANZAS with the
+// H-SUTIFINANZAS-PRINT-REPORTS-001/002/003/004 live check on the published site (002: months by BK, action PRINT_REPORTS_V2;
+// 003: red «TOTAL GASTADO» for lines with expenses without BK and the note's accordion list; 004: visible scrollbars on
+// both tables — Chrome runs without Playwright's default --hide-scrollbars so the bars are measured as users see them). Read only: opens Admin › SUTIFINANZAS with the
 // controlled admin account, compares the section with the Edge data, downloads the combined Excel and reads it back.
 // The repository is public: evidence keeps checks and counts only, never amounts. Downloads go outside the repository.
 const fs=require('fs'),path=require('path'),os=require('os'),assert=require('assert/strict');
@@ -8,7 +9,7 @@ const {chromium}=require(process.env.SUTIAPP_PLAYWRIGHT_PATH||'C:/tmp/sutiapp-pl
 const ExcelJS=require('../app/vendor/exceljs-4.4.0/exceljs.min.js');
 const P=require('../app/sutifinanzas-print-reports.js');
 const {env:readEnv}=require('./voting-consultas-db.js');
-const env=readEnv(),target=process.argv[2]||'https://sutiapp.com/',version=process.argv[3]||'2026121601';
+const env=readEnv(),target=process.argv[2]||'https://sutiapp.com/',version=process.argv[3]||'2026121602';
 const out=path.resolve(__dirname,'../docs/qa/evidence/sutifinanzas-print-reports');
 const downloads=process.env.SUTIFINANZAS_LIVE_DOWNLOADS||fs.mkdtempSync(path.join(os.tmpdir(),'sutifinanzas-live-'));
 async function edgeRows(){
@@ -22,7 +23,7 @@ async function main(){
  let browser;const report={status:'FAIL',target,version,checks:{},edgeActions:[],writes:0,pageErrors:[]};
  try{
   const rows=await edgeRows(),year=P.years(rows)[0];assert(year,'NO_YEAR');
-  browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+  browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,ignoreDefaultArgs:['--hide-scrollbars']});
   const context=await browser.newContext({viewport:{width:1440,height:950},reducedMotion:'reduce',acceptDownloads:true}),page=await context.newPage();page.setDefaultTimeout(45000);
   page.on('pageerror',e=>report.pageErrors.push(e.message));
   page.on('request',r=>{const u=r.url();if(u.includes('/functions/v1/sutifinanzas')&&r.method()==='POST'){try{report.edgeActions.push(JSON.parse(r.postData()||'{}').action);}catch(_){report.edgeActions.push('?');}}
@@ -78,9 +79,14 @@ async function main(){
   P.REPORTS.forEach((def,i)=>{assert.equal(shown[i].body,P.build(rows,def,year,'APROBADO').lines.length,'NOT_ALL_ROWS_'+def.id);assert.equal(shown[i].more,false);assert.equal(shown[i].cut,0,'NAMES_CUT_'+def.id);});
   const sc=page.locator('.sfp-card').nth(1).locator('.sfp-scroll');await sc.scrollIntoViewIfNeeded();
   const pinned=await sc.evaluate(s=>{s.scrollTop=(s.scrollHeight-s.clientHeight)/2;s.scrollLeft=300;const b=s.getBoundingClientRect(),rs=s.querySelectorAll('[role=row]'),h=rs[0].children,t=rs[rs.length-1].children,m=rs[Math.floor(rs.length/2)].children;
-   return {inner:s.scrollHeight>s.clientHeight,head:Math.round(h[3].getBoundingClientRect().top-b.top),total:Math.round(b.bottom-t[3].getBoundingClientRect().bottom),clave:Math.round(m[0].getBoundingClientRect().left-b.left)};});
+   return {inner:s.scrollHeight>s.clientHeight,head:Math.round(h[3].getBoundingClientRect().top-b.top),total:Math.round(b.top+s.clientTop+s.clientHeight-t[3].getBoundingClientRect().bottom),clave:Math.round(m[0].getBoundingClientRect().left-b.left)};});
   assert(pinned.inner,'NO_INNER_SCROLL');assert(pinned.head<=1&&pinned.total<=1&&pinned.clave<=1,'NOT_PINNED_'+JSON.stringify(pinned));
   report.rowsShown=shown.map(x=>x.body);report.checks.allRowsFullNames='PASS';report.checks.pinnedHeaderTotal='PASS';
+  // Visible scrollbars (owner, 2026-12-16): the app hides every scrollbar globally; both report tables show theirs.
+  const bars=()=>page.locator('.sfp-scroll').evaluateAll(els=>els.map(el=>{const c=getComputedStyle(el);
+   return {x:el.scrollWidth>el.clientWidth,y:el.scrollHeight>el.clientHeight,h:el.offsetHeight-el.clientHeight-parseFloat(c.borderTopWidth)-parseFloat(c.borderBottomWidth),v:el.offsetWidth-el.clientWidth-parseFloat(c.borderLeftWidth)-parseFloat(c.borderRightWidth)};}));
+  const barsOk=(list,tag)=>{assert.equal(list.length,P.REPORTS.length,'SCROLL_AREAS_'+tag);list.forEach((b,i)=>{assert(b.x||b.y,'NOTHING_TO_SCROLL_'+tag+'_'+i);if(b.x)assert(b.h>=8,'NO_HORIZONTAL_BAR_'+tag+'_'+i);if(b.y)assert(b.v>=8,'NO_VERTICAL_BAR_'+tag+'_'+i);});return list.map(b=>({horizontal:b.x?b.h:null,vertical:b.y?b.v:null}));};
+  report.scrollbars={desktop:barsOk(await bars(),'DESKTOP')};
   // Existing pivot table and its export stay in place.
   await page.getByRole('heading',{name:'Tabla dinámica del gasto'}).waitFor();assert(await page.getByRole('button',{name:'Exportar a Excel'}).isVisible());report.checks.pivotUnchanged='PASS';
   // Combined Excel: same numbers as the model, letter landscape, one page wide.
@@ -99,6 +105,7 @@ async function main(){
   // Phone width: no horizontal overflow.
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(400);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);assert(overflow<=1,'OVERFLOW_390_'+overflow);report.checks.phone390='PASS';
+  report.scrollbars.phone=barsOk(await bars(),'PHONE');report.checks.visibleScrollbars='PASS';
   assert.deepEqual(report.pageErrors,[]);assert.equal(report.writes,0);assert(report.edgeActions.every(a=>a==='LOAD'||a===P.ACTION)&&report.edgeActions.includes(P.ACTION),'EDGE_ACTIONS');
   report.edgeActions=[...new Set(report.edgeActions)];report.status='PASS';
  }finally{if(browser)await browser.close();fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'browser-live-'+version+'.json'),JSON.stringify({at:new Date().toISOString(),...report},null,2)+'\n');console.log(JSON.stringify(report));}

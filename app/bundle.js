@@ -1411,6 +1411,12 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
 .sfp-empty span{font-size:14px;color:#6B6560}
 .sfp-preview{display:flex;flex-direction:column;gap:8px}
 .sfp-scroll{overflow:auto;max-height:max(320px,calc(100vh - 96px));border:1px solid #EDE8E3;border-radius:12px}
+.sfp-scroll::-webkit-scrollbar{width:12px;height:12px}
+.sfp-scroll::-webkit-scrollbar-track{background:#F6F2EF}
+.sfp-scroll::-webkit-scrollbar-thumb{background:#8F847C;border-radius:8px;border:2px solid #F6F2EF}
+.sfp-scroll::-webkit-scrollbar-thumb:hover{background:#6B6560}
+.sfp-scroll::-webkit-scrollbar-corner{background:#F6F2EF}
+@supports not selector(::-webkit-scrollbar){.sfp-scroll{scrollbar-width:auto;scrollbar-color:#8F847C #F6F2EF}}
 .sfp-grid{display:grid;width:max-content;min-width:100%}
 .sfp-c{padding:10px 14px;font-size:14px;border-bottom:1px solid #EFEBE7;white-space:nowrap;font-variant-numeric:tabular-nums;background:var(--bg,#FFFFFF);display:flex;align-items:center}
 .sfp-c.sfp-num{text-align:right;justify-content:flex-end}

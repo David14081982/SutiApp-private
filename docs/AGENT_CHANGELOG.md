@@ -1,5 +1,14 @@
 # Bitácora de agentes
 
+## H-SUTIFINANZAS-PRINT-REPORTS-004 — 2026-12-16 — READY (pendiente de publicar)
+
+Reportes para imprimir de SUTIFINANZAS (orden del propietario): barra de desplazamiento visible,
+vertical y horizontal, en las dos tablas (Secretaría y Partida). La app esconde todas las barras de
+forma global; sólo el contenedor de estas dos tablas la muestra (mismo método que el Reporte JC). Sólo
+CSS, sin cambios de datos ni de servidor. La prueba en vivo ahora mide las barras (Chrome sin
+`--hide-scrollbars`). Pruebas y navegador local PASS.
+[H-SUTIFINANZAS-PRINT-REPORTS-004](audits/H-SUTIFINANZAS-PRINT-REPORTS-004.md).
+
 ## H-SUTIFINANZAS-PRINT-REPORTS-003 — 2026-12-16 — PUBLISHED
 
 Reportes para imprimir de SUTIFINANZAS (orden del propietario): «TOTAL GASTADO» en rojo en los renglones

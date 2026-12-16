@@ -2,7 +2,7 @@
    Reads the «Ahorro» sheet of the template or of the full Reporte JC Excel, compares it with the
    server's current grid and builds the template. Pure functions: the server checks and writes every
    amount with the grid's own writers. Folio, «Saldo inicial (julio 2026)» and the date columns are
-   read; name, process, type, balance, withdrawals and adjustments always come from the system. */
+   read; name, process, type, balance, yields, withdrawals and adjustments always come from the system. */
 (function(){
  'use strict';
  const START='2026-07-05';
@@ -103,7 +103,8 @@
    if(h==='folio')col={c,kind:'folio',key:'folio',label:'Folio'};
    else if(h.startsWith('saldo inicial'))col={c,kind:'inicial',key:'inicial',label};
    else if(d)col={c,kind:'date',key:d,label};
-   else if(SYSTEM.includes(h))col={c,kind:'system',key:'system:'+h,label};
+   // «Rendimientos jul–dic 2026», one per semester (H-SAVINGS-JC-YIELD-001): calculated by the system, never imported.
+   else if(SYSTEM.includes(h)||h.startsWith('rendimiento'))col={c,kind:'system',key:'system:'+h,label};
    else col={c,kind:'unknown',key:'unknown:'+c,label};
    if(seen.has(col.key)&&col.kind!=='system')col={...col,kind:'repeated',key:'repeated:'+c};
    seen.add(col.key);columns.push(col);

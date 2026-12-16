@@ -74473,7 +74473,7 @@ Object.assign(window, {
    Reads the «Ahorro» sheet of the template or of the full Reporte JC Excel, compares it with the
    server's current grid and builds the template. Pure functions: the server checks and writes every
    amount with the grid's own writers. Folio, «Saldo inicial (julio 2026)» and the date columns are
-   read; name, process, type, balance, withdrawals and adjustments always come from the system. */
+   read; name, process, type, balance, yields, withdrawals and adjustments always come from the system. */
 (function(){
  'use strict';
  const START='2026-07-05';
@@ -74574,7 +74574,8 @@ Object.assign(window, {
    if(h==='folio')col={c,kind:'folio',key:'folio',label:'Folio'};
    else if(h.startsWith('saldo inicial'))col={c,kind:'inicial',key:'inicial',label};
    else if(d)col={c,kind:'date',key:d,label};
-   else if(SYSTEM.includes(h))col={c,kind:'system',key:'system:'+h,label};
+   // «Rendimientos jul–dic 2026», one per semester (H-SAVINGS-JC-YIELD-001): calculated by the system, never imported.
+   else if(SYSTEM.includes(h)||h.startsWith('rendimiento'))col={c,kind:'system',key:'system:'+h,label};
    else col={c,kind:'unknown',key:'unknown:'+c,label};
    if(seen.has(col.key)&&col.kind!=='system')col={...col,kind:'repeated',key:'repeated:'+c};
    seen.add(col.key);columns.push(col);
@@ -74747,6 +74748,10 @@ Object.assign(window, {
     INITIAL: 0,
     PENDING: 0
   });
+  // H-SAVINGS-JC-YIELD-001: one read-only column per semester since July 2026. A semester missing from
+  // rend_periodos is «Pendiente» for that person (not calculated yet, or in review) and adds nothing.
+  const NO_YIELDS = Object.freeze([]);
+  const yieldOf = (p, key) => p.rend_periodos && Object.prototype.hasOwnProperty.call(p.rend_periodos, key) ? Number(p.rend_periodos[key]) || 0 : null;
   const badgeText = (k, n) => {
     const b = BADGES.find(x => x[0] === k);
     return n + ' ' + (n === 1 ? b[2] : b[3]);
@@ -74777,7 +74782,7 @@ Object.assign(window, {
   }
   const css = `.svp-jc-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:4px 0 14px}.svp-jc-kpi{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:var(--neo-sm);min-width:0}.svp-jc-kpi small{display:block;font-size:12px;font-weight:800;color:var(--ink-3)}.svp-jc-kpi b{display:block;font-size:20px;font-weight:900;font-variant-numeric:tabular-nums;margin-top:3px}.svp-jc-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.svp .svp-jc-tools .svp-search{flex:1 1 220px;margin:0;min-height:46px}.svp-jc-tools select{min-height:46px;border:1px solid var(--hairline-strong);border-radius:12px;background:#fff;padding:0 12px;color:var(--ink);font-weight:700}.svp-jc-tools .svp-btn{flex:none}
 .svp-jc-scroll{overflow:auto;max-height:min(70vh,720px);border:1px solid var(--hairline-strong);border-radius:14px;background:#fff;scroll-padding:40px 8px 40px 300px;overscroll-behavior:contain}.svp-jc-table{border-collapse:separate;border-spacing:0;font-size:12.5px;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:100%}.svp-jc-table th,.svp-jc-table td{padding:0 9px;height:34px;border-bottom:1px solid var(--hairline);text-align:right;background:#fff;font-weight:600}.svp-jc-table thead th{position:sticky;top:0;z-index:2;background:#f7f8fa;color:var(--ink-2);font-weight:800;font-size:11.5px;border-bottom:1px solid var(--hairline-strong)}.svp-jc-table tfoot th,.svp-jc-table tfoot td{position:sticky;bottom:0;z-index:2;background:#f7f8fa;font-weight:900;border-top:1px solid var(--hairline-strong)}.svp-jc-table .jc-folio{position:sticky;left:0;z-index:1;width:64px;min-width:64px;text-align:left;color:var(--ink-2);font-weight:700}.svp-jc-table .jc-name{position:sticky;left:64px;z-index:1;min-width:220px;max-width:220px;overflow:hidden;text-overflow:ellipsis;text-align:left;border-right:1px solid var(--hairline-strong);font-weight:800}.svp-jc-table thead .jc-folio,.svp-jc-table thead .jc-name,.svp-jc-table tfoot .jc-folio,.svp-jc-table tfoot .jc-name{z-index:3}.svp-jc-table .jc-txt{text-align:left;color:var(--ink-2)}.svp-jc-table .jc-strong{font-weight:900}.svp-jc-table .is-negative{color:#b4152b}.svp-jc-table .jc-zero{color:var(--ink-3);font-weight:500}
-.jc-cell.is-editable{cursor:text}.jc-cell.is-editable:hover{box-shadow:inset 0 0 0 1px var(--guinda)}.svp-jc-table .jc-cell:focus-visible,.svp-jc-table .jc-ret:focus-visible{outline:2px solid #456bc0;outline-offset:-2px}.svp-jc-table .jc-cell.is-locked{background:var(--surface-2);color:var(--ink-3)}.svp-jc-table .jc-cell.is-editing{box-shadow:inset 0 0 0 2px var(--guinda);padding:0 3px}.jc-cell input{width:100%;min-width:76px;border:0;outline:0;background:transparent;text-align:right;font:inherit;font-weight:800;color:var(--ink);padding:0 5px;height:30px}.svp-jc-table .jc-cell.is-saving{color:var(--ink-3)}.svp-jc-table .jc-cell.is-ok{animation:jc-ok 1.4s ease-out}.svp-jc-table .jc-cell.is-error{background:#fce8ed;color:#99002d;box-shadow:inset 0 0 0 1px #d11f3a}.jc-check{margin-left:4px;color:#0E6B41;font-weight:900}.svp-jc-table .jc-ret{cursor:pointer;color:#b4152b;font-weight:800}.svp-jc-table .jc-ret.jc-zero{color:var(--ink-3);font-weight:600}.svp-jc-table .jc-ret.is-open{box-shadow:inset 0 0 0 2px var(--guinda)}.jc-count{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:#fce8ed;color:#99002d;font-size:11px;font-weight:900}.jc-count+.jc-count{margin-left:4px}.jc-count.is-initial{background:var(--surface-2);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--hairline-strong)}.jc-count.is-pending{background:#FDF2DC;color:#805600}.svp-jc-table .jc-center{text-align:center}.jc-center input{width:18px;height:18px;accent-color:#910022;margin:0;vertical-align:middle}@keyframes jc-ok{0%{background:#cdeedb}100%{background:#fff}}
+.jc-cell.is-editable{cursor:text}.jc-cell.is-editable:hover{box-shadow:inset 0 0 0 1px var(--guinda)}.svp-jc-table .jc-cell:focus-visible,.svp-jc-table .jc-ret:focus-visible{outline:2px solid #456bc0;outline-offset:-2px}.svp-jc-table .jc-cell.is-locked{background:var(--surface-2);color:var(--ink-3)}.svp-jc-table .jc-cell.is-editing{box-shadow:inset 0 0 0 2px var(--guinda);padding:0 3px}.jc-cell input{width:100%;min-width:76px;border:0;outline:0;background:transparent;text-align:right;font:inherit;font-weight:800;color:var(--ink);padding:0 5px;height:30px}.svp-jc-table .jc-cell.is-saving{color:var(--ink-3)}.svp-jc-table .jc-cell.is-ok{animation:jc-ok 1.4s ease-out}.svp-jc-table .jc-cell.is-error{background:#fce8ed;color:#99002d;box-shadow:inset 0 0 0 1px #d11f3a}.jc-check{margin-left:4px;color:#0E6B41;font-weight:900}.svp-jc-table .jc-ret{cursor:pointer;color:#b4152b;font-weight:800}.svp-jc-table .jc-ret.jc-zero{color:var(--ink-3);font-weight:600}.svp-jc-table .jc-ret.is-open{box-shadow:inset 0 0 0 2px var(--guinda)}.jc-count{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:#fce8ed;color:#99002d;font-size:11px;font-weight:900}.jc-count+.jc-count{margin-left:4px}.jc-count.is-initial{background:var(--surface-2);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--hairline-strong)}.jc-count.is-pending{background:#FDF2DC;color:#805600}.svp-jc-table .jc-yield.is-pending{color:#9a6813;font-weight:700;font-style:italic}.jc-pend{color:#9a6813;font-weight:800;font-style:italic;margin-right:5px}.svp-jc-table .jc-center{text-align:center}.jc-center input{width:18px;height:18px;accent-color:#910022;margin:0;vertical-align:middle}@keyframes jc-ok{0%{background:#cdeedb}100%{background:#fff}}
 .svp-jc-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink-2);margin:10px 0}.svp-jc-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}.svp-jc-status{min-height:20px;font-size:12.5px;margin:8px 0;color:var(--ink-3)}.svp-jc-status.is-error{color:#99002d;font-weight:800}
 @media (hover:hover) and (pointer:fine){.svp-jc-scroll::-webkit-scrollbar{width:14px;height:14px}.svp-jc-scroll::-webkit-scrollbar-track{background:#f1f2f5}.svp-jc-scroll::-webkit-scrollbar-thumb{background:#b9bcc6;border-radius:10px;border:3px solid #f1f2f5}.svp-jc-scroll::-webkit-scrollbar-thumb:hover{background:#868b98}.svp-jc-scroll::-webkit-scrollbar-corner{background:#f1f2f5}@supports not selector(::-webkit-scrollbar){.svp-jc-scroll{scrollbar-width:auto;scrollbar-color:#b9bcc6 #f1f2f5}}}
 .svp-jc-wd{margin-top:14px;background:#fff;border-radius:16px;box-shadow:var(--neo-sm);padding:14px 16px}.svp-jc-wd header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:8px}.svp-jc-wd h3{margin:0;font-size:15px;outline:0}.svp-jc-wd header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-wrow{display:grid;grid-template-columns:150px 130px 150px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hairline);font-size:13px}.svp-jc-wrow.is-head{font-size:11.5px;font-weight:800;color:var(--ink-3);padding-top:0}.svp-jc-wrow .jc-amount{text-align:right;font-weight:800}.svp-jc-wrow input,.svp-jc-wrow select{width:100%;min-height:38px;border:1px solid var(--hairline-strong);border-radius:10px;padding:0 9px;background:#fff;color:var(--ink);font-size:13px}.svp-jc-wrow input[inputmode]{text-align:right}.svp-jc-wrow.is-error input,.svp-jc-wrow.is-error select{border-color:#d11f3a;background:#fff6f8}.svp-jc-wrow.is-ok input,.svp-jc-wrow.is-ok select{animation:jc-ok 1.4s ease-out}.svp-jc-wrow.is-saving{opacity:.6}.jc-pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:3px}.jc-pill.is-neutral{background:var(--surface-2);color:var(--ink-2)}.jc-pill.is-danger{background:#fce8ed;color:#99002d}.jc-pill.is-warn{background:#FDF2DC;color:#805600}.jc-wmsg{grid-column:1/-1;font-size:12px;color:#99002d;font-weight:800}.jc-wnote{grid-column:1/-1;font-size:12px;color:var(--ink-3)}
@@ -74841,6 +74846,7 @@ Object.assign(window, {
   const Row = memo(function Row({
     p,
     dates,
+    yields,
     labels,
     rules,
     canEdit,
@@ -74895,6 +74901,14 @@ Object.assign(window, {
         st: st && st[d],
         act
       });
+    }), yields.map(y => {
+      const v = yieldOf(p, y.key);
+      return h('td', {
+        key: 'y' + y.key,
+        'data-jc-yield': y.key,
+        className: 'jc-yield' + (v == null ? ' is-pending' : v < 0 ? ' is-negative' : v === 0 ? ' jc-zero' : ''),
+        title: v == null ? 'Se calcula al cierre del semestre' : undefined
+      }, v == null ? 'Pendiente' : money(v));
     }), h('td', {
       className: 'jc-ret' + (open ? ' is-open' : '') + (p.retiros ? '' : ' jc-zero'),
       tabIndex: 0,
@@ -75312,6 +75326,7 @@ Object.assign(window, {
     statusRef.current = status;
     const meta = load.data,
       dates = meta ? meta.dates : [],
+      yields = meta && Array.isArray(meta.yields) ? meta.yields : NO_YIELDS,
       rules = meta ? meta.date_rules || {} : {},
       canEdit = !!(meta && meta.can_edit),
       today = meta ? meta.today : '';
@@ -75359,7 +75374,8 @@ Object.assign(window, {
         inicial: 0,
         retiros: 0,
         ajustes: 0,
-        dates: {}
+        dates: {},
+        yields: {}
       };
       visible.forEach(p => {
         t.saldo += Number(p.saldo) || 0;
@@ -75368,6 +75384,9 @@ Object.assign(window, {
         t.ajustes += Number(p.ajustes) || 0;
         dates.forEach(d => {
           t.dates[d] = (t.dates[d] || 0) + (Number(p.celdas && p.celdas[d]) || 0);
+        });
+        yields.forEach(y => {
+          t.yields[y.key] = (t.yields[y.key] || 0) + (yieldOf(p, y.key) || 0);
         });
       });
       const r = x => Math.round(x * 100) / 100;
@@ -75378,8 +75397,11 @@ Object.assign(window, {
       dates.forEach(d => {
         t.dates[d] = r(t.dates[d]);
       });
+      yields.forEach(y => {
+        t.yields[y.key] = r(t.yields[y.key] || 0);
+      });
       return t;
-    }, [visible, dates]);
+    }, [visible, dates, yields]);
     const programTotal = useMemo(() => Math.round(people.reduce((a, p) => a + (Number(p.saldo) || 0), 0) * 100) / 100, [people]);
     const reviewed = useMemo(() => people.filter(p => p.reviewed).length, [people]);
     // Per-person badge counts, rebuilt only when withdrawals change so the memoized rows keep a stable prop.
@@ -76031,7 +76053,12 @@ Object.assign(window, {
       key: d,
       scope: 'col',
       title: dmy(d)
-    }, labels[d])), h('th', {
+    }, labels[d])), yields.map(y => h('th', {
+      key: 'y' + y.key,
+      scope: 'col',
+      'data-jc-yield-head': y.key,
+      title: 'Rendimiento del semestre, abonado al cierre del semestre'
+    }, 'Rendimientos ' + y.label)), h('th', {
       scope: 'col'
     }, 'Retiros'), h('th', {
       scope: 'col'
@@ -76042,6 +76069,7 @@ Object.assign(window, {
       key: p.pid,
       p,
       dates,
+      yields,
       labels,
       rules,
       canEdit,
@@ -76052,7 +76080,7 @@ Object.assign(window, {
       open: openPid === p.pid,
       act
     })), !visible.length && h('tr', null, h('td', {
-      colSpan: dates.length + 9,
+      colSpan: dates.length + yields.length + 9,
       className: 'jc-txt'
     }, 'Sin coincidencias.'))), h('tfoot', null, h('tr', null, h('th', {
       className: 'jc-folio',
@@ -76063,7 +76091,9 @@ Object.assign(window, {
       className: totals.saldo < 0 ? 'is-negative' : ''
     }, money(totals.saldo)), h('td', null, money(totals.inicial)), dates.map(d => h('td', {
       key: d
-    }, plain(totals.dates[d]))), h('td', {
+    }, plain(totals.dates[d]))), yields.map(y => h('td', {
+      key: 'y' + y.key
+    }, money(totals.yields[y.key]))), h('td', {
       className: 'is-negative'
     }, totals.retiros ? money(-totals.retiros) : money(0)), h('td', null, money(totals.ajustes)), h('td', {
       className: 'jc-center'
@@ -76096,7 +76126,9 @@ Object.assign(window, {
         marginLeft: 0,
         marginRight: 5
       }
-    }, 'N'), 'Retiros sin entregar (no se descuentan)'), h('span', null, 'Toca la celda de Retiros para ver el detalle')), open && h(Withdrawals, {
+    }, 'N'), 'Retiros sin entregar (no se descuentan)'), yields.length > 0 && h('span', null, h('span', {
+      className: 'jc-pend'
+    }, 'Pendiente'), 'Rendimiento del semestre que todavía no se calcula (no suma al saldo)'), h('span', null, 'Toca la celda de Retiros para ver el detalle')), open && h(Withdrawals, {
       key: open.pid,
       person: open,
       rows: withdrawals.get(open.pid) || [],

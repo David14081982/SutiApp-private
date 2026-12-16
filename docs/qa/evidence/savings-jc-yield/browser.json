@@ -1,0 +1,49 @@
+{
+  "status": "PASS",
+  "data": "SYNTHETIC_ONLY",
+  "network": "BLOCKED",
+  "sourceHashes": {
+    "app/icons.jsx": "b4f95ea86d3a4c907f88236555ba038e9477527646517759a8559cd596687464",
+    "app/savings-panel-reference.jsx": "45bf219683caddbefd5b87c32bba3149c234633516a4109c586b025296ee4671",
+    "app/savings-panel-repository.js": "8182686dde0058f6ce81fdecbf59ece861d7eb28502e3a63caf4e536caf40035",
+    "app/savings-withdrawal-history-repository.js": "a5883f8ded224d7178fdb1011ed5bfa1d301b65734fe3c71bd24f412d5dc95c6",
+    "app/savings-certification-admin.jsx": "60144aeb80e9a8a1d751557c7ef4d0a4828eb1fabc37e268cb83911dfbc569ad",
+    "app/savings-runtime-admin.jsx": "6d366bf1e5cce53f8bd362d42ac28f2fd6d159b6ce0c0d91c228124c67d8e234",
+    "app/savings-bulk-admin.jsx": "397e85d149bc70af727cbb6231c10bdeb2f63d8c0249dde0e8022a5b20f65b05",
+    "app/savings-access-admin.jsx": "d9216b6b6700bc06b3f3bfe84b3efbe8e03233284a34fbd3db3c983d0ffc37e0",
+    "app/savings-individual-withdrawal-repository.js": "bd5c3b95357eb8fdaeab1d6254326bb0bce588cd8eb6c7713be5a6d47ba092bf",
+    "app/savings-individual-withdrawal.jsx": "4feb145d843865075c2525dda30bf20bf6840b92cfff2e690af6c2d7acbfb681",
+    "app/savings-rh-repository.js": "511a57a4f52501aa6fbc27208bfe8fd5c57703d30dd382d481e95825015d3cf6",
+    "app/savings-rh-report.jsx": "5bfbc8d35549183b4a090e7d59428978b8a1771f7368d7d3f35b732dc2bc544b",
+    "app/savings-jc-repository.js": "029629b927cb6d66883667eea1519e4c869f71a4f2e23b0cb88c28f87461d797",
+    "app/savings-jc-import.js": "92ae4b39a2b283c0000afd7be7411c8a24946ff7f57f7529e18034786d5d53d9",
+    "app/savings-jc-grid.jsx": "c28a94b8b74342b0ddcb45c654234cb0d3b898a27fb675b3d2d661e9416174b9",
+    "app/document-generation-design.js": "120ff1456b8f827db6297df68e7185a2e6a509cdf201994c953644f16309e2df",
+    "app/document-generation-repository.js": "7607eea6f6bc4df3ef98b57f0679cdcf35f09ef241d037e186140b638e66f4c8",
+    "app/screens-admin-document-generation.jsx": "15a3371a20ef238dd83ce5eba94cd63b7e9a74dc6ce297209b6ee3591bdd86c8",
+    "app/savings-panel-admin.jsx": "9e456a7708fac19f325e2738046ab9c2cc19b304374cfb2cbe310b1ab8fb34a2"
+  },
+  "checks": [],
+  "viewports": {
+    "390": {
+      "status": "PASS",
+      "checks": [
+        "En teléfono la columna se alcanza desplazando la cuadrícula dentro de su recuadro, sin desbordar la página"
+      ]
+    },
+    "1440": {
+      "status": "PASS",
+      "checks": [
+        "La columna «Rendimientos jul–dic 2026» aparece después de la última fecha y antes de Retiros",
+        "Cada persona muestra su rendimiento abonado, $0.00 si el semestre cerró sin rendimiento o «Pendiente» si todavía no se calcula",
+        "El total de la columna suma solo lo abonado y el Saldo (HOY) ya lo incluye",
+        "La columna es de solo lectura: el rendimiento lo calcula el sistema",
+        "Al capturar una fecha la fila se reemplaza con la respuesta del servidor y el rendimiento se conserva",
+        "Sin semestres en la respuesta la tabla queda exactamente como antes"
+      ]
+    }
+  },
+  "browserErrors": [],
+  "networkAttempts": [],
+  "unexpectedCalls": []
+}

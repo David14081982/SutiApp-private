@@ -1,5 +1,18 @@
 # Bitácora de agentes
 
+## H-SAVINGS-JC-YIELD-001 — 2026-12-15 — PREPARED
+
+Columna «Rendimientos» del Reporte JC (orden del propietario: «prepara la columna Rendimientos del
+Reporte JC»). Una columna de sólo lectura por semestre desde julio 2026 («Rendimientos jul–dic 2026»)
+en la cuadrícula y en el Excel, entre las fechas y Retiros: rendimiento abonado del semestre, $0.00 si
+cerró sin rendimiento o «Pendiente»; Saldo (HOY) = Saldo inicial + fechas + Rendimientos − Retiros +
+Ajustes. Migración `20261215000200_savings_jc_yield` con recovery (sólo `savings_jc_private.report`);
+Edge `savings-jc-report`; bundle v2026121503. Réplica privada de producción PASS (antes de abonar todo
+idéntico + «Pendiente»; semestre abonado con los escritores reales y tasa de prueba: cuadra al
+centavo; la definición anterior lo rechaza; recovery exacta). Navegador sintético PASS; ensayo del
+script de publicación en la réplica PASS; regresión PASS. ADR-127. Publicación pendiente de
+autorización. [H-SAVINGS-JC-YIELD-001](audits/H-SAVINGS-JC-YIELD-001.md).
+
 ## H-SAVINGS-YIELD-PERIODS-001 — 2026-12-15 — PUBLISHED
 
 Rendimiento separado por periodo (sólo presentación). Tarjeta roja de Admin › Ahorro › Personas:

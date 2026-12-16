@@ -1,5 +1,21 @@
 # Registro de decisiones arquitectónicas
 
+## H-SAVINGS-JC-YIELD-001 — Columna «Rendimientos» del Reporte JC, 2026-12-15 (ADR-127)
+
+El Reporte JC fallaba a propósito ante cualquier `YIELD_CREDIT` (`SAVINGS_JC_UNSUPPORTED_MOVEMENT`)
+porque no había columna aprobada; abonar el rendimiento de julio–diciembre 2026 lo habría dejado sin
+funcionar. El propietario pidió preparar la columna (2026-12-15). Siguiendo ADR-126 (cada rendimiento
+con su periodo), el reporte tiene una columna de sólo lectura por semestre desde julio 2026
+(«Rendimientos jul–dic 2026», …) entre las fechas y Retiros: la suma de los `YIELD_CREDIT` del periodo
+(llave `PERIOD_YIELD:<periodo>:<persona>`), o «Pendiente» mientras el periodo no abone ni excluya a la
+persona (mismo criterio que `annual.closed` de la proyección del ahorrador). La identidad pasa a
+`Saldo inicial + fechas + Rendimientos − Retiros + Ajustes = saldo`, al centavo; el saldo inicial ya
+trae el rendimiento al 30 jun 2026. `HOLD_SETTLEMENT` y un `YIELD_CREDIT` sin periodo siguen fallando
+de forma visible. Sólo cambia `savings_jc_private.report(uuid)` (sustitución exacta con guardia de
+md5 y respaldo privado), la Edge `savings-jc-report` (compatible con ambas respuestas), la cuadrícula y
+el importador (la columna se informa como «Se toma del sistema»). Sin cambios de datos, saldos,
+escritores ni permisos. [Auditoría](audits/H-SAVINGS-JC-YIELD-001.md).
+
 ## H-SAVINGS-YIELD-PERIODS-001 — Rendimiento por periodo, 2026-12-15 (ADR-126)
 
 La tarjeta roja de Admin › Ahorro › Personas decía «Rendimiento incluido» sin fecha y se leía como lo

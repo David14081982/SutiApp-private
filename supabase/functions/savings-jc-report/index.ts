@@ -10,8 +10,13 @@ function headers(origin: string | null) {
     "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin", "Cache-Control": "no-store" };
 }
 
+// rendimientos / rend_periodos (H-SAVINGS-JC-YIELD-001): credited semester yield, total and per closed
+// semester. A semester missing from rend_periodos is «Pendiente» for that person. Optional, so the
+// builder still accepts the previous payload (no yield columns).
 type Person = { folio: string; nombre: string; proceso: string | null; categoria: string | null; saldo: number;
-  inicial: number; retiros: number; ajustes: number; celdas: Record<string, number> };
+  inicial: number; retiros: number; ajustes: number; celdas: Record<string, number>;
+  rendimientos?: number; rend_periodos?: Record<string, number> };
+type YieldColumn = { key: string; label: string };
 type Withdrawal = { origen: string; folio: string; proceso: string | null; nombre: string; fecha: string;
   categoria: string | null; continua: string | null; monto: number | null; estado: string | null; aplica: string };
 type AmountHistory = { id: string; folio: string | null; fecha: string | null; actual: number | null;
@@ -38,9 +43,17 @@ const iso = (v: unknown) => {
 const ddmmyyyy = (d: string) => d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4);
 function col(n: number) { let s = ""; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 
-function build(data: { today: string; generated_at: string; dates: string[]; people: Person[]; withdrawals: Withdrawal[]; amount_history: AmountHistory[] }) {
+function build(data: { today: string; generated_at: string; dates: string[]; yields?: YieldColumn[]; people: Person[]; withdrawals: Withdrawal[]; amount_history: AmountHistory[] }) {
   const dates = data.dates.map(iso), today = iso(data.today);
   if (!dates.length || !Array.isArray(data.people) || !Array.isArray(data.withdrawals)) throw new ReportError("SAVINGS_JC_FILE_INVALID");
+  if (data.yields != null && !Array.isArray(data.yields)) throw new ReportError("SAVINGS_JC_FILE_INVALID");
+  const yields = (data.yields || []).map(y => {
+    if (!y || typeof y.key !== "string" || !/^\d{4}-S[12]$/.test(y.key) || typeof y.label !== "string" || !y.label.trim())
+      throw new ReportError("SAVINGS_JC_FILE_INVALID");
+    return { key: y.key, label: y.label.trim() };
+  });
+  if (new Set(yields.map(y => y.key)).size !== yields.length) throw new ReportError("SAVINGS_JC_FILE_INVALID");
+  const yieldKeys = new Set(yields.map(y => y.key));
   if (data.people.length > 20000 || data.withdrawals.length > 20000) throw new ReportError("SAVINGS_JC_ROW_LIMIT");
   const withdrawals = data.withdrawals.map(w => ({ ...w, fecha: iso(w.fecha), nombre: String(w.nombre || "").trim() }));
   const retirosPorFolio = new Map<string, number>();
@@ -57,9 +70,14 @@ function build(data: { today: string; generated_at: string; dates: string[]; peo
     folios.add(p.folio);
     const cells = dates.reduce((sum, d) => sum + cents(p.celdas?.[d] ?? 0), 0);
     if (Object.keys(p.celdas || {}).some(d => !dates.includes(d))) throw new ReportError("SAVINGS_JC_RECONCILIATION_FAILED");
-    const retiros = retirosPorFolio.get(p.folio) || 0;
+    const retiros = retirosPorFolio.get(p.folio) || 0, periodos = p.rend_periodos ?? {};
+    if (typeof periodos !== "object" || Array.isArray(periodos) || Object.keys(periodos).some(k => !yieldKeys.has(k)))
+      throw new ReportError("SAVINGS_JC_RECONCILIATION_FAILED");
+    const rend = cents(p.rendimientos ?? 0);
+    // Every credited peso sits in a semester column; «Pendiente» semesters carry none.
+    if (Object.values(periodos).reduce((sum, v) => sum + cents(v), 0) !== rend) throw new ReportError("SAVINGS_JC_RECONCILIATION_FAILED");
     // The Excel formula must reproduce the ledger balance exactly; otherwise no file is produced.
-    if (retiros !== cents(p.retiros) || cents(p.inicial) + cells - retiros + cents(p.ajustes) !== cents(p.saldo))
+    if (retiros !== cents(p.retiros) || cents(p.inicial) + cells + rend - retiros + cents(p.ajustes) !== cents(p.saldo))
       throw new ReportError("SAVINGS_JC_RECONCILIATION_FAILED");
   }
   for (const folio of retirosPorFolio.keys()) if (!folios.has(folio)) throw new ReportError("SAVINGS_JC_RECONCILIATION_FAILED");
@@ -71,8 +89,11 @@ function build(data: { today: string; generated_at: string; dates: string[]; peo
   // ---- Hoja Ahorro ----
   const ws = wb.addWorksheet("Ahorro", { views: [{ state: "frozen", xSplit: 2, ySplit: 1 }] });
   const head = ["Folio", "Nombre agremiado", "Proceso", "Tipo de empleado", "Saldo (HOY)", "Saldo inicial (julio 2026)",
-    ...dates.map(ddmmyyyy), "Retiros", "Ajustes"];
-  const firstDate = 7, lastDate = 6 + dates.length, cRet = lastDate + 1, cAj = lastDate + 2;
+    ...dates.map(ddmmyyyy), ...yields.map(y => "Rendimientos " + y.label), "Retiros", "Ajustes"];
+  const firstDate = 7, lastDate = 6 + dates.length, firstYield = lastDate + 1, lastYield = lastDate + yields.length;
+  const cRet = lastYield + 1, cAj = lastYield + 2;
+  // «Pendiente» is text: SUM ignores it, so the balance formula stays exact before and after the credit.
+  const yieldSum = (r: number) => yields.length ? `+SUM(${col(firstYield)}${r}:${col(lastYield)}${r})` : "";
   const nRet = withdrawals.length + 1;
   const thin = { style: "thin" as const, color: argb("D9D9D9") }, thick = { style: "medium" as const, color: argb("000000") };
   ws.addRow(head);
@@ -84,12 +105,15 @@ function build(data: { today: string; generated_at: string; dates: string[]; peo
     cell.border = { bottom: { style: "medium", color: argb("999999") }, ...(i === 5 ? { right: thick } : {}) };
   });
   ws.getRow(1).height = 32;
+  yields.forEach((_, j) => ws.getCell(1, firstYield + j).note =
+    "Rendimiento del semestre, abonado al cierre del semestre. «Pendiente»: todavía no se calcula para esta persona; no suma al saldo.");
   const totals = new Array(cAj + 1).fill(0);
   people.forEach((p, k) => {
-    const r = k + 2, retiros = retirosPorFolio.get(p.folio) || 0;
+    const r = k + 2, retiros = retirosPorFolio.get(p.folio) || 0, periodos = p.rend_periodos ?? {};
     const values: unknown[] = [p.folio, p.nombre, p.proceso || "", TIPO[p.categoria || ""] || "Sin dato",
-      { formula: `F${r}+SUM(${col(firstDate)}${r}:${col(lastDate)}${r})-${col(cRet)}${r}+${col(cAj)}${r}`, result: cents(p.saldo) / 100 },
+      { formula: `F${r}+SUM(${col(firstDate)}${r}:${col(lastDate)}${r})${yieldSum(r)}-${col(cRet)}${r}+${col(cAj)}${r}`, result: cents(p.saldo) / 100 },
       cents(p.inicial) / 100, ...dates.map(d => cents(p.celdas?.[d] ?? 0) / 100),
+      ...yields.map(y => y.key in periodos ? cents(periodos[y.key]) / 100 : "Pendiente"),
       { formula: `SUMPRODUCT((Retiro!$A$2:$A$${nRet}=$A${r})*(Retiro!$I$2:$I$${nRet}="${APLICA.COLUMN}")*Retiro!$G$2:$G$${nRet})`, result: retiros / 100 },
       cents(p.ajustes) / 100];
     const row = ws.getRow(r);
@@ -98,12 +122,16 @@ function build(data: { today: string; generated_at: string; dates: string[]; peo
       cell.value = v as ExcelJS.CellValue;
       cell.font = { name: ARIAL, size: 9, bold: c === 1 || c === 5, ...(c === cRet ? { color: argb("008000") } : {}) };
       cell.border = { bottom: thin, right: c === 6 ? thick : thin };
-      if (c >= 5) { cell.numFmt = MONEY; cell.alignment = { horizontal: "right" }; }
+      if (typeof v === "string" && c >= firstYield && c <= lastYield) {
+        cell.font = { name: ARIAL, size: 9, italic: true, color: argb("9A6813") };
+        cell.alignment = { horizontal: "center" };
+      } else if (c >= 5) { cell.numFmt = MONEY; cell.alignment = { horizontal: "right" }; }
       else if (c === 1 || c === 3) cell.alignment = { horizontal: "center" };
       if (c === 1) cell.numFmt = "@";
     });
     totals[5] += cents(p.saldo); totals[6] += cents(p.inicial);
     dates.forEach((d, j) => totals[firstDate + j] += cents(p.celdas?.[d] ?? 0));
+    yields.forEach((y, j) => { if (y.key in periodos) totals[firstYield + j] += cents(periodos[y.key]); });
     totals[cRet] += retiros; totals[cAj] += cents(p.ajustes);
   });
   const last = people.length + 1, tr = ws.getRow(last + 1);
@@ -115,7 +143,7 @@ function build(data: { today: string; generated_at: string; dates: string[]; peo
     cell.border = { top: thick };
     cell.fill = solid("F2F2F2");
   }
-  [8, 40, 9, 19, 14, 15, ...dates.map(() => 12), 13, 12].forEach((w, i) => ws.getColumn(i + 1).width = w);
+  [8, 40, 9, 19, 14, 15, ...dates.map(() => 12), ...yields.map(() => 16), 13, 12].forEach((w, i) => ws.getColumn(i + 1).width = w);
   ws.autoFilter = `A1:${col(cAj)}${last}`;
 
   // ---- Hoja Retiro ----
@@ -168,10 +196,17 @@ function build(data: { today: string; generated_at: string; dates: string[]; peo
     [`Fuente: Supabase (SutiApp). Generado el ${generated} (hora de Sonora).`, false],
     ["", false],
     ["Hoja Ahorro", true],
-    ["Saldo (HOY) = Saldo inicial + suma de las fechas − Retiros + Ajustes. Coincide al centavo con el saldo de cada ahorrador en SutiApp.", false],
+    [yields.length
+      ? "Saldo (HOY) = Saldo inicial + suma de las fechas + Rendimientos − Retiros + Ajustes. Coincide al centavo con el saldo de cada ahorrador en SutiApp."
+      : "Saldo (HOY) = Saldo inicial + suma de las fechas − Retiros + Ajustes. Coincide al centavo con el saldo de cada ahorrador en SutiApp.", false],
     ["Saldo inicial (julio 2026) = saldo justo antes del descuento del 05-07-2026, ya descontadas las entregas del cierre de junio.", false],
     ["   Cálculo: saldo de apertura certificado del 06-09-2026 − descuentos del 05-07 al 05-09 + retiros entregados entre el 05-07 y el 06-09.", false],
+    ["   Ya incluye el rendimiento al 30 jun 2026 (hoja de Google); ese rendimiento no se vuelve a sumar.", false],
     ["   Ahorradores que entraron después del 06-09-2026 inician en $0.00.", false],
+    ...(yields.length ? [
+      [`Rendimientos (${yields.map(y => y.label).join(", ")}): una columna por semestre con el rendimiento abonado al cierre de ese semestre.`, false],
+      ["   «Pendiente»: el semestre todavía no se calcula para esa persona (o está en revisión); no suma al saldo. $0.00: semestre cerrado sin rendimiento.", false],
+    ] as [string, boolean][] : []),
     ["Fechas hasta el 05-09-2026: historial de descuentos guardado en Supabase.", false],
     ["Fechas desde el 15-09-2026: descuentos registrados en SutiApp, ya con las correcciones de la encargada.", false],
     [`Las fechas llegan hasta el último descuento vencido al ${ddmmyyyy(today)}; no se muestran fechas futuras.`, false],

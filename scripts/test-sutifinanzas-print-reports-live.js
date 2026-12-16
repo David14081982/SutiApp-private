@@ -1,5 +1,6 @@
 'use strict';
-// H-SUTIFINANZAS-PRINT-REPORTS-001/002 live check on the published site (002: months by BK, action PRINT_REPORTS_V2). Read only: opens Admin › SUTIFINANZAS with the
+// H-SUTIFINANZAS-PRINT-REPORTS-001/002/003 live check on the published site (002: months by BK, action PRINT_REPORTS_V2;
+// 003: red «TOTAL GASTADO» for lines with expenses without BK and the note's accordion list). Read only: opens Admin › SUTIFINANZAS with the
 // controlled admin account, compares the section with the Edge data, downloads the combined Excel and reads it back.
 // The repository is public: evidence keeps checks and counts only, never amounts. Downloads go outside the repository.
 const fs=require('fs'),path=require('path'),os=require('os'),assert=require('assert/strict');
@@ -7,7 +8,7 @@ const {chromium}=require(process.env.SUTIAPP_PLAYWRIGHT_PATH||'C:/tmp/sutiapp-pl
 const ExcelJS=require('../app/vendor/exceljs-4.4.0/exceljs.min.js');
 const P=require('../app/sutifinanzas-print-reports.js');
 const {env:readEnv}=require('./voting-consultas-db.js');
-const env=readEnv(),target=process.argv[2]||'https://sutiapp.com/',version=process.argv[3]||'2026121504';
+const env=readEnv(),target=process.argv[2]||'https://sutiapp.com/',version=process.argv[3]||'2026121601';
 const out=path.resolve(__dirname,'../docs/qa/evidence/sutifinanzas-print-reports');
 const downloads=process.env.SUTIFINANZAS_LIVE_DOWNLOADS||fs.mkdtempSync(path.join(os.tmpdir(),'sutifinanzas-live-'));
 async function edgeRows(){
@@ -58,6 +59,19 @@ async function main(){
   const aprobado=P.build(rows,P.REPORTS[0],year,'APROBADO');assert.deepEqual(heads,aprobado.columns.map(c=>P.monthHead(c).replace('\n',' ')),'MONTH_HEADERS');
   assert(expected.every(n=>!n.startsWith('Nota: gastos sin fecha ')||n.includes('sin fecha de transferencia (columna BK)')),'NOTE_WORDING');
   report.checks.monthsByTransferDate='PASS';report.checks.transferDateNote=aprobado.undated!==0?'PASS':'NOT_APPLICABLE';
+  // Red «TOTAL GASTADO» only on lines holding expenses without BK; Total anual keeps its format; the note opens the full list.
+  for(let i=0;i<2;i++){const r=P.build(rows,P.REPORTS[i],year,'APROBADO'),card=page.locator('.sfp-card').nth(i);
+   const red=await card.evaluate(c=>{const rs=[...c.querySelectorAll('.sfp-grid [role=row]')],RED='rgb(180, 35, 24)';
+    return {lines:rs.slice(1,-1).map(x=>getComputedStyle(x.children[2]).color===RED),total:getComputedStyle(rs[rs.length-1].children[2]).color===RED};});
+   assert.deepEqual(red.lines,r.lines.map(P.hasUndated),'RED_LINES_'+i);assert.equal(red.total,false,'TOTAL_ANUAL_RED_'+i);
+   if(r.undated!==0&&r.undatedRows.length){
+    const toggle=card.locator('.sfp-toggle');assert.equal(await toggle.innerText(),'Ver los '+r.undatedRows.length+' gastos ▾');
+    assert.equal(await card.locator('.sfp-undated').evaluate(l=>l.offsetHeight),0,'LIST_NOT_CLOSED_'+i);
+    await toggle.click();const listed=await card.locator('.sfp-undated [role=row]').evaluateAll(rs=>rs.slice(1).map(x=>x.children[0].innerText));
+    assert.deepEqual(listed,r.undatedRows.map(u=>String(u.row)),'LIST_ROWS_'+i);await toggle.click();
+    report.undatedListed=(report.undatedListed||[]).concat(listed.length);
+   }}
+  report.checks.redTotals='PASS';report.checks.undatedAccordion=aprobado.undated!==0?'PASS':'NOT_APPLICABLE';
   // Every line on screen (owner, 2026-12-14 v2026121402); header and Total anual stay visible while scrolling inside.
   const shown=await page.locator('.sfp-card').evaluateAll(cs=>cs.map(c=>{const rows=c.querySelectorAll('.sfp-grid [role=row]'),names=[...rows].slice(1,-1).map(r=>r.children[1]);
    return {body:rows.length-2,more:c.innerText.includes('más en el Excel'),cut:names.filter(n=>n.scrollWidth>n.clientWidth+1).length};}));
@@ -78,6 +92,8 @@ async function main(){
    let totalRow=null;ws.eachRow((row,i)=>{if(String(row.getCell(2).value||'').trim()==='Total anual'||String(row.getCell(1).value||'').trim()==='Total anual')totalRow=row;});assert(totalRow,'TOTAL_ROW_MISSING');
    assert.equal(Math.round(totalRow.getCell(3).value*100),Math.round(r.total*100),'TOTAL_MISMATCH_'+def.id);
    r.monthTotals.forEach((v,i)=>assert.equal(Math.round((Number(totalRow.getCell(4+i).value)||0)*100),Math.round(v*100),'MONTH_MISMATCH_'+def.id+'_'+i));
+   assert.deepEqual(r.lines.map((l,k)=>ws.getCell(7+k,3).font?.color?.argb==='FFB42318'),r.lines.map(P.hasUndated),'EXCEL_RED_'+def.id);
+   assert.notEqual(totalRow.getCell(3).font?.color?.argb,'FFB42318','EXCEL_TOTAL_ANUAL_RED_'+def.id);
   }
   report.checks.combinedExcel='PASS';
   // Phone width: no horizontal overflow.

@@ -1,5 +1,14 @@
 # Bitácora de agentes
 
+## H-SUTIFINANZAS-PRINT-REPORTS-003 — 2026-12-16 — READY (pendiente de publicar)
+
+Reportes para imprimir de SUTIFINANZAS (orden del propietario): «TOTAL GASTADO» en rojo en los renglones
+que incluyen gastos sin fecha de transferencia (BK), en pantalla y en el Excel; la nota agrega «Los
+importes en rojo incluyen estos gastos.» y, sólo en pantalla, abre como acordeón la lista de esos gastos
+(fila de la hoja, clave, secretaría o partida, estatus con «Todos», importe). «Total anual» y los colores
+de la nota sin cambio (decisión del propietario). Sólo app, sin cambios de servidor. Pruebas y navegador
+local PASS. [H-SUTIFINANZAS-PRINT-REPORTS-003](audits/H-SUTIFINANZAS-PRINT-REPORTS-003.md).
+
 ## H-SUTIFINANZAS-PRINT-REPORTS-002 — 2026-12-15 — PUBLISHED
 
 Reportes para imprimir de SUTIFINANZAS: el mes sale de BK «Fecha de transferencia/factura» en vez de AC

@@ -99,20 +99,25 @@
   }
   function build(rows,def,year,status){
     const cols=columns(rows,year),at=new Map(cols.map((c,i)=>[c.key,i])),groups=new Map();
-    const monthTotals=cols.map(()=>0);let total=0,undated=0,outside=0,count=0;
+    const monthTotals=cols.map(()=>0),undatedRows=[];let total=0,undated=0,outside=0,count=0;
     for(const r of rows){
       if(r.year!==year||(status!=='all'&&r.status!==status))continue;
       count++;total+=r.amount;
       const i=r.month===null?-1:at.has(r.month)?at.get(r.month):-2;
       if(i>=0)monthTotals[i]+=r.amount;else if(i===-1)undated+=r.amount;else outside+=r.amount;
+      // Every expense without a BK date, in sheet order, for the on-screen list under the note (owner 2026-12-16).
+      if(i===-1)undatedRows.push(Object.freeze({row:r.row,code:r[def.code],name:r[def.name],status:r.status,amount:r.amount}));
       const name=r[def.name];if(name===null)continue; // Col2 IS NOT NULL
       const code=r[def.code],key=JSON.stringify([typeof code,code,name]);
       let g=groups.get(key);
-      if(!g){g={code,name,total:0,months:cols.map(()=>0)};groups.set(key,g);}
-      g.total+=r.amount;if(i>=0)g.months[i]+=r.amount;
+      if(!g){g={code,name,total:0,undated:0,months:cols.map(()=>0)};groups.set(key,g);}
+      g.total+=r.amount;if(i>=0)g.months[i]+=r.amount;else if(i===-1)g.undated+=r.amount;
     }
-    return {def,year,status,columns:cols,lines:[...groups.values()].sort(compare),total,monthTotals,undated,outside,count};
+    undatedRows.sort((a,b)=>a.row-b.row);
+    return {def,year,status,columns:cols,lines:[...groups.values()].sort(compare),total,monthTotals,undated,outside,count,undatedRows};
   }
+  // Owner (2026-12-16): a line whose «TOTAL GASTADO» includes expenses without a BK date shows that amount in red.
+  const hasUndated=line=>Math.round((line.undated||0)*100)!==0;
   const currency=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',minimumFractionDigits:2,maximumFractionDigits:2});
   const money=v=>currency.format(v);
   const statusLabel=s=>s==='all'?'Todos los estatus':(STATUSES.find(x=>x.id===s)||{label:s}).label;
@@ -120,7 +125,8 @@
   function notes(report){
     const out=[];
     // Owner wording (2026-12-15): «fecha de transferencia», the column named so the area can fill it.
-    if(report.undated!==0)out.push('Nota: gastos sin fecha de transferencia (columna BK) por '+money(report.undated)+'. Están incluidos en el Total anual, pero en ningún mes.');
+    if(report.undated!==0)out.push('Nota: gastos sin fecha de transferencia (columna BK) por '+money(report.undated)+'. Están incluidos en el Total anual, pero en ningún mes.'
+      +(report.lines.some(hasUndated)?' Los importes en rojo incluyen estos gastos.':''));
     if(report.outside!==0)out.push('Nota: gastos con fecha de transferencia fuera de estos meses por '+money(report.outside)+'. Están incluidos en el Total anual, pero en ningún mes.');
     return out;
   }
@@ -132,7 +138,7 @@
   }
 
   // ---- Excel: letter size, landscape, one page wide, table header repeated on every page. ----
-  const C={guinda:'FF7A1230',ink:'FF221E1C',muted:'FF6B6560',head:'FFF6EEF1',line:'FFDCD5CF',alt:'FFFAF7F5',total:'FFF8EBEF',totalLine:'FFE7C3CE',zero:'FF8A8480',white:'FFFFFFFF'};
+  const C={red:'FFB42318',guinda:'FF7A1230',ink:'FF221E1C',muted:'FF6B6560',head:'FFF6EEF1',line:'FFDCD5CF',alt:'FFFAF7F5',total:'FFF8EBEF',totalLine:'FFE7C3CE',zero:'FF8A8480',white:'FFFFFFFF'};
   const HEAD_ROW=6,NAME_WIDTH=26;
   const font=(size,extra)=>Object.assign({name:'Arial',size,color:{argb:C.ink}},extra||{});
   const fill=argb=>({type:'pattern',pattern:'solid',fgColor:{argb}});
@@ -175,7 +181,7 @@
       const background=index%2?C.alt:C.white;
       const code=sheet.getCell(row,1);code.value=line.code;code.font=font(9,{bold:true,color:{argb:C.muted}});code.alignment={vertical:'middle',horizontal:'center'};
       const name=sheet.getCell(row,2);name.value=line.name;name.font=font(9);name.alignment={vertical:'middle',horizontal:'left',wrapText:true};
-      amountCell(row,3,line.total,MONEY,{bold:true});
+      amountCell(row,3,line.total,MONEY,hasUndated(line)?{bold:true,color:{argb:C.red}}:{bold:true});
       line.months.forEach((v,i)=>amountCell(row,4+i,v,AMOUNT));
       for(let c=1;c<=last;c++){const cell=sheet.getCell(row,c);cell.fill=fill(background);cell.border={bottom:thin,left:thin,right:thin};}
       row++;
@@ -224,7 +230,7 @@
     return {source:data.source,rows:normalize(data)};
   }
 
-  const api=Object.freeze({ACTION,VERSION,FIELDS,MONTHS,FIRST_YEAR,STATUSES,REPORTS,normalize,years,missingYear,columns,build,notes,money,statusLabel,monthHead,fileName,stamp,buildWorkbook,load});
+  const api=Object.freeze({ACTION,VERSION,FIELDS,MONTHS,FIRST_YEAR,STATUSES,REPORTS,normalize,years,missingYear,columns,build,hasUndated,notes,money,statusLabel,monthHead,fileName,stamp,buildWorkbook,load});
   root.SutifinanzasPrintReports=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -62,6 +62,17 @@
 .sfp-c.sfp-t.sfp-s0,.sfp-c.sfp-t.sfp-s1{z-index:3}
 .sfp-c.sfp-t.sfp-s1{color:#7A1230;box-shadow:6px 0 8px -6px rgba(122,18,48,.25)}
 .sfp-notes{margin:0;padding:0;list-style:none;font-size:13px;color:#57514C;font-weight:600}
+.sfp-c.sfp-red{color:#B42318}
+.sfp-toggle{display:inline;padding:4px 2px;border:none;background:none;font:inherit;font-weight:700;color:#57514C;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.sfp-undated{margin-top:4px;border:1px solid #EDE8E3;border-radius:12px;overflow:hidden}
+.sfp-u-row{display:grid;grid-template-columns:var(--u-cols);gap:0 12px;padding:7px 14px;border-bottom:1px solid #EFEBE7;align-items:center;font-variant-numeric:tabular-nums}
+.sfp-u-row:last-child{border-bottom:none}
+.sfp-u-row:nth-child(odd):not(.sfp-u-head){background:#FBF9F7}
+.sfp-u-head{background:#FAF7F5;font-size:12px;font-weight:800;color:#4A4440;letter-spacing:.03em;text-transform:uppercase}
+.sfp-u-num{text-align:right}
+.sfp-u-name{white-space:normal;overflow-wrap:break-word}
+.sfp-u-sub{display:block;font-size:12px;color:#6B6560}
+.sfp-compact .sfp-u-row{padding:8px 10px;gap:0 8px}
 .sfp-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:#6B6560}
 .sfp-foot>span:last-child{display:flex;align-items:center;gap:6px}
 .sfp-error-download{margin:0;font-size:14px;font-weight:700;color:#912018}
@@ -127,6 +138,12 @@
     const cls=(i,extra)=>'sfp-c'+(i===0?' sfp-s0':i===1?' sfp-s1':'')+(i>=2?' sfp-num':'')+(extra?' '+extra:'');
     const amount=(v,i,extra,bg)=><div role="cell" key={i} className={cls(i,(v===0?'sfp-zero ':'')+(extra||''))} style={bg?{'--bg':bg}:undefined}>{v===0?'–':P.money(v)}</div>;
     const notes=P.notes(report),noun=report.lines.length===1?def.one:def.many,first=columns[0],last=columns[columns.length-1];
+    // Owner (2026-12-16): the note about expenses without a BK date opens, like an accordion, the full list of them.
+    const [open,setOpen]=useState(false),undatedRows=report.undatedRows,withList=report.undated!==0&&undatedRows.length>0;
+    const listId='sfp-undated-'+def.id,showStatus=report.status==='all',nameHead=def.one.charAt(0).toUpperCase()+def.one.slice(1);
+    // On a phone the status goes under the name, so the name keeps room to wrap by words.
+    const statusColumn=showStatus&&!compact,statusUnder=showStatus&&compact;
+    const listCols=(compact?['44px','36px','minmax(0,1fr)','max-content']:['64px','64px','minmax(0,1fr)'].concat(statusColumn?['110px']:[],['130px'])).join(' ');
     const monthName=c=>c.label+'/'+c.year;
     return <div className="sfp-preview">
       <div className="sfp-scroll" role="region" aria-label={def.title} tabIndex={0}>
@@ -137,7 +154,9 @@
           {lines.map((line,r)=>{const bg=r%2?'#FBF9F7':'#FFFFFF';return <div role="row" key={r} style={{display:'contents'}}>
             <div role="cell" className={cls(0,'sfp-code')} style={{...sticky(0),'--bg':bg}}>{line.code===null?'':String(line.code)}</div>
             <div role="cell" className={cls(1)} style={{...sticky(1),'--bg':bg}}>{line.name}</div>
-            {amount(line.total,2,'sfp-tot',bg)}
+            {P.hasUndated(line)
+              ?<div role="cell" className={cls(2,'sfp-tot sfp-red')} style={{'--bg':bg}} aria-label={P.money(line.total)+', incluye gastos sin fecha de transferencia'}>{P.money(line.total)}</div>
+              :amount(line.total,2,'sfp-tot',bg)}
             {line.months.map((v,i)=>amount(v,3+i,'',bg))}
           </div>;})}
           {!report.lines.length&&<div role="row" style={{display:'contents'}}><div role="cell" className="sfp-more">Los gastos de este periodo no tienen {def.nameHead.toLowerCase()} capturada.</div><div role="cell" className="sfp-more-fill"/></div>}
@@ -149,7 +168,26 @@
           </div>
         </div>
       </div>
-      {notes.length>0&&<ul className="sfp-notes">{notes.map(n=><li key={n}>{n}</li>)}</ul>}
+      {notes.length>0&&<ul className="sfp-notes">{notes.map((n,i)=><li key={n}>
+        <span className="sfp-note-text">{n}</span>
+        {i===0&&withList&&<>
+          {' '}<button type="button" className="sfp-toggle" aria-expanded={open} aria-controls={listId} onClick={()=>setOpen(v=>!v)}>
+            {open?'Ocultar ▴':undatedRows.length===1?'Ver el gasto ▾':'Ver los '+undatedRows.length+' gastos ▾'}
+          </button>
+          <div id={listId} role="table" className="sfp-undated" hidden={!open} aria-label={'Gastos sin fecha de transferencia · '+def.title} style={{'--u-cols':listCols}}>
+            <div role="row" className="sfp-u-row sfp-u-head">
+              <span role="columnheader">Fila</span><span role="columnheader">Clave</span><span role="columnheader">{statusUnder?nameHead+' · Estatus':nameHead}</span>
+              {statusColumn&&<span role="columnheader">Estatus</span>}<span role="columnheader" className="sfp-u-num">Importe</span>
+            </div>
+            {undatedRows.map(u=><div role="row" className="sfp-u-row" key={u.row}>
+              <span role="cell">{u.row}</span><span role="cell">{u.code===null?'—':String(u.code)}</span>
+              <span role="cell" className="sfp-u-name">{u.name===null?'—':u.name}{statusUnder&&<span className="sfp-u-sub">{u.status?P.statusLabel(u.status):'—'}</span>}</span>
+              {statusColumn&&<span role="cell">{u.status?P.statusLabel(u.status):'—'}</span>}
+              <span role="cell" className="sfp-u-num">{P.money(u.amount)}</span>
+            </div>)}
+          </div>
+        </>}
+      </li>)}</ul>}
       <div className="sfp-foot">
         <span>{lines.length} {noun} · ordenadas por clave</span>
         {columns.length>0&&<span>Desliza para ver {columns.length===1?'el mes':'los '+columns.length+' meses'} ({monthName(first)}{columns.length>1?' a '+monthName(last):''}) <ArrowIcon/></span>}

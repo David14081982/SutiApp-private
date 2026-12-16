@@ -124,7 +124,13 @@ const fixture=[
     [2,1,'A',100,null,'P',1,'Rechazado',2026],[3,1,'A',7,'','P',1,'Reembolso',2026],[4,1,'A',5,serial(2026,3,2),'P',1,'Rechazado',2026]]));
   const rejected=P.build(noBk,P.REPORTS[0],'2026','RECHAZADO');
   close(rejected.total,105);close(rejected.undated,100);
-  assert.deepEqual(P.notes(rejected),['Nota: gastos sin fecha de transferencia (columna BK) por $100.00. Están incluidos en el Total anual, pero en ningún mes.']);
+  assert.deepEqual(P.notes(rejected),['Nota: gastos sin fecha de transferencia (columna BK) por $100.00. Están incluidos en el Total anual, pero en ningún mes. Los importes en rojo incluyen estos gastos.']);
+  assert.deepEqual(rejected.undatedRows,[{row:2,code:1,name:'A',status:'RECHAZADO',amount:100}],'accordion list: the rejected row without BK');
+  // Without a named line to paint red (Col2 empty), the note does not mention red amounts.
+  const unnamed=P.build(P.normalize(payload([[2,1,null,30,null,'P',1,'APROBADO',2026],[3,1,'A',5,serial(2026,3,2),'P',1,'APROBADO',2026]])),P.REPORTS[0],'2026','APROBADO');
+  assert.equal(unnamed.lines.some(P.hasUndated),false);
+  assert.deepEqual(P.notes(unnamed),['Nota: gastos sin fecha de transferencia (columna BK) por $30.00. Están incluidos en el Total anual, pero en ningún mes.']);
+  assert.deepEqual(unnamed.undatedRows.map(u=>[u.row,u.name]),[[2,null]],'the list still shows it, without a name');
   close(P.build(noBk,P.REPORTS[0],'2026','REEMBOLSO').undated,7);close(P.build(noBk,P.REPORTS[1],'2026','all').undated,107);
   assert.throws(()=>P.normalize(payload([[1,2]])),/RESPONSE_INVALID/);
   const rows=P.normalize(payload(fixture));
@@ -146,8 +152,13 @@ const fixture=[
   close(sec.monthTotals[2],50.003+3+2+40+1234.5);
   close(sec.monthTotals.reduce((a,b)=>a+b,0)+sec.undated+sec.outside,sec.total,'months + notes reconcile with Total anual');
   assert.equal(sec.count,13);
+  // Red «TOTAL GASTADO» only where the line holds expenses without a BK date; the list keeps sheet order.
+  assert.deepEqual(sec.lines.filter(P.hasUndated).map(l=>l.name),['Secretario General']);close(general.undated,1000);
+  assert.deepEqual(sec.undatedRows,[{row:9,code:1,name:'Secretario General',status:'APROBADO',amount:1000}]);
+  assert.deepEqual(P.build(rows,P.REPORTS[1],'2026','APROBADO').undatedRows.map(u=>[u.row,u.code,u.name]),[[9,4,'Viáticos']],'Partida list names the partida');
+  assert.deepEqual(P.build(rows,P.REPORTS[0],'2026','all').undatedRows.map(u=>u.row),[9]);
   assert.deepEqual(P.notes(sec),[
-    'Nota: gastos sin fecha de transferencia (columna BK) por $1,000.00. Están incluidos en el Total anual, pero en ningún mes.',
+    'Nota: gastos sin fecha de transferencia (columna BK) por $1,000.00. Están incluidos en el Total anual, pero en ningún mes. Los importes en rojo incluyen estos gastos.',
     'Nota: gastos con fecha de transferencia fuera de estos meses por $20.00. Están incluidos en el Total anual, pero en ningún mes.'
   ]);
   const par=P.build(rows,P.REPORTS[1],'2026','APROBADO');
@@ -184,7 +195,10 @@ const fixture=[
   assert.equal(sheet.getCell('C8').numFmt,'"$"#,##0.00;-"$"#,##0.00;"–"');
   assert.equal(sheet.getCell('D8').numFmt,'#,##0.00;-#,##0.00;"–"');
   assert.equal(sheet.getCell('B14').value,'Total anual');close(sheet.getCell('C14').value,sec.total);
-  assert.match(sheet.getCell('A15').value,/gastos sin fecha de transferencia \(columna BK\) por \$1,000\.00/);assert.match(sheet.getCell('A16').value,/fecha de transferencia fuera de estos meses por \$20\.00/);
+  assert.match(sheet.getCell('A15').value,/gastos sin fecha de transferencia \(columna BK\) por \$1,000\.00\. .* Los importes en rojo incluyen estos gastos\.$/);
+  assert.equal(sheet.getCell('C8').font.color.argb,'FFB42318','Secretario General TOTAL GASTADO in red');assert.equal(sheet.getCell('C8').font.bold,true);
+  for(const r of [7,9,10,11,12,13])assert.notEqual(sheet.getCell('C'+r).font.color?.argb,'FFB42318','only lines with expenses without BK are red');
+  assert.notEqual(sheet.getCell('C14').font.color?.argb,'FFB42318','Total anual keeps its format');assert.match(sheet.getCell('A16').value,/fecha de transferencia fuera de estos meses por \$20\.00/);
   assert.equal(sheet.pageSetup.paperSize,1);assert.equal(sheet.pageSetup.orientation,'landscape');
   assert.equal(sheet.pageSetup.fitToWidth,1);assert.equal(sheet.pageSetup.fitToHeight,0);
   assert.equal(sheet.pageSetup.printTitlesRow,'6:6');assert.equal(sheet.pageSetup.printArea,'A1:Q16');
@@ -195,5 +209,5 @@ const fixture=[
   await text.xlsx.load(await hb.xlsx.writeBuffer());
   assert.equal(text.worksheets[0].getCell('B7').value,'=HYPERLINK("https://invalid.example")','sheet text stays text, never a formula');
   assert.throws(()=>P.buildWorkbook({ExcelJS:{},reports:[sec]}),/SUTIFINANZAS_EXCEL_UNAVAILABLE/);
-  console.log('PASS sutifinanzas print reports: read-only 8-column projection (v1 AC unchanged, v2 BK), header location (BK never BO), LOAD unchanged, permissions per action, QUERY grouping/order/filters, Total anual, month columns by BK (serial, day-first and ISO text), notes without BK date for every status, missing-year warning, years ≥ 2026, cents, XLSX letter landscape round trip, text safety.');
+  console.log('PASS sutifinanzas print reports: read-only 8-column projection (v1 AC unchanged, v2 BK), header location (BK never BO), LOAD unchanged, permissions per action, QUERY grouping/order/filters, Total anual, month columns by BK (serial, day-first and ISO text), notes without BK date for every status, red TOTAL GASTADO only for lines with them (screen list + XLSX), Total anual unchanged, missing-year warning, years ≥ 2026, cents, XLSX letter landscape round trip, text safety.');
 })().catch(error=>{console.error(error);process.exit(1);});

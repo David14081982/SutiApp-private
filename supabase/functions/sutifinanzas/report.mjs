@@ -96,20 +96,33 @@ export async function readGoogle(env,fetcher=fetch) {
 // Printable reports (owner request 2026-12-14): the same eight columns the owner's QUERY formulas use
 // (G, H, O, AC, AQ, AR, BE, BP), located by their exact row-1 header and read raw. No row is
 // rejected or altered here: the owner's QUERY rules are applied by the app over these raw cells.
+// v1 (action PRINT_REPORTS): months by AC «FECHA DEL GASTO». Unchanged, for the app versions published
+// before v2 and for their rollback.
 export const PRINT_HEADERS=Object.freeze({
   secretariatCode:'Clave Secretaría', secretariat:'Secretaría', amount:'Gran total Comprobado',
   date:'FECHA DEL GASTO', item:'Partida presupuestal', budgetCode:'Clave presupuestal', status:'Estatus', year:'AÑO'
 });
 export const PRINT_FIELDS=Object.freeze(Object.keys(PRINT_HEADERS));
+// v2 (action PRINT_REPORTS_V2, owner decision 2026-12-15): months by BK «Fecha de transferencia/factura»
+// instead of AC; every other column is the same. A separate action and payload version, so a published app
+// never receives a payload it does not expect. BO «Fecha de transferencia» is a different header and is not read.
+export const PRINT_HEADERS_V2=Object.freeze({
+  secretariatCode:'Clave Secretaría', secretariat:'Secretaría', amount:'Gran total Comprobado',
+  transferDate:'Fecha de transferencia/factura', item:'Partida presupuestal', budgetCode:'Clave presupuestal', status:'Estatus', year:'AÑO'
+});
+export const PRINT_ACTIONS=Object.freeze({
+  PRINT_REPORTS:Object.freeze({version:1,headers:PRINT_HEADERS}),
+  PRINT_REPORTS_V2:Object.freeze({version:2,headers:PRINT_HEADERS_V2})
+});
 const columnLetter=index=>{let n=index+1,s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;};
-export function printColumns(headerRow) {
+export function printColumns(headerRow,headers=PRINT_HEADERS) {
   if(!Array.isArray(headerRow))throw new ReportError('SOURCE_INVALID');
   const cells=headerRow.map(header);
-  const missing=Object.values(PRINT_HEADERS).filter(h=>!cells.includes(h));
+  const missing=Object.values(headers).filter(h=>!cells.includes(h));
   if(missing.length)throw new ReportError('MISSING_HEADERS',{missing});
-  const duplicate=Object.values(PRINT_HEADERS).filter(h=>cells.filter(c=>c===h).length!==1);
+  const duplicate=Object.values(headers).filter(h=>cells.filter(c=>c===h).length!==1);
   if(duplicate.length)throw new ReportError('AMBIGUOUS_HEADERS',{headers:duplicate});
-  return PRINT_FIELDS.map(k=>columnLetter(cells.indexOf(PRINT_HEADERS[k])));
+  return Object.keys(headers).map(k=>columnLetter(cells.indexOf(headers[k])));
 }
 const printCell=v=>{
   if(v===null||v===undefined||v==='')return null;
@@ -117,26 +130,27 @@ const printCell=v=>{
   if(typeof v==='string'||typeof v==='boolean')return v;
   throw new ReportError('INVALID_CELL');
 };
-export function projectPrintColumns(columns,letters,consultedAt=new Date().toISOString()) {
-  if(!Array.isArray(columns)||columns.length!==PRINT_FIELDS.length||!columns.every(Array.isArray))throw new ReportError('SOURCE_INVALID');
+export function projectPrintColumns(columns,letters,consultedAt=new Date().toISOString(),spec=PRINT_ACTIONS.PRINT_REPORTS) {
+  const fields=Object.keys(spec.headers);
+  if(!Array.isArray(columns)||columns.length!==fields.length||!columns.every(Array.isArray))throw new ReportError('SOURCE_INVALID');
   const length=Math.max(0,...columns.map(c=>c.length)),rows=[];
   for(let i=0;i<length;i++) {
     const cells=columns.map(c=>c[i]);
     if(!cells.some(present))continue;
     let values;
     try{values=cells.map(printCell);}catch(_){throw new ReportError('INVALID_CELL',{row:i+2});}
-    rows.push([i+2,...values]); // Sheet row number, then PRINT_FIELDS order.
+    rows.push([i+2,...values]); // Sheet row number, then the fields in header order.
   }
-  return {version:1,source:{name:'Google Sheets',sheet:SHEET,consultedAt,headerRow:1,
-    columns:Object.fromEntries(PRINT_FIELDS.map((k,i)=>[k,letters[i]]))},fields:PRINT_FIELDS,rows};
+  return {version:spec.version,source:{name:'Google Sheets',sheet:SHEET,consultedAt,headerRow:1,
+    columns:Object.fromEntries(fields.map((k,i)=>[k,letters[i]]))},fields,rows};
 }
-export async function readPrintColumns(env,fetcher=fetch) {
+export async function readPrintColumns(env,fetcher=fetch,spec=PRINT_ACTIONS.PRINT_REPORTS) {
   const accessToken=await googleToken(env,fetcher);
   const base='https://sheets.googleapis.com/v4/spreadsheets/'+WORKBOOK+'/values';
   const tab="'"+SHEET+"'";
   const headerResponse=await fetcher(base+'/'+encodeURIComponent(tab+'!1:1')+'?valueRenderOption=UNFORMATTED_VALUE',{headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(15000)});
   if(!headerResponse.ok)throw await googleFailure(headerResponse);
-  const letters=printColumns(((await headerResponse.json()).values||[])[0]||[]);
+  const letters=printColumns(((await headerResponse.json()).values||[])[0]||[],spec.headers);
   const query=new URLSearchParams({majorDimension:'COLUMNS',valueRenderOption:'UNFORMATTED_VALUE',dateTimeRenderOption:'SERIAL_NUMBER'});
   for(const l of letters)query.append('ranges',tab+'!'+l+'2:'+l);
   const response=await fetcher(base+':batchGet?'+query.toString(),{headers:{Authorization:'Bearer '+accessToken},signal:AbortSignal.timeout(45000)});
@@ -144,16 +158,17 @@ export async function readPrintColumns(env,fetcher=fetch) {
   const body=await response.json();
   const ranges=body.valueRanges||[];
   if(ranges.length!==letters.length)throw new ReportError('SOURCE_INVALID');
-  return projectPrintColumns(ranges.map(r=>(r.values||[])[0]||[]),letters);
+  return projectPrintColumns(ranges.map(r=>(r.values||[])[0]||[]),letters,undefined,spec);
 }
 export async function loadReport(body,client,readSource,readPrint) {
   const action=body&&body.action;
-  if(!body||(action!=='LOAD'&&action!=='PRINT_REPORTS')||Object.keys(body).some(k=>k!=='action'))throw new ReportError('REQUEST_INVALID');
-  if(action==='PRINT_REPORTS'&&typeof readPrint!=='function')throw new ReportError('REQUEST_INVALID');
+  const print=typeof action==='string'&&Object.prototype.hasOwnProperty.call(PRINT_ACTIONS,action)?PRINT_ACTIONS[action]:null;
+  if(!body||(action!=='LOAD'&&!print)||Object.keys(body).some(k=>k!=='action'))throw new ReportError('REQUEST_INVALID');
+  if(print&&typeof readPrint!=='function')throw new ReportError('REQUEST_INVALID');
   const auth=await client.auth.getUser();
   if(auth.error||!auth.data?.user)throw new ReportError('AUTH_REQUIRED');
   const permission=await client.rpc('has_admin_permission',{required_permission:'program_requests.read'});
   const boundary=await client.rpc('admin_module_boundary',{p_modules:['sutifinanzas'],p_action:'read'});
   if(permission.error||permission.data!==true||boundary.error||boundary.data!==true)throw new ReportError('ADMIN_DENIED');
-  return action==='PRINT_REPORTS'?readPrint():readSource();
+  return print?readPrint(print):readSource();
 }

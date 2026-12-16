@@ -1,5 +1,16 @@
 # Bitácora de agentes
 
+## H-SUTIFINANZAS-PRINT-REPORTS-002 — 2026-12-15 — READY (pendiente de publicar)
+
+Reportes para imprimir de SUTIFINANZAS: el mes sale de BK «Fecha de transferencia/factura» en vez de AC
+«FECHA DEL GASTO» (orden del propietario), en pantalla y en los tres Excel. Un gasto sin fecha en BK, de
+cualquier estatus, cuenta en el Total anual y en ningún mes, y va en la nota «gastos sin fecha de
+transferencia (columna BK)» (opción A: la hoja no se toca). Todo lo demás como hoy. Edge `sutifinanzas`:
+acción nueva `PRINT_REPORTS_V2` (v2, BK); `PRINT_REPORTS` (v1, AC) y `LOAD` intactos para la app
+publicada y su rollback. Pruebas PASS; vista previa con datos reales (1,567 filas alineadas, totales
+idénticos, 83 gastos 2026 sin BK) y navegador local PASS; `preflight` PASS (Edge v22).
+[H-SUTIFINANZAS-PRINT-REPORTS-002](audits/H-SUTIFINANZAS-PRINT-REPORTS-002.md).
+
 ## H-SAVINGS-JC-YIELD-001 — 2026-12-15 — PUBLISHED
 
 Columna «Rendimientos» del Reporte JC (orden del propietario: «prepara la columna Rendimientos del

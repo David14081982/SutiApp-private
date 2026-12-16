@@ -1118,16 +1118,20 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 (function(){
 /* SUTIFINANZAS · Reportes para imprimir (owner request 2026-12-14).
    Reproduces the owner's two Google Sheets QUERY reports from the raw cells of
-   'Gasto por secretaría' (G, H, O, AC, AQ, AR, BE, BP), read-only:
+   'Gasto por secretaría' (G, H, O, BK, AQ, AR, BE, BP), read-only:
      - Gasto por Secretaría:            Col1 = G (Clave Secretaría),   Col2 = H (Secretaría)
      - Gasto por Partida Presupuestal:  Col1 = AR (Clave presupuestal), Col2 = AQ (Partida presupuestal)
    QUERY rules: TRIM(TO_TEXT(BP))=<año>, UPPER(TRIM(TO_TEXT(BE)))=<estatus> (or any with «Todos»),
-   Col2 IS NOT NULL, GROUP BY Col1, Col2, ORDER BY Col1. Amount = IFERROR(1*O;0); month by AC.
+   Col2 IS NOT NULL, GROUP BY Col1, Col2, ORDER BY Col1. Amount = IFERROR(1*O;0).
+   Month by BK «Fecha de transferencia/factura» (owner decision 2026-12-15; it was AC «FECHA DEL GASTO»):
+   a row without a BK date counts in «Total anual» and in no month, and the note says so.
    «Total anual» sums every row of the year/status (Col2 not required), like the owner's FILTER.
    Amounts are summed as raw doubles and rounded only for display, like Sheets. Nothing is persisted. */
 (function(root){
   'use strict';
-  const FIELDS=Object.freeze(['secretariatCode','secretariat','amount','date','item','budgetCode','status','year']);
+  // Edge action PRINT_REPORTS_V2 → payload version 2 (BK). PRINT_REPORTS (v1, AC) stays for older app versions.
+  const ACTION='PRINT_REPORTS_V2',VERSION=2;
+  const FIELDS=Object.freeze(['secretariatCode','secretariat','amount','transferDate','item','budgetCode','status','year']);
   const MONTHS=Object.freeze(['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']);
   const FIRST_YEAR=2026; // Owner: the year selector never offers 2025 or earlier.
   const STATUSES=Object.freeze([
@@ -1154,7 +1158,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     const n=Number(t.replace(/^[+-]?\$?/,'').replace(/\./g,'').replace(',','.'));
     return Number.isFinite(n)?(t.startsWith('-')?-n:n):0;
   }
-  function monthIndex(v){ // Serial date (UNFORMATTED_VALUE) or day-first text; otherwise «sin fecha».
+  function monthIndex(v){ // Serial date (UNFORMATTED_VALUE), day-first text or ISO text; otherwise «sin fecha».
     let y,m,d,match;
     if(typeof v==='number'){
       if(!Number.isFinite(v)||v<1)return null;
@@ -1164,21 +1168,23 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     if(typeof v!=='string')return null;
     const t=v.trim();
     if((match=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t))){d=+match[1];m=+match[2];y=+match[3];}
-    else if((match=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))){y=+match[1];m=+match[2];d=+match[3];}
+    // BK holds dates written as ISO text (e.g. 2026-10-05T00:00:00.000Z): the written calendar date is the date,
+    // never shifted by time zone (UTC midnight would otherwise become the previous day in Hermosillo).
+    else if((match=/^(\d{4})-(\d{1,2})-(\d{1,2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(t))){y=+match[1];m=+match[2];d=+match[3];}
     else return null;
     const date=new Date(Date.UTC(y,m-1,d));
     if(date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d)return null;
     return y*12+m-1;
   }
   function normalize(payload){
-    if(!payload||payload.version!==1||!Array.isArray(payload.rows)||!Array.isArray(payload.fields)||payload.fields.join()!==FIELDS.join())throw Error('RESPONSE_INVALID');
+    if(!payload||payload.version!==VERSION||!Array.isArray(payload.rows)||!Array.isArray(payload.fields)||payload.fields.join()!==FIELDS.join())throw Error('RESPONSE_INVALID');
     return payload.rows.map(raw=>{
       if(!Array.isArray(raw)||raw.length!==FIELDS.length+1||!Number.isInteger(raw[0]))throw Error('RESPONSE_INVALID');
       const c={};FIELDS.forEach((k,i)=>{c[k]=raw[i+1];});
       return Object.freeze({
         row:raw[0],secretariatCode:keyValue(c.secretariatCode),secretariat:keyValue(c.secretariat),
         budgetCode:keyValue(c.budgetCode),item:keyValue(c.item),amount:amountValue(c.amount),
-        month:monthIndex(c.date),status:trim(toText(c.status)).toUpperCase(),year:trim(toText(c.year))
+        month:monthIndex(c.transferDate),status:trim(toText(c.status)).toUpperCase(),year:trim(toText(c.year))
       });
     });
   }
@@ -1231,8 +1237,9 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
   const monthHead=c=>c.label.toUpperCase()+'\n'+c.year;
   function notes(report){
     const out=[];
-    if(report.undated!==0)out.push('Nota: gastos sin fecha por '+money(report.undated)+'. Están incluidos en el Total anual, pero en ningún mes.');
-    if(report.outside!==0)out.push('Nota: gastos con fecha fuera de estos meses por '+money(report.outside)+'. Están incluidos en el Total anual, pero en ningún mes.');
+    // Owner wording (2026-12-15): «fecha de transferencia», the column named so the area can fill it.
+    if(report.undated!==0)out.push('Nota: gastos sin fecha de transferencia (columna BK) por '+money(report.undated)+'. Están incluidos en el Total anual, pero en ningún mes.');
+    if(report.outside!==0)out.push('Nota: gastos con fecha de transferencia fuera de estos meses por '+money(report.outside)+'. Están incluidos en el Total anual, pero en ningún mes.');
     return out;
   }
   const FILE_STATUS={all:'Todos',APROBADO:'Aprobado',REEMBOLSO:'Reembolso',RECHAZADO:'Rechazado'};
@@ -1253,7 +1260,7 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
     const {def,columns:cols}=report,last=3+cols.length,lastCol=columnName(last);
     const sheet=book.addWorksheet(def.sheet,{views:[{state:'frozen',xSplit:2,ySplit:HEAD_ROW,topLeftCell:'C'+(HEAD_ROW+1),activeCell:'A1',showGridLines:false}]});
     // Tight widths for Arial 9 amounts: the page is scaled to one page wide, so spare width only shrinks the print.
-    // «SEPTIEMBRE» (bold 7.5) and «$3,666,015.95» (bold 9.5) set the month and total widths.
+    // «SEPTIEMBRE» (bold 7.5) and a seven-digit total such as «$9,999,999.99» (bold 9.5) set the month and total widths.
     sheet.columns=[{width:5.5},{width:NAME_WIDTH},{width:13},...cols.map(()=>({width:9.6}))];
     sheet.properties.defaultRowHeight=12.75; // Data rows carry no fixed height: Excel fits wrapped names itself.
     const head=[
@@ -1327,15 +1334,15 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
 
   async function load(){
     const repository=root.SutifinanzasRepository,subject=repository.identity();
-    const response=await root.SutiSupabase.getClient().functions.invoke('sutifinanzas',{body:{action:'PRINT_REPORTS'}});
+    const response=await root.SutiSupabase.getClient().functions.invoke('sutifinanzas',{body:{action:ACTION}});
     if(repository.identity()!==subject)throw Error('CONTEXT_CHANGED');
     if(response.error){let body;try{body=await response.error.context.clone().json();}catch(_){}const error=Error(body?.error||'SOURCE_UNAVAILABLE');error.details=body||{};throw error;}
     const data=response.data;
-    if(!data||data.version!==1||!data.source)throw Error('RESPONSE_INVALID');
+    if(!data||data.version!==VERSION||!data.source)throw Error('RESPONSE_INVALID');
     return {source:data.source,rows:normalize(data)};
   }
 
-  const api=Object.freeze({FIELDS,MONTHS,FIRST_YEAR,STATUSES,REPORTS,normalize,years,missingYear,columns,build,notes,money,statusLabel,monthHead,fileName,stamp,buildWorkbook,load});
+  const api=Object.freeze({ACTION,VERSION,FIELDS,MONTHS,FIRST_YEAR,STATUSES,REPORTS,normalize,years,missingYear,columns,build,notes,money,statusLabel,monthHead,fileName,stamp,buildWorkbook,load});
   root.SutifinanzasPrintReports=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
@@ -1347,7 +1354,8 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
   'use strict';
 
   /* SUTIFINANZAS · «Reportes para imprimir» (owner request 2026-12-14). Own read-only request
-     (PRINT_REPORTS), own filters; it never changes the pivot table, its filters or its Excel. */
+     (PRINT_REPORTS_V2: months by BK «Fecha de transferencia/factura»), own filters; it never changes
+     the pivot table, its filters or its Excel. */
   const {
       useState,
       useEffect,

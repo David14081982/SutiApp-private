@@ -17,7 +17,8 @@ Deno.serve(async(request:Request)=>{
     let body;try{body=JSON.parse(raw);}catch(_){return json(400,{error:'REQUEST_INVALID'});}
     const client=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{global:{headers:{Authorization:authorization}},auth:{persistSession:false}});
     const env=(key:string)=>Deno.env.get(key);
-    return json(200,await loadReport(body,client,()=>readGoogle(env),()=>readPrintColumns(env)));
+    // deno-lint-ignore no-explicit-any
+    return json(200,await loadReport(body,client,()=>readGoogle(env),(spec:any)=>readPrintColumns(env,fetch,spec)));
   }catch(error){
     const safe=error instanceof ReportError?error.message:'SOURCE_UNAVAILABLE';
     return json(safe==='AUTH_REQUIRED'?401:safe==='ADMIN_DENIED'?403:safe==='REQUEST_INVALID'?400:409,{error:safe,...(error instanceof ReportError?error.details:{})});

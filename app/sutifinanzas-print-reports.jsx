@@ -1,7 +1,8 @@
 (function(){
   'use strict';
   /* SUTIFINANZAS · «Reportes para imprimir» (owner request 2026-12-14). Own read-only request
-     (PRINT_REPORTS), own filters; it never changes the pivot table, its filters or its Excel. */
+     (PRINT_REPORTS_V2: months by BK «Fecha de transferencia/factura»), own filters; it never changes
+     the pivot table, its filters or its Excel. */
   const {useState,useEffect,useLayoutEffect,useRef,useMemo}=React,P=window.SutifinanzasPrintReports;
   const CSS=`
 .sfp{display:flex;flex-direction:column;gap:16px;margin-top:24px;color:#221E1C;min-width:0}

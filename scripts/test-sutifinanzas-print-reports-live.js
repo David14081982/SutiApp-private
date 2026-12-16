@@ -1,5 +1,5 @@
 'use strict';
-// H-SUTIFINANZAS-PRINT-REPORTS-001 live check on the published site. Read only: opens Admin › SUTIFINANZAS with the
+// H-SUTIFINANZAS-PRINT-REPORTS-001/002 live check on the published site (002: months by BK, action PRINT_REPORTS_V2). Read only: opens Admin › SUTIFINANZAS with the
 // controlled admin account, compares the section with the Edge data, downloads the combined Excel and reads it back.
 // The repository is public: evidence keeps checks and counts only, never amounts. Downloads go outside the repository.
 const fs=require('fs'),path=require('path'),os=require('os'),assert=require('assert/strict');
@@ -7,14 +7,14 @@ const {chromium}=require(process.env.SUTIAPP_PLAYWRIGHT_PATH||'C:/tmp/sutiapp-pl
 const ExcelJS=require('../app/vendor/exceljs-4.4.0/exceljs.min.js');
 const P=require('../app/sutifinanzas-print-reports.js');
 const {env:readEnv}=require('./voting-consultas-db.js');
-const env=readEnv(),target=process.argv[2]||'https://sutiapp.com/',version=process.argv[3]||'2026121402';
+const env=readEnv(),target=process.argv[2]||'https://sutiapp.com/',version=process.argv[3]||'2026121504';
 const out=path.resolve(__dirname,'../docs/qa/evidence/sutifinanzas-print-reports');
 const downloads=process.env.SUTIFINANZAS_LIVE_DOWNLOADS||fs.mkdtempSync(path.join(os.tmpdir(),'sutifinanzas-live-'));
 async function edgeRows(){
  const r=await fetch(env.SUPABASE_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:env.H005_TEST_EMAIL,password:env.H005_TEST_PASSWORD})});
  assert(r.ok,'CONTROLLED_LOGIN_FAILED');const token=(await r.json()).access_token;
- const e=await fetch(env.SUPABASE_URL+'/functions/v1/sutifinanzas',{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:'PRINT_REPORTS'})});
- assert.equal(e.status,200,'PRINT_REPORTS_'+e.status);return P.normalize(await e.json());
+ const e=await fetch(env.SUPABASE_URL+'/functions/v1/sutifinanzas',{method:'POST',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action:P.ACTION})});
+ assert.equal(e.status,200,P.ACTION+'_'+e.status);const body=await e.json();assert.equal(body.source?.columns?.transferDate,'BK','MONTHS_NOT_FROM_BK');return P.normalize(body);
 }
 const summaryText=(report)=>`${P.statusLabel(report.status)} · Ejercicio ${report.year} · ${report.lines.length} ${report.lines.length===1?report.def.one:report.def.many} · ${P.money(report.total)}`;
 async function main(){
@@ -53,6 +53,11 @@ async function main(){
   const notes=await page.locator('.sfp-notes').allInnerTexts(),expected=P.notes(P.build(rows,P.REPORTS[0],year,'APROBADO'));
   for(const n of expected)assert(notes.some(t=>t.includes(n)),'NOTE_MISSING');
   report.checks.summariesAllStatuses='PASS';report.checks.notes='PASS';
+  // Months by BK «Fecha de transferencia/factura»; a row without that date is in Total anual, in no month, and in the note.
+  const heads=await page.locator('.sfp-card').nth(0).evaluate(c=>[...c.querySelector('.sfp-grid [role=row]').children].slice(3).map(h=>h.innerText.replace(/\n/g,' ')));
+  const aprobado=P.build(rows,P.REPORTS[0],year,'APROBADO');assert.deepEqual(heads,aprobado.columns.map(c=>P.monthHead(c).replace('\n',' ')),'MONTH_HEADERS');
+  assert(expected.every(n=>!n.startsWith('Nota: gastos sin fecha ')||n.includes('sin fecha de transferencia (columna BK)')),'NOTE_WORDING');
+  report.checks.monthsByTransferDate='PASS';report.checks.transferDateNote=aprobado.undated!==0?'PASS':'NOT_APPLICABLE';
   // Every line on screen (owner, 2026-12-14 v2026121402); header and Total anual stay visible while scrolling inside.
   const shown=await page.locator('.sfp-card').evaluateAll(cs=>cs.map(c=>{const rows=c.querySelectorAll('.sfp-grid [role=row]'),names=[...rows].slice(1,-1).map(r=>r.children[1]);
    return {body:rows.length-2,more:c.innerText.includes('más en el Excel'),cut:names.filter(n=>n.scrollWidth>n.clientWidth+1).length};}));
@@ -78,8 +83,8 @@ async function main(){
   // Phone width: no horizontal overflow.
   await page.setViewportSize({width:390,height:844});await page.waitForTimeout(400);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);assert(overflow<=1,'OVERFLOW_390_'+overflow);report.checks.phone390='PASS';
-  assert.deepEqual(report.pageErrors,[]);assert.equal(report.writes,0);assert(report.edgeActions.every(a=>a==='LOAD'||a==='PRINT_REPORTS'));
+  assert.deepEqual(report.pageErrors,[]);assert.equal(report.writes,0);assert(report.edgeActions.every(a=>a==='LOAD'||a===P.ACTION)&&report.edgeActions.includes(P.ACTION),'EDGE_ACTIONS');
   report.edgeActions=[...new Set(report.edgeActions)];report.status='PASS';
- }finally{if(browser)await browser.close();fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'browser-live.json'),JSON.stringify({at:new Date().toISOString(),...report},null,2)+'\n');console.log(JSON.stringify(report));}
+ }finally{if(browser)await browser.close();fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'browser-live-'+version+'.json'),JSON.stringify({at:new Date().toISOString(),...report},null,2)+'\n');console.log(JSON.stringify(report));}
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;});

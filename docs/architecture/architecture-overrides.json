@@ -633,9 +633,9 @@
       "properties": {
         "route": "Admin / sutifinanzas (between KPIs and pivot table)",
         "status": "IMPLEMENTED",
-        "evidence": "docs/audits/H-SUTIFINANZAS-PRINT-REPORTS-001.md",
+        "evidence": "docs/audits/H-SUTIFINANZAS-PRINT-REPORTS-001.md; docs/audits/H-SUTIFINANZAS-PRINT-REPORTS-002.md",
         "permission": "program_requests.read AND admin_module_boundary(sutifinanzas,read)",
-        "edge_action": "PRINT_REPORTS",
+        "edge_action": "PRINT_REPORTS_V2 (months by BK); PRINT_REPORTS (v1, AC) kept only for older app versions",
         "filters": "own Año (BP >= 2026) and Estatus (Todos/Aprobado/Reembolso/Rechazado); never changes the pivot filters",
         "excel": "one file per report or one workbook with both; letter landscape, one page wide",
         "cache": "component memory only"
@@ -649,7 +649,7 @@
       "source_of_truth": "GOOGLE_SHEETS_DIRECT",
       "properties": {
         "rules": "owner QUERY: GROUP BY Col1,Col2 exact; Col2 IS NOT NULL; ORDER BY Col1; Total anual = FILTER(year,status) without Col2",
-        "columns": "G,H,O,AC,AQ,AR,BE,BP located by exact row-1 header",
+        "columns": "G,H,O,BK,AQ,AR,BE,BP located by exact row-1 header; months by BK «Fecha de transferencia/factura» (owner 2026-12-15, was AC); no BK date → Total anual only + note",
         "persistent_cache": false
       }
     },
@@ -673,7 +673,7 @@
       "properties": {
         "source": "Google Gasto por secretaría",
         "deployment": "v14 dedicated service account; expense-type header and live configurable pivot verified; legacy untouched",
-        "actions": "LOAD (whole tab, pivot); PRINT_REPORTS (row-1 header read + batchGet of the eight QUERY columns, read-only)",
+        "actions": "LOAD (whole tab, pivot); PRINT_REPORTS (v1: row-1 header read + batchGet of the eight QUERY columns with AC, read-only, for older app versions); PRINT_REPORTS_V2 (v2: same eight columns with BK «Fecha de transferencia/factura» instead of AC, read-only)",
         "writes": 0
       }
     },

@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "mode": "published",
+  "base": "https://sutiapp.com/SutiApp.html",
+  "checks": [
+    "The deployed page loads bundle v2026121503",
+    "«Reporte JC» shows the «Rendimientos jul–dic 2026» column between the dates and Retiros, one cell per person",
+    "«Descargar Excel» (deployed Edge) has the same column; every row adds up to «Saldo (HOY)» to the cent; the file was deleted after the check"
+  ],
+  "blockedWrites": [
+    {
+      "endpoint": "financial-legacy"
+    },
+    {
+      "endpoint": "financial-legacy"
+    }
+  ],
+  "edgeCalls": [
+    "financial-legacy",
+    "savings-jc-report"
+  ],
+  "browserErrors": [],
+  "grid": {
+    "people": 411,
+    "ms": 3541,
+    "yieldPending": 411,
+    "yieldAmounts": 0
+  },
+  "download": {
+    "filename": "Reporte_JC_Ahorro_<fecha>.xlsx",
+    "bytes": 121362,
+    "ms": 5664,
+    "rows": 411,
+    "yieldPending": 411,
+    "yieldAmounts": 0
+  }
+}

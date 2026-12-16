@@ -1,6 +1,6 @@
 # H-SAVINGS-JC-YIELD-001 — Columna «Rendimientos» del Reporte JC
 
-Fecha: 2026-12-15 · Estado: PREPARED (publicación pendiente de autorización del propietario)
+Fecha: 2026-12-15 · Estado: PUBLISHED (orden del propietario: «sí, publícalo y haz commit push»)
 
 ## Problema
 
@@ -75,7 +75,19 @@ jul–dic 2026», «Rendimientos ene–jun 2027», …, entre las fechas y Retir
 - Regresión: `test-savings-jc-grid-browser`, `test-savings-jc-import-browser`,
   `test-savings-jc-report-browser`, convención de versión (38 contratos) PASS.
 
-## Publicación (pendiente de autorización)
+## Publicación
+
+Publicado el 2026-12-15 con la orden del propietario. `db-preflight` PASS (definición viva = revisada,
+0 rendimientos abonados, 411 personas); `edge-compile` PASS; `db-apply` PASS (en la misma transacción el
+reporte quedó idéntico salvo las llaves nuevas, filas sin cambio, permisos iguales, 411 celdas «Pendiente»);
+`edge-deploy` PASS (`savings-jc-report` v2 → v3, verify_jwt, respaldo de v2 en la carpeta privada);
+`db-verify` PASS (columna «jul–dic 2026», todos cuadran, sin permiso → `SAVINGS_REPORT_DENIED`, sin
+escrituras). main c12411a, Pages PASS. En vivo (sólo lectura) `test-savings-jc-yield-live.js published`
+PASS: v2026121503, la cuadrícula muestra la columna entre las fechas y Retiros (411 «Pendiente»); el
+Excel de la Edge desplegada trae la misma columna y sus 411 renglones cuadran al centavo; el archivo se
+borró al terminar; 0 escrituras, 0 errores.
+
+Pasos usados:
 
 `scripts/release-savings-jc-yield.js`: `db-preflight` → `edge-compile` → `db-apply` → `edge-deploy` →
 `db-verify` → push a main (Pages) → `scripts/test-savings-jc-yield-live.js published`.

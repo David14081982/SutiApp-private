@@ -1,6 +1,6 @@
 # Bitácora de agentes
 
-## H-SAVINGS-JC-YIELD-001 — 2026-12-15 — PREPARED
+## H-SAVINGS-JC-YIELD-001 — 2026-12-15 — PUBLISHED
 
 Columna «Rendimientos» del Reporte JC (orden del propietario: «prepara la columna Rendimientos del
 Reporte JC»). Una columna de sólo lectura por semestre desde julio 2026 («Rendimientos jul–dic 2026»)
@@ -10,8 +10,11 @@ Ajustes. Migración `20261215000200_savings_jc_yield` con recovery (sólo `savin
 Edge `savings-jc-report`; bundle v2026121503. Réplica privada de producción PASS (antes de abonar todo
 idéntico + «Pendiente»; semestre abonado con los escritores reales y tasa de prueba: cuadra al
 centavo; la definición anterior lo rechaza; recovery exacta). Navegador sintético PASS; ensayo del
-script de publicación en la réplica PASS; regresión PASS. ADR-127. Publicación pendiente de
-autorización. [H-SAVINGS-JC-YIELD-001](audits/H-SAVINGS-JC-YIELD-001.md).
+script de publicación en la réplica PASS; regresión PASS. ADR-127.
+Publicado con la orden del propietario («sí, publícalo y haz commit push»): migración aplicada (reporte
+idéntico salvo la columna, filas sin cambio), Edge `savings-jc-report` v3, main c12411a, Pages PASS. En
+vivo (sólo lectura) PASS: v2026121503, 411 personas con «Pendiente» en la cuadrícula y en el Excel, cada
+renglón cuadra al centavo, 0 escrituras, 0 errores. [H-SAVINGS-JC-YIELD-001](audits/H-SAVINGS-JC-YIELD-001.md).
 
 ## H-SAVINGS-YIELD-PERIODS-001 — 2026-12-15 — PUBLISHED
 

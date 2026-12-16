@@ -1,0 +1,80 @@
+{
+  "db-preflight": {
+    "status": "PASS",
+    "migrationSha256": "465cad868e9b8b7f0da0b0f058ff4b2fbbf273afd2e9dd4888f71fc1e952ad70",
+    "recoverySha256": "01a32ec6db0e26756526871af38e379963fd956f861c6778e2c2290778efae91",
+    "edgeSha256": "a584c531f95e10431ac97f5c03dace9abf2de400977f2ee9250a8e0864b5d185",
+    "reportMd5": "1780db9e8e4d7347dad71bec132270cf",
+    "reportAcl": "{postgres=X/postgres}",
+    "versionFree": true,
+    "rowCounts": {
+      "tx": 2934,
+      "part": 411,
+      "captures": 0,
+      "jc_withdrawals": 0,
+      "yield_periods": 0,
+      "allocations": 0,
+      "yield_credits": 0,
+      "tx_md5": "ffd8dbc605490cb3d8123bdbb40ea390"
+    },
+    "at": "2026-12-16T00:23:22.372Z"
+  },
+  "edge-compile": {
+    "status": "PASS",
+    "edgeSha256": "a584c531f95e10431ac97f5c03dace9abf2de400977f2ee9250a8e0864b5d185",
+    "bundled": true,
+    "at": "2026-12-16T00:23:37.120Z"
+  },
+  "db-apply": {
+    "status": "PASS",
+    "migrationSha256": "465cad868e9b8b7f0da0b0f058ff4b2fbbf273afd2e9dd4888f71fc1e952ad70",
+    "rowCountsUnchanged": {
+      "tx": 2934,
+      "part": 411,
+      "captures": 0,
+      "jc_withdrawals": 0,
+      "yield_periods": 0,
+      "allocations": 0,
+      "yield_credits": 0,
+      "tx_md5": "ffd8dbc605490cb3d8123bdbb40ea390"
+    },
+    "reportIdenticalBesidesYield": true,
+    "newReportMd5": "ca498f614858459388677136b3b7ec33",
+    "aclUnchanged": "{postgres=X/postgres}",
+    "yieldCheck": {
+      "people": 411,
+      "semesters": [
+        "2026-S2"
+      ],
+      "pendingCells": 411,
+      "closedCells": 0
+    },
+    "at": "2026-12-16T00:24:01.914Z"
+  },
+  "edge-deploy": {
+    "status": "PASS",
+    "edgeSha256": "a584c531f95e10431ac97f5c03dace9abf2de400977f2ee9250a8e0864b5d185",
+    "previousVersion": 2,
+    "version": 3,
+    "verifyJwt": true,
+    "at": "2026-12-16T00:25:12.659Z"
+  },
+  "db-verify": {
+    "status": "PASS",
+    "yieldCheck": {
+      "people": 411,
+      "semesters": [
+        "2026-S2"
+      ],
+      "pendingCells": 411,
+      "closedCells": 0
+    },
+    "labels": [
+      "jul–dic 2026"
+    ],
+    "deniedWithoutPermission": "SAVINGS_REPORT_DENIED",
+    "rowCountsUnchanged": true,
+    "ms": 7165,
+    "at": "2026-12-16T00:25:33.398Z"
+  }
+}

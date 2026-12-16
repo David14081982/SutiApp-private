@@ -37,7 +37,7 @@
 .jc-cell.is-editable{cursor:text}.jc-cell.is-editable:hover{box-shadow:inset 0 0 0 1px var(--guinda)}.svp-jc-table .jc-cell:focus-visible,.svp-jc-table .jc-ret:focus-visible{outline:2px solid #456bc0;outline-offset:-2px}.svp-jc-table .jc-cell.is-locked{background:var(--surface-2);color:var(--ink-3)}.svp-jc-table .jc-cell.is-editing{box-shadow:inset 0 0 0 2px var(--guinda);padding:0 3px}.jc-cell input{width:100%;min-width:76px;border:0;outline:0;background:transparent;text-align:right;font:inherit;font-weight:800;color:var(--ink);padding:0 5px;height:30px}.svp-jc-table .jc-cell.is-saving{color:var(--ink-3)}.svp-jc-table .jc-cell.is-ok{animation:jc-ok 1.4s ease-out}.svp-jc-table .jc-cell.is-error{background:#fce8ed;color:#99002d;box-shadow:inset 0 0 0 1px #d11f3a}.jc-check{margin-left:4px;color:#0E6B41;font-weight:900}.svp-jc-table .jc-ret{cursor:pointer;color:#b4152b;font-weight:800}.svp-jc-table .jc-ret.jc-zero{color:var(--ink-3);font-weight:600}.svp-jc-table .jc-ret.is-open{box-shadow:inset 0 0 0 2px var(--guinda)}.jc-count{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;background:#fce8ed;color:#99002d;font-size:11px;font-weight:900}.jc-count+.jc-count{margin-left:4px}.jc-count.is-initial{background:var(--surface-2);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--hairline-strong)}.jc-count.is-pending{background:#FDF2DC;color:#805600}.svp-jc-table .jc-yield.is-pending{color:#9a6813;font-weight:700;font-style:italic}.jc-pend{color:#9a6813;font-weight:800;font-style:italic;margin-right:5px}.svp-jc-table .jc-center{text-align:center}.jc-center input{width:18px;height:18px;accent-color:#910022;margin:0;vertical-align:middle}@keyframes jc-ok{0%{background:#cdeedb}100%{background:#fff}}
 .svp-jc-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink-2);margin:10px 0}.svp-jc-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}.svp-jc-status{min-height:20px;font-size:12.5px;margin:8px 0;color:var(--ink-3)}.svp-jc-status.is-error{color:#99002d;font-weight:800}
 @media (hover:hover) and (pointer:fine){.svp-jc-scroll::-webkit-scrollbar{width:14px;height:14px}.svp-jc-scroll::-webkit-scrollbar-track{background:#f1f2f5}.svp-jc-scroll::-webkit-scrollbar-thumb{background:#b9bcc6;border-radius:10px;border:3px solid #f1f2f5}.svp-jc-scroll::-webkit-scrollbar-thumb:hover{background:#868b98}.svp-jc-scroll::-webkit-scrollbar-corner{background:#f1f2f5}@supports not selector(::-webkit-scrollbar){.svp-jc-scroll{scrollbar-width:auto;scrollbar-color:#b9bcc6 #f1f2f5}}}
-.svp-jc-wd{box-sizing:border-box;margin:auto;border:0;width:min(780px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:min(86dvh,760px);overflow:auto;overscroll-behavior:contain;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 24px 56px -18px #14213d66;padding:0 18px 16px}.svp-jc-wd::backdrop{background:#14213d80}.svp-jc-wd header{position:sticky;top:0;z-index:1;background:#fff;padding:16px 0 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}.svp-jc-wd h3{margin:0;font-size:15px;outline:0}.svp-jc-wd header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-wrow{display:grid;grid-template-columns:150px 130px 150px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hairline);font-size:13px}.svp-jc-wrow.is-head{font-size:11.5px;font-weight:800;color:var(--ink-3);padding-top:0}.svp-jc-wrow .jc-amount{text-align:right;font-weight:800}.svp-jc-wrow input,.svp-jc-wrow select{width:100%;min-height:38px;border:1px solid var(--hairline-strong);border-radius:10px;padding:0 9px;background:#fff;color:var(--ink);font-size:13px}.svp-jc-wrow input[inputmode]{text-align:right}.svp-jc-wrow.is-error input,.svp-jc-wrow.is-error select{border-color:#d11f3a;background:#fff6f8}.svp-jc-wrow.is-ok input,.svp-jc-wrow.is-ok select{animation:jc-ok 1.4s ease-out}.svp-jc-wrow.is-saving{opacity:.6}.jc-pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:3px}.jc-pill.is-neutral{background:var(--surface-2);color:var(--ink-2)}.jc-pill.is-danger{background:#fce8ed;color:#99002d}.jc-pill.is-warn{background:#FDF2DC;color:#805600}.jc-wmsg{grid-column:1/-1;font-size:12px;color:#99002d;font-weight:800}.jc-wnote{grid-column:1/-1;font-size:12px;color:var(--ink-3)}
+.svp-jc-wd{box-sizing:border-box;margin:auto;border:0;width:min(940px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:min(86dvh,760px);overflow:auto;overscroll-behavior:contain;background:#fff;color:var(--ink);border-radius:18px;box-shadow:0 24px 56px -18px #14213d66;padding:0 18px 16px}.svp-jc-wd::backdrop{background:#14213d80}.svp-jc-wd header{position:sticky;top:0;z-index:1;background:#fff;padding:16px 0 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}.svp-jc-wd h3{margin:0;font-size:15px;outline:0}.svp-jc-wd header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-wrow{display:grid;grid-template-columns:140px 120px 130px 120px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hairline);font-size:13px}.svp-jc-wrow.is-head{font-size:11.5px;font-weight:800;color:var(--ink-3);padding-top:0}.svp-jc-wrow .jc-amount{text-align:right;font-weight:800}.svp-jc-wrow input,.svp-jc-wrow select{width:100%;min-height:38px;border:1px solid var(--hairline-strong);border-radius:10px;padding:0 9px;background:#fff;color:var(--ink);font-size:13px}.svp-jc-wrow input[inputmode]{text-align:right}.svp-jc-wrow.is-error input,.svp-jc-wrow.is-error select{border-color:#d11f3a;background:#fff6f8}.svp-jc-wrow.is-ok input,.svp-jc-wrow.is-ok select{animation:jc-ok 1.4s ease-out}.svp-jc-wrow.is-saving{opacity:.6}.jc-pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-top:3px}.jc-pill.is-neutral{background:var(--surface-2);color:var(--ink-2)}.jc-pill.is-danger{background:#fce8ed;color:#99002d}.jc-pill.is-warn{background:#FDF2DC;color:#805600}.jc-wmsg{grid-column:1/-1;font-size:12px;color:#99002d;font-weight:800}.jc-wnote{grid-column:1/-1;font-size:12px;color:var(--ink-3)}.jc-pill+.jc-pill{margin-left:4px}.svp-jc-wrow .jc-fixed{font-weight:700;padding-left:9px}.svp-jc-wrow .jc-reason{grid-column:1/-1}.jc-whint{grid-column:1/-1;font-size:12px;color:#805600;font-weight:700}.jc-wwarn{margin:0 0 8px;padding:8px 11px;border-radius:10px;background:#FDF2DC;color:#805600;font-size:12.5px;font-weight:800}.svp-jc-wd .jc-wnote[data-jc-loan]{margin:0 0 8px}.svp-jc-wrow .jc-deliver{display:block;margin-top:6px;min-height:34px;padding:0 12px;font-size:12.5px}
 .svp-jc-imp{margin:0 0 14px;background:#fff;border-radius:16px;box-shadow:var(--neo-sm);padding:14px 16px}.svp-jc-imp h3{margin:0;font-size:15px}.svp-jc-imp header p{margin:3px 0 0;font-size:12.5px;color:var(--ink-2)}.svp-jc-imp h4{margin:14px 0 6px;font-size:13px}.svp-jc-imp .svp-jc-kpis{margin:12px 0 6px}.svp-jc-imp-list{max-height:min(40vh,340px);overflow:auto;border:1px solid var(--hairline-strong);border-radius:12px;overscroll-behavior:contain}.svp-jc-imp-table{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}.svp-jc-imp-table th,.svp-jc-imp-table td{padding:7px 9px;border-bottom:1px solid var(--hairline);text-align:left;vertical-align:top;background:#fff}.svp-jc-imp-table thead th{position:sticky;top:0;z-index:1;background:#f7f8fa;color:var(--ink-2);font-size:11.5px;font-weight:800}.svp-jc-imp-table .jc-num{text-align:right;white-space:nowrap}.svp-jc-imp-table .jc-items span{display:block;white-space:nowrap}.jc-imp-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}.jc-imp-progress{font-weight:800;color:var(--ink-2);margin:12px 0 0}
 @container savings-panel (max-width:600px){.svp-jc-wrow{grid-template-columns:1fr 1fr}.svp-jc-wrow.is-head{display:none}.svp-jc-scroll{max-height:65vh;scroll-padding-left:200px}.svp-jc-table .jc-folio{width:52px;min-width:52px;padding:0 6px}.svp-jc-table .jc-name{left:52px;min-width:124px;max-width:124px;padding:0 6px}}`;
 
@@ -77,62 +77,105 @@
    h('td',{className:'jc-center'},h('input',{type:'checkbox',checked:!!p.reviewed,disabled:!canEdit||!!(st&&st.reviewed),'aria-label':'Revisado: '+p.nombre,onChange:e=>act.current.review(p.pid,e.target.checked)})));
  });
 
- function WithdrawalRow({w,editable,today,onSave}){
+ // H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001 (owner decisions 2026-12-16): this window is the control of withdrawals.
+ // Saving a withdrawal here means it was DELIVERED. «¿Seguirá ahorrando?» is required with «Completo»
+ // («Parcial» and «Extraordinario» keep saving); «Extraordinario» needs a reason. «Completo» + «No» ends the
+ // saving from the next day (server). A request approved in the app is delivered only with «Marcar entregado»
+ // or Enter, never by leaving its row. Overdue loans and a negative balance only warn.
+ const KEEPS=['Parcial','Extraordinario'];
+ const yesNo=v=>{const t=norm(v).trim().toUpperCase();return t==='SI'?'SI':t==='NO'?'NO':'';};
+ const yesNoText=v=>({SI:'Sí',NO:'No'})[yesNo(v)]||'—';
+ const complete=x=>!(x.categoria==='Completo'&&!x.continua)&&!(x.categoria==='Extraordinario'&&x.motivo.trim().length<3);
+ function WithdrawalRow({w,editable,today,startOn,saldo,onSave}){
   // The row always compares against the latest server values (wRef). A save requested while another
   // one of this row is in flight runs right after it, and server answers never overwrite newer typing.
   const wRef=useRef(w);wRef.current=w;
-  const fromServer=()=>{const v=wRef.current;return {fecha:v?v.fecha||'':'',monto:v?String(v.monto):'',categoria:v?(v.categoria==null?'':v.categoria):'Parcial'};};
-  const same=(a,b)=>!!a&&!!b&&a.fecha===b.fecha&&a.monto===b.monto&&a.categoria===b.categoria;
+  const pending=!!w&&w.aplica==='PENDING';
+  // An undelivered request proposes today as the delivery date.
+  const fromServer=()=>{const v=wRef.current;return {fecha:v?(v.aplica==='PENDING'?today:v.fecha||''):'',monto:v?String(v.monto):'',
+   categoria:v?(v.categoria==null?'':v.categoria):'Parcial',continua:v?yesNo(v.continua):'',motivo:v&&v.motivo?v.motivo:''};};
+  const same=(a,b)=>!!a&&!!b&&a.fecha===b.fecha&&a.monto===b.monto&&a.categoria===b.categoria&&(KEEPS.includes(a.categoria)||a.continua===b.continua)
+   &&(a.categoria!=='Extraordinario'||a.motivo.trim()===b.motivo.trim());
   const [d,setD]=useState(fromServer),[st,setSt]=useState(null);
   const busy=useRef(false),queued=useRef(null),shown=useRef(fromServer()),sent=useRef(null),timer=useRef(null);
-  const signature=w?[w.ref,w.fecha,w.monto,w.categoria].join('|'):'new';
+  const signature=w?[w.ref,w.fecha,w.monto,w.categoria,w.continua,w.motivo,w.aplica].join('|'):'new';
   useEffect(()=>{const next=fromServer();setD(cur=>same(cur,shown.current)||same(cur,sent.current)?next:cur);shown.current=next;},[signature]);
   useEffect(()=>()=>clearTimeout(timer.current),[]);
   async function save(x,quiet){
    if(busy.current){queued.current={x,quiet};return;}
-   const v=wRef.current;if(same(x,fromServer()))return;
+   const v=wRef.current,deliver=!!v&&v.aplica==='PENDING';
+   if(deliver&&quiet)return;
+   if(!deliver&&same(x,fromServer()))return;
    if(!v&&(!x.fecha||!x.monto.trim())){if(!quiet&&(x.fecha||x.monto.trim()))setSt({s:'error',msg:'Escribe la fecha y el importe.'});return;}
    const amount=parseAmount(x.monto);
    if(!/^\d{4}-\d{2}-\d{2}$/.test(x.fecha)||x.fecha>today||x.fecha<'2000-01-01'){setSt({s:'error',msg:'Fecha no válida.'});return;}
    if(amount===undefined||!x.monto.trim()){setSt({s:'error',msg:'Importe no válido.'});return;}
-   if(!v&&amount===0){setSt({s:'error',msg:'Escribe un importe mayor a cero.'});return;}
+   if((!v||deliver)&&amount===0){setSt({s:'error',msg:'Escribe un importe mayor a cero.'});return;}
+   if(amount>0&&x.categoria==='Completo'&&!x.continua){setSt({s:'error',msg:'Elige si seguirá ahorrando.'});return;}
+   if(amount>0&&x.categoria==='Extraordinario'&&x.motivo.trim().length<3){setSt({s:'error',msg:'Escribe el motivo del retiro extraordinario.'});return;}
    busy.current=true;sent.current=x;setSt({s:'saving'});
    try{
-    await onSave({ref:v?v.ref:null,date:x.fecha,amount,category:x.categoria===''?null:x.categoria});
+    await onSave({ref:v?v.ref:null,date:x.fecha,amount,category:x.categoria===''?null:x.categoria,
+     continueSaving:KEEPS.includes(x.categoria)?true:x.continua==='SI'?true:x.continua==='NO'?false:null,
+     reason:x.categoria==='Extraordinario'?x.motivo.trim():null});
     setSt({s:'ok'});if(!v)setD(cur=>same(cur,x)?fromServer():cur);clearTimeout(timer.current);timer.current=setTimeout(()=>setSt(s=>s&&s.s==='ok'?null:s),1400);
    }catch(error){setSt({s:'error',msg:repo().explainEdit(error)});}
    finally{busy.current=false;const next=queued.current;queued.current=null;if(next)save(next.x,next.quiet);}
   }
   const applies=w&&APPLIES[w.aplica];
+  const status=()=>h('span',null,h('span',null,(w.estado||'Sin estado')+' · '+(ORIGIN[w.origen]||'')),h('br'),applies&&h('span',{className:'jc-pill '+applies[1]},applies[0]),
+   w.baja&&h('span',{className:'jc-pill is-warn','data-jc-baja':w.baja},'Baja del ahorro desde '+dmy(w.baja)));
   if(w&&!editable)return h('div',{className:'svp-jc-wrow','data-withdrawal':w.ref},h('span',null,dmy(w.fecha)),h('span',{className:'jc-amount'},money(w.monto)),h('span',null,w.categoria||'Sin tipo'),
-   h('span',null,h('span',null,(w.estado||'Sin estado')+' · '+(ORIGIN[w.origen]||'')),h('br'),applies&&h('span',{className:'jc-pill '+applies[1]},applies[0])));
+   h('span',null,yesNoText(w.continua)),status(),w.motivo&&h('span',{className:'jc-wnote'},'Motivo: '+w.motivo));
   const options=['',...TYPES];if(d.categoria&&!options.includes(d.categoria))options.push(d.categoria);
   const keys=e=>{if(e.key==='Enter'){e.preventDefault();save(d,false);}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();queued.current=null;setD(fromServer());setSt(null);}};
+  const edit=patch=>{setD(cur=>({...cur,...patch}));if(st&&st.s==='error')setSt(null);};
+  // A choice saves at once on a delivered row when nothing else is missing; typing waits for Enter or leaving the row.
+  const choose=patch=>{const x={...d,...patch};setD(x);if(st&&st.s==='error')setSt(null);if(w&&!pending&&complete(x))save(x,false);};
+  const amount=parseAmount(d.monto)||0,closing=d.categoria==='Completo'&&d.continua==='NO'&&amount>0;
+  const wasClosing=!!w&&!pending&&w.categoria==='Completo'&&yesNo(w.continua)==='NO'&&Number(w.monto)>0;
+  const hints=[];
+  if(w&&w.baja&&!closing)hints.push('Esta persona quedó dada de baja del ahorro desde '+dmy(w.baja)+'. Corregir este retiro no la reactiva: esa baja se revierte por separado.');
+  else if(closing&&!wasClosing&&!(w&&w.baja))hints.push(d.fecha&&startOn&&d.fecha<startOn?'Retiro anterior al '+dmy(startOn)+': «No» solo se guarda como dato, no da de baja.':'Al guardar, deja de ahorrar a partir de mañana (ya no se le descuenta).');
+  if((!w||pending)&&amount>0&&amount>saldo)hints.push('El importe es mayor que el saldo ('+money(saldo)+'): el saldo quedará negativo.');
   return h('div',{className:'svp-jc-wrow'+(st?' is-'+st.s:''),'data-withdrawal':w?w.ref:'new',onBlur:e=>{if(!e.currentTarget.contains(e.relatedTarget))save(d,true);}},
-   h('input',{type:'date',value:d.fecha,max:today,'aria-label':w?'Fecha del retiro':'Fecha del nuevo retiro',onKeyDown:keys,onChange:e=>{setD({...d,fecha:e.target.value});if(st&&st.s==='error')setSt(null);}}),
-   h('input',{inputMode:'decimal',autoComplete:'off',value:d.monto,placeholder:w?'':'Importe','aria-label':w?'Importe del retiro':'Importe del nuevo retiro',onKeyDown:keys,onChange:e=>{setD({...d,monto:e.target.value});if(st&&st.s==='error')setSt(null);}}),
-   h('select',{value:d.categoria,'aria-label':'Tipo de retiro',onKeyDown:keys,onChange:e=>{const x={...d,categoria:e.target.value};setD(x);if(w)save(x,false);}},options.map(o=>h('option',{key:o,value:o},o||'Sin tipo'))),
-   w?h('span',null,h('span',null,(w.estado||'Sin estado')+' · '+(ORIGIN[w.origen]||'')),h('br'),applies&&h('span',{className:'jc-pill '+applies[1]},applies[0]))
+   h('input',{type:'date',value:d.fecha,max:today,'aria-label':pending?'Fecha de entrega':w?'Fecha del retiro':'Fecha del nuevo retiro',onKeyDown:keys,onChange:e=>edit({fecha:e.target.value})}),
+   h('input',{inputMode:'decimal',autoComplete:'off',value:d.monto,placeholder:w?'':'Importe','aria-label':w?'Importe del retiro':'Importe del nuevo retiro',onKeyDown:keys,onChange:e=>edit({monto:e.target.value})}),
+   h('select',{value:d.categoria,'aria-label':'Tipo de retiro',onKeyDown:keys,onChange:e=>{const c=e.target.value,patch={categoria:c};
+    // «Completo» on a new withdrawal proposes the whole balance; it can still be changed.
+    if(!w&&c==='Completo'&&!d.monto.trim()&&saldo>0)patch.monto=saldo.toFixed(2);choose(patch);}},options.map(o=>h('option',{key:o,value:o},o||'Sin tipo'))),
+   KEEPS.includes(d.categoria)?h('span',{className:'jc-fixed','data-jc-continua':'SI'},'Sí')
+    :h('select',{value:d.continua,'aria-label':'¿Seguirá ahorrando?','data-jc-continua':d.continua||'',onKeyDown:keys,onChange:e=>choose({continua:e.target.value})},
+     h('option',{value:''},d.categoria==='Completo'?'Elige…':'—'),h('option',{value:'SI'},'Sí'),h('option',{value:'NO'},'No')),
+   w?h('span',null,status(),pending&&h('button',{type:'button',className:'svp-btn jc-deliver','data-jc-deliver':w.ref,disabled:!!st&&st.s==='saving',onClick:()=>save(d,false)},'Marcar entregado'))
     :h('span',{className:'jc-wnote'},'Nuevo retiro: escribe fecha e importe y presiona Enter.'),
+   d.categoria==='Extraordinario'&&h('input',{className:'jc-reason',autoComplete:'off',maxLength:1000,value:d.motivo,placeholder:'Motivo del retiro extraordinario (obligatorio)','aria-label':'Motivo del retiro extraordinario',onKeyDown:keys,onChange:e=>edit({motivo:e.target.value})}),
+   hints.map((t,i)=>h('span',{key:i,className:'jc-whint'},t)),
    st&&st.s==='error'&&h('span',{className:'jc-wmsg',role:'alert'},st.msg));
  }
  // Owner request 2026-12-16: the detail floats over the table instead of opening below it. A modal <dialog>
  // stays centered on screen and dims the grid. Esc inside a row only undoes that row (its keydown is canceled,
  // so the window stays open); anywhere else Esc closes it like «Cerrar». The dialog is closed before onClose
  // so the grid is no longer inert when focus goes back to the Retiros cell.
- function Withdrawals({person,rows,canEdit,today,onSave,onClose}){
-  const dialog=useRef(null),title=useRef(null),closeRef=useRef(null);
+ function Withdrawals({person,rows,canEdit,today,startOn,onSave,onClose}){
+  const dialog=useRef(null),title=useRef(null),closeRef=useRef(null),[loan,setLoan]=useState(null);
   closeRef.current=()=>{const el=dialog.current;if(el&&el.open)el.close();onClose();};
   useEffect(()=>{const el=dialog.current;if(el&&!el.open)el.showModal();if(title.current)title.current.focus();return()=>{if(el&&el.open)el.close();};},[]);
+  // Overdue loans in HISTORIAL P V2: a warning only (owner decision 2026-12-16), read once per opening.
+  useEffect(()=>{if(!canEdit)return;let live=true;repo().loans(person.pid).then(r=>{if(live)setLoan(r||{loans:[]});},()=>{if(live)setLoan({error:true});});return()=>{live=false;};},[person.pid,canEdit]);
+  const saldo=Number(person.saldo)||0,overdue=loan&&!loan.error?(loan.loans||[]).filter(l=>l.status==='SALDO ATRASADO'):[];
   return h('dialog',{ref:dialog,className:'svp-jc-wd','aria-label':'Retiros de '+person.nombre,'data-jc-withdrawals':person.pid,onCancel:e=>{e.preventDefault();closeRef.current();}},
    h('header',null,h('div',null,h('h3',{ref:title,tabIndex:-1},'Retiros · '+person.folio+' '+person.nombre),
-     h('p',null,rows.length+' retiro(s) · restado en la columna Retiros: '+money(person.retiros))),
+     h('p',null,rows.length+' retiro(s) · restado en la columna Retiros: '+money(person.retiros)+' · saldo: '+money(saldo))),
     h('button',{type:'button',className:'svp-btn',onClick:()=>closeRef.current()},'Cerrar')),
-   h('div',{className:'svp-jc-wrow is-head'},h('span',null,'Fecha'),h('span',{style:{textAlign:'right'}},'Importe'),h('span',null,'Tipo'),h('span',null,'Estado / dónde se descuenta')),
-   rows.map(w=>h(WithdrawalRow,{key:w.ref,w,editable:canEdit&&w.editable===true,today,onSave})),
+   overdue.length>0&&h('p',{className:'jc-wwarn','data-jc-loan':'overdue',role:'status'},'Tiene un préstamo con saldo atrasado ('+overdue.map(l=>'préstamo '+l.id+' · '+l.fund).join('; ')+'). Puedes registrar el retiro de todos modos.'),
+   loan&&loan.error&&h('p',{className:'jc-wnote','data-jc-loan':'unavailable'},'No se pudo revisar en este momento si tiene préstamos atrasados.'),
+   saldo<0&&h('p',{className:'jc-wwarn','data-jc-negative':true},'El saldo de esta persona es negativo: '+money(saldo)+'.'),
+   h('div',{className:'svp-jc-wrow is-head'},h('span',null,'Fecha'),h('span',{style:{textAlign:'right'}},'Importe'),h('span',null,'Tipo'),h('span',null,'¿Seguirá ahorrando?'),h('span',null,'Estado / dónde se descuenta')),
+   rows.map(w=>h(WithdrawalRow,{key:w.ref,w,editable:canEdit&&w.editable===true,today,startOn,saldo,onSave})),
    !rows.length&&h('p',{className:'svp-note'},'Sin retiros registrados.'),
-   canEdit&&h(WithdrawalRow,{key:'new',w:null,editable:true,today,onSave}),
-   canEdit&&h('p',{className:'svp-note'},'Se guarda al presionar Enter o al salir de la fila. Un importe de $0 quita un retiro duplicado. Los retiros sin entregar solo se consultan.'));
+   canEdit&&h(WithdrawalRow,{key:'new',w:null,editable:true,today,startOn,saldo,onSave}),
+   canEdit&&h('p',{className:'svp-note'},'Guardar un retiro aquí lo registra como entregado: se resta del saldo y aparece en Historial de retiros y en el Flujo de efectivo. Se guarda al presionar Enter o al salir de la fila; una solicitud aprobada en la app se entrega con «Marcar entregado». Un importe de $0 quita un retiro duplicado.'));
  }
 
  // «Importar»: one summary (what changes, for whom, the total difference and what is not imported and why), then Aplicar.
@@ -388,7 +431,7 @@
      h('span',null,h('span',{className:'jc-count is-pending',style:{marginLeft:0,marginRight:5}},'N'),'Retiros sin entregar (no se descuentan)'),
      yields.length>0&&h('span',null,h('span',{className:'jc-pend'},'Pendiente'),'Rendimiento del semestre que todavía no se calcula (no suma al saldo)'),
      h('span',null,'Toca la celda de Retiros para ver el detalle')),
-    open&&h(Withdrawals,{key:open.pid,person:open,rows:withdrawals.get(open.pid)||[],canEdit,today,onSave:c=>saveWithdrawal(open.pid,c),onClose:()=>{const pid=openPid;setOpenPid(null);focusAfter.current=null;const el=document.querySelector('tr[data-pid="'+pid+'"] .jc-ret');if(el)el.focus();}})));
+    open&&h(Withdrawals,{key:open.pid,person:open,rows:withdrawals.get(open.pid)||[],canEdit,today,startOn:meta.start_on||'',onSave:c=>saveWithdrawal(open.pid,c),onClose:()=>{const pid=openPid;setOpenPid(null);focusAfter.current=null;const el=document.querySelector('tr[data-pid="'+pid+'"] .jc-ret');if(el)el.focus();}})));
  }
  window.SavingsJcGrid=SavingsJcGrid;
 })();

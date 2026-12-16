@@ -1,5 +1,22 @@
 # Registro de decisiones arquitectónicas
 
+## H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001 — Retiros del Reporte JC como entregados, 2026-12-16 (ADR-128)
+
+El propietario decidió (2026-12-16) que la ventana «Retiros» del Reporte JC sea la base principal de
+administración y control de retiros: guardar o corregir un retiro ahí lo da por entregado, sin ventana
+de permiso, solicitud, aprobación ni bloqueo por préstamo. Se captura fecha de entrega, importe, tipo
+(Completo / Parcial / Extraordinario) y «¿Seguirá ahorrando?» (obligatoria con Completo; Parcial y
+Extraordinario siempre «Sí»); Extraordinario exige motivo. Completo + «No» con fecha desde el
+05-07-2026 da de baja la inscripción desde el día siguiente; antes de esa fecha la respuesta es sólo un
+dato, y una corrección posterior no reactiva (la baja se revierte por separado). Préstamo atrasado y
+saldo negativo sólo avisan. Una solicitud aprobada de la app se entrega desde la ventana con el mismo
+movimiento que la entrega normal (`WITHDRAWAL` de capital, solicitud `SETTLED`, auditoría `SETTLE`),
+sin ventana de retiro, constancia de préstamos ni guardia de aportaciones (decisión del propietario).
+La captura sigue escribiendo su `ADJUSTMENT`; Historial de retiros y el Flujo de efectivo la muestran
+como retiro pagado (sin cambiar saldos ni flujo neto). Sin PDF. Migración reversible con guardia de
+md5 y respaldo privado; Edge nueva de sólo lectura `savings-jc-loans` para el aviso de préstamo.
+[Auditoría](audits/H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001.md).
+
 ## H-SAVINGS-JC-YIELD-001 — Columna «Rendimientos» del Reporte JC, 2026-12-15 (ADR-127)
 
 El Reporte JC fallaba a propósito ante cualquier `YIELD_CREDIT` (`SAVINGS_JC_UNSUPPORTED_MOVEMENT`)

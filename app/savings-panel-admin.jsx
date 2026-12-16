@@ -244,14 +244,21 @@
     h('div',{className:'svp-totals'},h('span',null,data.total+' retiro(s) en esta consulta'),rows.length>0&&h('span',null,(offset+1)+'–'+(offset+rows.length))),
     !rows.length?h(Empty,{title:query||status!=='all'?'Sin retiros para esta búsqueda':'Todavía no hay solicitudes de retiro',text:query||status!=='all'?'Prueba otro nombre, folio o estado.':'Las nuevas solicitudes y sus entregas aparecerán aquí.'}):h('div',{className:'svp-stack'},rows.map(row=>{
      const opened=selected===row.id,person={id:row.participant_id,participant_id:row.participant_id,folio:row.saver_folio,nombre:row.name||'Identidad por revisar'},pending=['SUBMITTED','UNDER_REVIEW','APPROVED'].includes(row.status);
+     // H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001: a withdrawal registered in the Reporte JC is a delivery without request or documents.
+     const jc=row.origin==='JC';
      return h('article',{key:row.id,'data-withdrawal-id':row.id,className:'svp-history-item'},
       h('button',{type:'button',className:'svp-record svp-withdrawal-row','aria-expanded':opened,'aria-controls':'withdrawal-'+row.id,onClick:()=>open(row.id)},
-       h('div',{className:'svp-withdrawal-identity'},h('b',null,person.nombre),h('span',null,'Folio '+(row.saver_folio||'por identificar')),h('small',null,row.folio||'Solicitud sin folio')),
+       h('div',{className:'svp-withdrawal-identity'},h('b',null,person.nombre),h('span',null,'Folio '+(row.saver_folio||'por identificar')),h('small',null,jc?'Registrado en el Reporte JC':row.folio||'Solicitud sin folio')),
        h('div',{className:'svp-withdrawal-status'},h('span',{className:'svp-history-state'+(pending?' is-pending':row.status==='SETTLED'?'':' is-neutral')},labels[row.status]||'Estado por revisar'),
-        h('span',null,'Solicitado: '+(row.requested_amount==null?'Sin importe registrado':M(row.requested_amount))),h('small',null,'Solicitud: '+dateLabel(row.submitted_at)),
+        jc?h('span',null,'Entregado: '+M(row.delivered_amount)):h('span',null,'Solicitado: '+(row.requested_amount==null?'Sin importe registrado':M(row.requested_amount))),!jc&&h('small',null,'Solicitud: '+dateLabel(row.submitted_at)),
         row.status==='SETTLED'&&h('small',null,'Entrega: '+dateLabel(row.settled_at))),h(window.Icon,{name:opened?'chevU':'chevD',size:18})),
       opened&&h('div',{id:'withdrawal-'+row.id,className:'svp-withdrawal-detail'},
-       h(Tarjeta,{title:'Solicitud '+(row.folio||'de retiro'),icon:'receipt'},
+       jc?h(Tarjeta,{title:'Retiro registrado en el Reporte JC',icon:'receipt'},
+        h(Fila,{label:'Estado',valor:labels.SETTLED}),h(Fila,{label:'Tipo de retiro',valor:row.request_type==='EXTRAORDINARY_WITHDRAWAL'?'Retiro extraordinario':'Retiro de ahorro'}),
+        h(Fila,{label:'Importe entregado',valor:M(row.delivered_amount)}),h(Fila,{label:'Fecha de entrega',valor:dateLabel(row.settled_at)}),
+        h(Fila,{label:'Después del retiro',valor:row.continue_saving===true?'Continuará ahorrando':row.continue_saving===false?'Dejará de ahorrar':'Por confirmar'}),
+        h('p',{className:'svp-note'},'Registrado por el encargado en el Reporte JC: no tiene solicitud ni documentos. Se corrige desde la ventana Retiros del Reporte JC.'))
+       :h(Tarjeta,{title:'Solicitud '+(row.folio||'de retiro'),icon:'receipt'},
         h(Fila,{label:'Estado',valor:labels[row.status]||'Estado por revisar'}),h(Fila,{label:'Tipo de retiro',valor:row.request_type==='EXTRAORDINARY_WITHDRAWAL'?'Retiro extraordinario':'Retiro de ahorro'}),
         h(Fila,{label:'Importe solicitado',valor:row.requested_amount==null?'Sin importe registrado':M(row.requested_amount)}),
         row.status==='SETTLED'&&h(Fila,{label:'Importe entregado',valor:row.delivered_amount==null?'Sin importe confirmado':M(row.delivered_amount)}),

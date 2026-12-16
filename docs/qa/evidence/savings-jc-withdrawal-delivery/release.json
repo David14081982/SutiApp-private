@@ -1,0 +1,83 @@
+{
+  "db-preflight": {
+    "at": "2026-12-16T17:55:59.861Z",
+    "status": "PASS",
+    "migrationSha256": "a1d2c2a9f8d07ae3e766211194ec19a9edf7bbb750aa4acd1d483db8455e152c",
+    "recoverySha256": "36bfa8b151db653fe450f265b4a11a45e60fcef917af3c460cba78373d9c3c66",
+    "reviewedMd5": {
+      "savings_jc_private.report(uuid)": "ca498f614858459388677136b3b7ec33",
+      "public.save_admin_savings_jc_withdrawal(uuid,text,date,numeric,text,uuid)": "5644afe27ac6f26a6ce50731fdfb9190",
+      "public.get_admin_savings_withdrawal_history(text,text,integer,integer)": "7877e0eec6fb979bed788ec1eb404ca6",
+      "public.get_admin_reports_jc_cash_flow(date)": "c62e10f905af84e0db2efa076b53eff8"
+    },
+    "acl": {
+      "savings_jc_private.report(uuid)": "{postgres=X/postgres}",
+      "public.get_admin_reports_jc_cash_flow(date)": "{postgres=X/postgres,authenticated=X/postgres}",
+      "public.get_admin_savings_withdrawal_history(text,text,integer,integer)": "{postgres=X/postgres,authenticated=X/postgres}",
+      "public.save_admin_savings_jc_withdrawal(uuid,text,date,numeric,text,uuid)": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    "rowCounts": {
+      "tx": 2934,
+      "requests": 91,
+      "enrollments": 413,
+      "jc_withdrawals": 0
+    }
+  },
+  "db-rehearsal": {
+    "at": "2026-12-16T17:59:20.830Z",
+    "status": "PASS",
+    "migrationSha256": "a1d2c2a9f8d07ae3e766211194ec19a9edf7bbb750aa4acd1d483db8455e152c",
+    "rolledBack": true,
+    "rowCountsUnchanged": true,
+    "unchangedReaders": {
+      "people": 411,
+      "withdrawals": 230,
+      "becameDeliverable": 1,
+      "historyRows": 3,
+      "cashFlowIdentical": true
+    },
+    "scenarios": {
+      "delivered": {
+        "one_payment": true,
+        "keeps_saving": true,
+        "settle_audit": true,
+        "no_adjustment": true,
+        "row_in_column": true,
+        "no_new_document": true,
+        "request_settled": true,
+        "saldo_down_by_amount": true
+      },
+      "completo_no": {
+        "row": true,
+        "saldo_zero": true,
+        "answer_baja": true,
+        "history_jc_row": true,
+        "cash_flow_total": true,
+        "entry_records_it": true,
+        "rh_stops_tomorrow": true,
+        "enrollment_terminated_tomorrow": true
+      },
+      "deliver_zero": "SAVINGS_JC_AMOUNT_INVALID",
+      "loan_context": true,
+      "extraordinario": true,
+      "replay_same_key": true,
+      "history_delivered": true,
+      "report_reconciles": true,
+      "cash_flow_delivered": true,
+      "six_argument_parcial": true,
+      "deliver_before_request": "SAVINGS_JC_DATE_INVALID",
+      "completo_without_answer": "SAVINGS_JC_CONTINUE_REQUIRED",
+      "save_without_permission": "SAVINGS_JC_EDIT_DENIED",
+      "approved_row_deliverable": true,
+      "old_withdrawal_data_only": true,
+      "correction_no_reactivation": {
+        "row_keeps_baja": true,
+        "still_terminated": true,
+        "new_version_no_baja": true
+      },
+      "extraordinario_without_reason": "SAVINGS_JC_REASON_REQUIRED",
+      "loan_context_without_permission": "SAVINGS_JC_EDIT_DENIED"
+    },
+    "ms": 61431
+  }
+}

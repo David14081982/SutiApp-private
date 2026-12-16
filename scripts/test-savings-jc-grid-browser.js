@@ -18,7 +18,9 @@ async function mount(width){
  for(const f of ['app/vendor/react-18.3.1/react.production.min.js','app/vendor/react-dom-18.3.1/react-dom.production.min.js'])await page.addScriptTag({content:read(f)});
  await page.evaluate(()=>{
   const clone=x=>structuredClone(x),round=x=>Math.round(x*100)/100;
-  const S=window.qaServer={canEdit:true,delay:150,fail:null,effect:0,today:'2026-12-07',calls:[],unexpected:[]};
+  const S=window.qaServer={canEdit:true,delay:150,fail:null,effect:0,today:'2026-12-07',calls:[],unexpected:[],
+   // Overdue-loan warning (H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001): p2 has an overdue loan; p4's lookup fails.
+   loans:{p2:{loans:[{id:'P-77',fund:'FONDO A',status:'SALDO ATRASADO'}],overdue:true}},loanFail:['p4']};
   const dates=['2026-11-05','2026-11-15','2026-11-30','2026-12-05'];
   const rules={'2026-11-05':{PROCESS_1:false,PROCESS_3:false,JUB:true},'2026-11-15':{PROCESS_1:true,PROCESS_3:true,JUB:false},'2026-11-30':{PROCESS_1:true,PROCESS_3:true,JUB:false},'2026-12-05':{PROCESS_1:false,PROCESS_3:false,JUB:true}};
   const people=[
@@ -26,16 +28,18 @@ async function mount(width){
    {pid:'p2',folio:'5465',nombre:'AGUILAR GOMEZ KAREN',proceso:'3',categoria:'C',inicial:2465.76,celdas:{'2026-11-15':200,'2026-11-30':300},ajustes:0,reviewed:false},
    {pid:'p1',folio:'4944',nombre:'ACOSTA CAMPOS LEONEL',proceso:'1',categoria:'B',inicial:23819.64,celdas:{'2026-11-15':300,'2026-11-30':300},ajustes:0,reviewed:false},
    {pid:'p3',folio:'7001',nombre:'BELTRAN RUIZ JUAN',proceso:'JUB',categoria:null,inicial:1000,celdas:{'2026-11-05':500},ajustes:-50,reviewed:true}];
-  const w=(pid,origen,ref,fecha,monto,aplica,estado,categoria,editable)=>({origen,folio:people.find(p=>p.pid===pid).folio,proceso:people.find(p=>p.pid===pid).proceso,nombre:people.find(p=>p.pid===pid).nombre,fecha,categoria,continua:'SI',monto,estado,aplica,ref,pid,editable});
+  const w=(pid,origen,ref,fecha,monto,aplica,estado,categoria,editable)=>({origen,folio:people.find(p=>p.pid===pid).folio,proceso:people.find(p=>p.pid===pid).proceso,nombre:people.find(p=>p.pid===pid).nombre,fecha,categoria,continua:'SI',monto,estado,aplica,ref,pid,editable,motivo:null,baja:null});
   const wd=[w('p2','IMPORT','IMPORT:11111111-1111-4111-8111-111111111111','2026-08-18',1500,'COLUMN','Completado','Parcial',true),
    w('p2','APP','APP:22222222-2222-4222-8222-222222222222','2026-09-02',1000,'COLUMN','Completado','Parcial',true),
-   w('p2','APP','APP:33333333-3333-4333-8333-333333333333','2026-11-13',5900,'PENDING','Aprobado, sin entregar','Parcial',false),
+   // Approved in the app, not delivered: editable so it can be delivered from the window.
+   w('p2','APP','APP:33333333-3333-4333-8333-333333333333','2026-11-13',5900,'PENDING','Aprobado, sin entregar','Parcial',true),
    w('p4','IMPORT','IMPORT:44444444-4444-4444-8444-444444444444','2026-10-10',300,'COLUMN','Completado','Completo',true),
    // June-close delivery (before 05-07-2026): already inside «Saldo inicial», so the Retiros column stays at $0.00.
    w('p1','IMPORT','IMPORT:55555555-5555-4555-8555-555555555555','2026-07-01',3698.64,'INITIAL','Completado','Completo',true)];
   const find=pid=>people.find(p=>p.pid===pid);
   const row=p=>{const retiros=round(wd.filter(x=>x.pid===p.pid&&x.aplica==='COLUMN').reduce((a,x)=>a+x.monto,0));return {...clone(p),retiros,saldo:round(p.inicial+Object.values(p.celdas).reduce((a,b)=>a+b,0)-retiros+p.ajustes)};};
   const result=pid=>({person:row(find(pid)),withdrawals:clone(wd.filter(x=>x.pid===pid)),capture_effect:round(S.effect),today:S.today});
+  S.saldo=pid=>row(find(pid)).saldo;
   const bad=code=>{throw Error(code);};
   function handle(name,a){
    if(name==='get_admin_savings_workspace_summary')return {today:'2026-12-07',publication_mode:'PUBLISHED',kpis:{total:26135.4,activos:3,padron:4,afiliados:4,current_summary:true,as_of:'2026-12-07',prox:'2026-12-15',porRecibir:0,altas:0,bajas:0,cobranza:{fecha:'2026-11-30',esperado:0,recibido:0}}};
@@ -50,9 +54,18 @@ async function mount(width){
     if(name==='save_admin_savings_jc_opening'){S.effect+=a.p_amount-p.inicial;p.inicial=a.p_amount;return result(p.pid);}
     if(name==='save_admin_savings_jc_withdrawal'){
      if(!a.p_date||a.p_date>S.today)bad('SAVINGS_JC_DATE_INVALID');
-     if(a.p_ref==null){if(!a.p_amount)return result(p.pid);const ref='ADMIN:'+[8,4,4,4,12].map(n=>Math.random().toString(16).slice(2,2+n).padEnd(n,'0')).join('-');wd.push(w(p.pid,'ADMIN',ref,a.p_date,a.p_amount,a.p_date<'2026-07-05'?'INITIAL':'COLUMN','Completado',a.p_category,true));S.effect-=a.p_amount;return {...result(p.pid),ref};}
+     if(!('p_continue_saving' in a)||!('p_reason' in a))bad('QA_OLD_SIGNATURE');
+     if(a.p_amount>0&&a.p_category==='Completo'&&typeof a.p_continue_saving!=='boolean')bad('SAVINGS_JC_CONTINUE_REQUIRED');
+     if(a.p_amount>0&&a.p_category==='Extraordinario'&&!(a.p_reason&&a.p_reason.trim().length>=3))bad('SAVINGS_JC_REASON_REQUIRED');
+     const keeps=['Parcial','Extraordinario'].includes(a.p_category),cont=keeps?true:a.p_continue_saving;
+     // «Completo» + «No» from 05-07-2026 ends the saving from the next day; corrections never undo it.
+     const closes=x=>a.p_amount>0&&a.p_category==='Completo'&&cont===false&&a.p_date>='2026-07-05'&&!(x&&x.aplica!=='PENDING'&&x.categoria==='Completo'&&x.continua==='NO');
+     const mark=(x,before)=>{x.continua=cont===true?'SI':cont===false?'NO':x.continua;x.motivo=a.p_category==='Extraordinario'?a.p_reason.trim():null;if(closes(before))x.baja='2026-12-08';};
+     if(a.p_ref==null){if(!a.p_amount)return result(p.pid);const ref='ADMIN:'+[8,4,4,4,12].map(n=>Math.random().toString(16).slice(2,2+n).padEnd(n,'0')).join('-');const x=w(p.pid,'ADMIN',ref,a.p_date,a.p_amount,a.p_date<'2026-07-05'?'INITIAL':'COLUMN','Completado',a.p_category,true);mark(x,null);wd.push(x);S.effect-=a.p_amount;return {...result(p.pid),ref};}
      const x=wd.find(v=>v.ref===a.p_ref&&v.pid===p.pid);if(!x)bad('SAVINGS_JC_WITHDRAWAL_NOT_FOUND');if(!x.editable)bad('SAVINGS_JC_WITHDRAWAL_READONLY');
-     S.effect-=a.p_amount-x.monto;x.monto=a.p_amount;x.fecha=a.p_date;x.categoria=a.p_category;
+     const before={...x};
+     if(x.aplica==='PENDING'){if(!a.p_amount)bad('SAVINGS_JC_AMOUNT_INVALID');x.estado='Completado';}else S.effect-=a.p_amount-x.monto;
+     x.monto=a.p_amount;x.fecha=a.p_date;x.categoria=a.p_category;mark(x,before);
      if(a.p_amount===0)wd.splice(wd.indexOf(x),1);else x.aplica=a.p_date<'2026-07-05'?'INITIAL':'COLUMN';
      return {...result(p.pid),ref:a.p_ref};
     }
@@ -65,7 +78,11 @@ async function mount(width){
   window.SutiSupabase={getClient:()=>({rpc:(name,args={})=>{let signal;return {abortSignal(value){signal=value;return this;},then(resolve,reject){
     S.calls.push({name,args:clone(args)});const write=/^save_/.test(name);
     return new Promise(done=>setTimeout(done,write?S.delay:20)).then(()=>{let data,error;try{data=handle(name,args);}catch(e){error={message:e.message};}return error?{error}:{data:clone(data)};}).then(resolve,reject);}};},
-   functions:{invoke:async(name)=>{S.calls.push({name:'edge:'+name});if(name!=='savings-jc-report'){S.unexpected.push('edge:'+name);return {error:{message:'UNEXPECTED_EDGE'}};}
+   functions:{invoke:async(name,options)=>{S.calls.push({name:'edge:'+name,args:options&&options.body?clone(options.body):null});
+    if(name==='savings-jc-loans'){await new Promise(r=>setTimeout(r,60));const pid=options.body.participant_id;
+     if(S.loanFail.includes(pid))return {error:{message:'Edge 409',context:{clone:()=>({json:async()=>({error:'SAVINGS_LOAN_VERIFICATION_UNAVAILABLE'})})}}};
+     return {data:{data:clone(S.loans[pid]||{loans:[],overdue:false})}};}
+    if(name!=='savings-jc-report'){S.unexpected.push('edge:'+name);return {error:{message:'UNEXPECTED_EDGE'}};}
     await new Promise(r=>setTimeout(r,300));return {data:new Blob([new Uint8Array([80,75,3,4]),'synthetic-xlsx-body'],{type:'application/octet-stream'})};}}})};
   window.qaRoot=ReactDOM.createRoot(document.getElementById('root'));
   window.qaMount=()=>qaRoot.render(React.createElement(window.SavingsPanelAdmin,{key:'qa',app:{admin:{has:()=>false}},onBack:()=>{}}));
@@ -126,7 +143,9 @@ async function main(){try{
    const floatI=await panelI.evaluate(d=>{const r=d.getBoundingClientRect();return {tag:d.tagName,modal:d.matches(':modal'),cx:Math.round(r.left+r.width/2),top:r.top,bottom:r.bottom,width:r.width,
     title:document.activeElement===d.querySelector('h3'),inert:!document.querySelector('[data-savings-jc-grid] table').contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};});
    assert.deepEqual({tag:floatI.tag,modal:floatI.modal,cx:floatI.cx,title:floatI.title,inert:floatI.inert},{tag:'DIALOG',modal:true,cx:720,title:true,inert:true},JSON.stringify(floatI));
-   assert(floatI.top>0&&floatI.bottom<900&&floatI.width>=700&&floatI.width<=780,JSON.stringify(floatI));
+   assert(floatI.top>0&&floatI.bottom<900&&floatI.width>=700&&floatI.width<=940,JSON.stringify(floatI));
+   await panelI.locator('[data-withdrawal]').first().waitFor();await page.waitForFunction(()=>qaServer.calls.some(c=>c.name==='edge:savings-jc-loans'));
+   assert.equal(await panelI.locator('[data-jc-loan]').count(),0,'no loans, no warning');
    await page.keyboard.press('Escape');await panelI.waitFor({state:'detached'});
    assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('tr[data-pid=p1] td.jc-ret')),true);
    checks.push('Retiros: burbuja rosa solo para lo restado en la columna; gris = ya incluido en el saldo inicial; amarilla = sin entregar; la celda sigue abriendo el detalle');
@@ -204,17 +223,33 @@ async function main(){try{
    await page.locator('tr[data-pid=p2] td.jc-ret').click();
    const panelW=page.locator('[data-jc-withdrawals=p2]');await panelW.waitFor();
    assert.equal(await text(page.locator('tr[data-pid=p2] td.jc-ret')),'−$2,500.0021');
+   // H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001: overdue loan is only a warning.
+   await panelW.locator('[data-jc-loan=overdue]').waitFor();
+   assert.equal(await text(panelW.locator('[data-jc-loan=overdue]')),'Tiene un préstamo con saldo atrasado (préstamo P-77 · FONDO A). Puedes registrar el retiro de todos modos.');
+   assert.deepEqual((await calls(page,'edge:savings-jc-loans')).at(-1).args,{participant_id:'p2'});
+   assert.deepEqual(await panelW.locator('.svp-jc-wrow.is-head span').allTextContents(),['Fecha','Importe','Tipo','¿Seguirá ahorrando?','Estado / dónde se descuenta']);
    const pending=panelW.locator('[data-withdrawal="APP:33333333-3333-4333-8333-333333333333"]');
-   assert.equal(await pending.locator('input,select').count(),0);assert.match(await text(pending),/Aprobado, sin entregar.*No se descuenta \(sin entregar\)/);
+   assert.match(await text(pending),/Aprobado, sin entregar.*No se descuenta \(sin entregar\)/);
+   assert.equal(await pending.locator('input[type=date]').inputValue(),'2026-12-07','an undelivered request proposes today');
+   assert.equal(await pending.getByRole('button',{name:'Marcar entregado'}).count(),1);
+   const before=(await calls(page,'save_admin_savings_jc_withdrawal')).length;
+   await pending.locator('input[inputmode]').click();await panelW.locator('h3').click();
+   await page.waitForTimeout(250);assert.equal((await calls(page,'save_admin_savings_jc_withdrawal')).length,before,'leaving an undelivered row never delivers it');
    const imp=panelW.locator('[data-withdrawal="IMPORT:11111111-1111-4111-8111-111111111111"]');
+   assert.equal(await text(imp.locator('[data-jc-continua]')),'Sí','Parcial keeps saving');
    await imp.locator('input[inputmode]').fill('1800');await imp.locator('input[inputmode]').press('Enter');
    await page.waitForFunction(()=>document.querySelector('tr[data-pid=p2] td.jc-ret').textContent.startsWith('−$2,800.00'));
    let wc=await calls(page,'save_admin_savings_jc_withdrawal');
-   assert.deepEqual({...wc[0].args,p_client_action_id:'x'},{p_participant_id:'p2',p_ref:'IMPORT:11111111-1111-4111-8111-111111111111',p_date:'2026-08-18',p_amount:1800,p_category:'Parcial',p_client_action_id:'x'});
+   assert.deepEqual({...wc[0].args,p_client_action_id:'x'},{p_participant_id:'p2',p_ref:'IMPORT:11111111-1111-4111-8111-111111111111',p_date:'2026-08-18',p_amount:1800,p_category:'Parcial',p_continue_saving:true,p_reason:null,p_client_action_id:'x'});
    const app=panelW.locator('[data-withdrawal="APP:22222222-2222-4222-8222-222222222222"]');
-   await app.locator('select').selectOption('Extraordinario');
+   await app.locator('select').first().selectOption('Extraordinario');
+   await app.locator('input.jc-reason').waitFor();await page.waitForTimeout(250);
+   assert.equal((await calls(page,'save_admin_savings_jc_withdrawal')).length,1,'Extraordinario waits for its reason');
+   await app.locator('input.jc-reason').press('Enter');assert.match(await text(app),/Escribe el motivo del retiro extraordinario\./);
+   await app.locator('input.jc-reason').fill('Gastos médicos');await app.locator('input.jc-reason').press('Enter');
    await page.waitForFunction(()=>qaServer.calls.filter(c=>c.name==='save_admin_savings_jc_withdrawal').length===2);
-   assert.equal((await calls(page,'save_admin_savings_jc_withdrawal'))[1].args.p_category,'Extraordinario');
+   const ex=(await calls(page,'save_admin_savings_jc_withdrawal'))[1].args;
+   assert.deepEqual([ex.p_category,ex.p_reason,ex.p_continue_saving],['Extraordinario','Gastos médicos',true]);
    await app.locator('input[inputmode]').fill('0');await app.locator('input[inputmode]').press('Enter');
    await app.waitFor({state:'detached'});
    await page.waitForFunction(()=>document.querySelector('tr[data-pid=p2] td.jc-ret').textContent==='−$1,800.0011');
@@ -222,7 +257,7 @@ async function main(){try{
    await fresh.locator('input[type=date]').fill('2026-11-20');await fresh.locator('input[inputmode]').fill('700');await fresh.locator('input[inputmode]').press('Enter');
    await page.waitForFunction(()=>document.querySelector('tr[data-pid=p2] td.jc-ret').textContent==='−$2,500.0021');
    wc=await calls(page,'save_admin_savings_jc_withdrawal');
-   assert.deepEqual({...wc.at(-1).args,p_client_action_id:'x'},{p_participant_id:'p2',p_ref:null,p_date:'2026-11-20',p_amount:700,p_category:'Parcial',p_client_action_id:'x'});
+   assert.deepEqual({...wc.at(-1).args,p_client_action_id:'x'},{p_participant_id:'p2',p_ref:null,p_date:'2026-11-20',p_amount:700,p_category:'Parcial',p_continue_saving:true,p_reason:null,p_client_action_id:'x'});
    assert.equal(await panelW.locator('[data-withdrawal^="ADMIN:"]').count(),1);assert.equal(await fresh.locator('input[inputmode]').inputValue(),'');
    await fresh.locator('input[inputmode]').fill('50');await fresh.locator('input[inputmode]').press('Enter');
    assert.match(await text(fresh),/Escribe la fecha y el importe\./);
@@ -231,10 +266,52 @@ async function main(){try{
    await fresh.locator('input[inputmode]').press('Escape');
    assert.equal(await panelW.evaluate(d=>d.open&&d.matches(':modal')),true,'Esc inside a row only undoes that row');
    assert.equal(await fresh.locator('input[inputmode]').inputValue(),'');
+   checks.push('Retiros en línea: importe y tipo se guardan con Enter; Extraordinario pide motivo; $0 quita el duplicado; fila vacía al final agrega uno nuevo; fechas futuras rechazadas');
+
+   stage='desktop_withdrawals_complete';
+   // «Completo» proposes the whole balance and needs «¿Seguirá ahorrando?»; «No» ends the saving from tomorrow.
+   const saldo2=await page.evaluate(()=>qaServer.saldo('p2'));
+   await fresh.locator('input[type=date]').fill('2026-12-06');await fresh.locator('select').first().selectOption('Completo');
+   assert.equal(await fresh.locator('input[inputmode]').inputValue(),saldo2.toFixed(2));
+   await fresh.locator('input[inputmode]').press('Enter');assert.match(await text(fresh),/Elige si seguirá ahorrando\./);
+   assert.equal((await calls(page,'save_admin_savings_jc_withdrawal')).length,wc.length,'Completo without the answer is not sent');
+   await fresh.locator('select[aria-label="¿Seguirá ahorrando?"]').selectOption('NO');
+   assert.match(await text(fresh),/Al guardar, deja de ahorrar a partir de mañana/);
+   await fresh.locator('input[inputmode]').press('Enter');
+   await page.waitForFunction(n=>qaServer.calls.filter(c=>c.name==='save_admin_savings_jc_withdrawal').length===n,wc.length+1);
+   wc=await calls(page,'save_admin_savings_jc_withdrawal');
+   assert.deepEqual({...wc.at(-1).args,p_client_action_id:'x'},{p_participant_id:'p2',p_ref:null,p_date:'2026-12-06',p_amount:saldo2,p_category:'Completo',p_continue_saving:false,p_reason:null,p_client_action_id:'x'});
+   const closed=panelW.locator('[data-withdrawal^="ADMIN:"]').filter({has:page.locator('[data-jc-baja]')});await closed.waitFor();
+   assert.equal(await text(closed.locator('[data-jc-baja]')),'Baja del ahorro desde 08-12-2026');
+   // A later correction never reactivates: the window says so and keeps the baja.
+   await closed.locator('select[aria-label="¿Seguirá ahorrando?"]').selectOption('SI');
+   await page.waitForFunction(n=>qaServer.calls.filter(c=>c.name==='save_admin_savings_jc_withdrawal').length===n,wc.length+1);
+   assert.equal((await calls(page,'save_admin_savings_jc_withdrawal')).at(-1).args.p_continue_saving,true);
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-jc-withdrawals=p2] .jc-whint')].some(e=>/no la reactiva/.test(e.textContent)));
+   assert.equal(await closed.locator('[data-jc-baja]').count(),1);
+   checks.push('«Completo» propone todo el saldo y exige «¿Seguirá ahorrando?»; con «No» avisa y muestra «Baja del ahorro desde …»; corregir después no la reactiva y lo avisa');
+
+   stage='desktop_withdrawals_deliver';
+   wc=await calls(page,'save_admin_savings_jc_withdrawal');
+   assert.match(await text(pending),/El importe es mayor que el saldo/);
+   await pending.getByRole('button',{name:'Marcar entregado'}).click();
+   await page.waitForFunction(n=>qaServer.calls.filter(c=>c.name==='save_admin_savings_jc_withdrawal').length===n,wc.length+1);
+   assert.deepEqual({...(await calls(page,'save_admin_savings_jc_withdrawal')).at(-1).args,p_client_action_id:'x'},
+    {p_participant_id:'p2',p_ref:'APP:33333333-3333-4333-8333-333333333333',p_date:'2026-12-07',p_amount:5900,p_category:'Parcial',p_continue_saving:true,p_reason:null,p_client_action_id:'x'});
+   await pending.getByRole('button',{name:'Marcar entregado'}).waitFor({state:'detached'});
+   assert.match(await text(pending),/Completado.*Columna Retiros/);
+   await panelW.locator('[data-jc-negative]').waitFor();assert.match(await text(panelW.locator('[data-jc-negative]')),/^El saldo de esta persona es negativo: −\$5,900\.00\.$/);
+   assert.deepEqual(await badges('p2'),['COLUMN:4']);
+   checks.push('Una solicitud aprobada en la app se entrega con «Marcar entregado» (fecha de hoy propuesta y editable); salir de su fila nunca la entrega; pasa a la columna Retiros');
+   checks.push('Avisos sin bloquear: préstamo con saldo atrasado, importe mayor que el saldo y saldo negativo');
    await page.screenshot({path:path.join(out,'withdrawals-1440.png'),fullPage:false});
    await panelW.getByRole('button',{name:'Cerrar'}).click();await panelW.waitFor({state:'detached'});
    assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('tr[data-pid=p2] td.jc-ret')),true);
-   checks.push('Retiros en línea: importe y tipo se guardan con Enter/al cambiar; $0 quita el duplicado; fila vacía al final agrega uno nuevo; «sin entregar» solo lectura; fechas futuras rechazadas');
+   await page.locator('tr[data-pid=p4] td.jc-ret').click();const panel4=page.locator('[data-jc-withdrawals=p4]');await panel4.waitFor();
+   await panel4.locator('[data-jc-loan=unavailable]').waitFor();
+   assert.equal(await text(panel4.locator('[data-jc-loan=unavailable]')),'No se pudo revisar en este momento si tiene préstamos atrasados.');
+   assert.equal(await panel4.locator('[data-withdrawal="IMPORT:44444444-4444-4444-8444-444444444444"] input').count()>0,true,'the warning never blocks editing');
+   await page.keyboard.press('Escape');await panel4.waitFor({state:'detached'});
    checks.push('Dentro de la ventana flotante, Esc en una fila solo deshace esa fila; «Cerrar» la cierra y regresa a la celda de Retiros');
 
    stage='desktop_reviewed_filters';
@@ -273,6 +350,7 @@ async function main(){try{
    await page.locator('tr[data-pid=p2] td.jc-ret').click();await page.locator('[data-jc-withdrawals=p2]').waitFor();
    assert.equal(await page.locator('[data-jc-withdrawals=p2] input,[data-jc-withdrawals=p2] select').count(),0);
    checks.push('Con solo «savings.reports» se consulta todo, sin celdas editables, sin Revisado y retiros de solo lectura');
+   assert.equal((await calls(page,'edge:savings-jc-loans')).filter(c=>c.args.participant_id==='p2').length>=1,true);
    report.unexpectedCalls.push(...await page.evaluate(()=>qaServer.unexpected.filter(n=>!/^get_admin_savings_(reconciliation|access)/.test(n))));
    report.viewports[1440]={status:'PASS',checks};
   }finally{await context.close();}

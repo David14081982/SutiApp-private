@@ -8,7 +8,7 @@
     "app/savings-panel-repository.js": "8182686dde0058f6ce81fdecbf59ece861d7eb28502e3a63caf4e536caf40035",
     "app/savings-withdrawal-history-repository.js": "a5883f8ded224d7178fdb1011ed5bfa1d301b65734fe3c71bd24f412d5dc95c6",
     "app/savings-certification-admin.jsx": "60144aeb80e9a8a1d751557c7ef4d0a4828eb1fabc37e268cb83911dfbc569ad",
-    "app/savings-runtime-admin.jsx": "ba27bdf4a1bd2b6765b976f685075d1424de355ec7968cad1a13495ac2cf3958",
+    "app/savings-runtime-admin.jsx": "6d366bf1e5cce53f8bd362d42ac28f2fd6d159b6ce0c0d91c228124c67d8e234",
     "app/savings-bulk-admin.jsx": "397e85d149bc70af727cbb6231c10bdeb2f63d8c0249dde0e8022a5b20f65b05",
     "app/savings-individual-withdrawal-repository.js": "bd5c3b95357eb8fdaeab1d6254326bb0bce588cd8eb6c7713be5a6d47ba092bf",
     "app/savings-individual-withdrawal.jsx": "4feb145d843865075c2525dda30bf20bf6840b92cfff2e690af6c2d7acbfb681",
@@ -17,7 +17,7 @@
     "app/document-generation-design.js": "120ff1456b8f827db6297df68e7185a2e6a509cdf201994c953644f16309e2df",
     "app/document-generation-repository.js": "7607eea6f6bc4df3ef98b57f0679cdcf35f09ef241d037e186140b638e66f4c8",
     "app/screens-admin-document-generation.jsx": "15a3371a20ef238dd83ce5eba94cd63b7e9a74dc6ce297209b6ee3591bdd86c8",
-    "app/savings-panel-admin.jsx": "309f831dd18d89d48a198c8f75064e1583a8acf579aeefac6352525c88a29ce8"
+    "app/savings-panel-admin.jsx": "bcd51de3e0034b5cbd801a85f0537d9f47973b64b22e9e27f399af30945c7e27"
   },
   "checks": [
     "En teléfono el aviso cabe en la pantalla y sus dos botones se ven sin desplazar",

@@ -44,3 +44,5 @@ supabase/migrations/20261215000100_savings_saver_removal.sql -text
 supabase/recovery/20261215000100_savings_saver_removal.sql -text
 supabase/migrations/20261215000200_savings_jc_yield.sql -text
 supabase/recovery/20261215000200_savings_jc_yield.sql -text
+supabase/migrations/20261216000100_savings_jc_withdrawal_delivery.sql -text
+supabase/recovery/20261216000100_savings_jc_withdrawal_delivery.sql -text

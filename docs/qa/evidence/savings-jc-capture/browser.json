@@ -15,13 +15,13 @@
     "app/savings-individual-withdrawal.jsx": "4feb145d843865075c2525dda30bf20bf6840b92cfff2e690af6c2d7acbfb681",
     "app/savings-rh-repository.js": "511a57a4f52501aa6fbc27208bfe8fd5c57703d30dd382d481e95825015d3cf6",
     "app/savings-rh-report.jsx": "5bfbc8d35549183b4a090e7d59428978b8a1771f7368d7d3f35b732dc2bc544b",
-    "app/savings-jc-repository.js": "029629b927cb6d66883667eea1519e4c869f71a4f2e23b0cb88c28f87461d797",
+    "app/savings-jc-repository.js": "77ae21021dfb110856a8d12b6ef297110bb8f11218ef4c1bc820b89b27584e0f",
     "app/savings-jc-import.js": "92ae4b39a2b283c0000afd7be7411c8a24946ff7f57f7529e18034786d5d53d9",
-    "app/savings-jc-grid.jsx": "f2bf10aaae80ae183644d63c3d4917c302f13e0e134d2592091f70bc4b6fc789",
+    "app/savings-jc-grid.jsx": "16aa54aa2c908c10330a45afe17fe4ca1c48dd83a840977a24b271abb2f0c98b",
     "app/document-generation-design.js": "120ff1456b8f827db6297df68e7185a2e6a509cdf201994c953644f16309e2df",
     "app/document-generation-repository.js": "7607eea6f6bc4df3ef98b57f0679cdcf35f09ef241d037e186140b638e66f4c8",
     "app/screens-admin-document-generation.jsx": "15a3371a20ef238dd83ce5eba94cd63b7e9a74dc6ce297209b6ee3591bdd86c8",
-    "app/savings-panel-admin.jsx": "9e456a7708fac19f325e2738046ab9c2cc19b304374cfb2cbe310b1ab8fb34a2"
+    "app/savings-panel-admin.jsx": "bcd51de3e0034b5cbd801a85f0537d9f47973b64b22e9e27f399af30945c7e27"
   },
   "checks": [
     "Antecedentes, revisión de lo importado y certificación (saldo del archivo, descuentos nuevos del archivo, confirmar o corregir el saldo certificado) quedan ocultos; importes programados, recibos y proyección se conservan; código y datos intactos"
@@ -46,7 +46,10 @@
         "Clic, escribir y Enter: guarda sin diálogos, baja a la siguiente fila, marca ✓ y actualiza saldo, total y «Cambio por capturas»",
         "Tab guarda y avanza a la derecha; Esc cancela sin guardar y deja el foco en la celda",
         "Datos inválidos (texto, negativos, más de 2 decimales) se marcan en rojo sin llamar al servidor; «$1,200.50» se acepta; un rechazo del servidor deja la celda en rojo con mensaje corto y se puede reintentar; «Saldo inicial» editable",
-        "Retiros en línea: importe y tipo se guardan con Enter/al cambiar; $0 quita el duplicado; fila vacía al final agrega uno nuevo; «sin entregar» solo lectura; fechas futuras rechazadas",
+        "Retiros en línea: importe y tipo se guardan con Enter; Extraordinario pide motivo; $0 quita el duplicado; fila vacía al final agrega uno nuevo; fechas futuras rechazadas",
+        "«Completo» propone todo el saldo y exige «¿Seguirá ahorrando?»; con «No» avisa y muestra «Baja del ahorro desde …»; corregir después no la reactiva y lo avisa",
+        "Una solicitud aprobada en la app se entrega con «Marcar entregado» (fecha de hoy propuesta y editable); salir de su fila nunca la entrega; pasa a la columna Retiros",
+        "Avisos sin bloquear: préstamo con saldo atrasado, importe mayor que el saldo y saldo negativo",
         "Dentro de la ventana flotante, Esc en una fila solo deshace esa fila; «Cerrar» la cierra y regresa a la celda de Retiros",
         "Revisado por persona («X de N revisados»); búsqueda por folio o nombre, filtro por proceso y fila de Totales de lo visible",
         "«Descargar Excel» dentro de la pestaña descarga el Excel actual del servidor",

@@ -30,7 +30,15 @@
   return data;
  }
  function write(name,args){return call(name,args).finally(()=>window.SavingsPanelRepository.invalidate());}
- const editMessages={SAVINGS_JC_EDIT_DENIED:'Sin permiso para editar.',SAVINGS_REPORT_DENIED:'Sin permiso para ver el reporte.',SAVINGS_JC_AMOUNT_INVALID:'Importe no válido.',SAVINGS_JC_DATE_INVALID:'Fecha no válida.',SAVINGS_JC_CATEGORY_INVALID:'Tipo de retiro no válido.',SAVINGS_JC_WITHDRAWAL_READONLY:'Este retiro no se puede editar.',SAVINGS_JC_WITHDRAWAL_NOT_FOUND:'No se encontró el retiro. Actualiza el reporte.',SAVINGS_JC_PARTICIPANT_INVALID:'No se encontró a la persona. Actualiza el reporte.',SAVINGS_JC_ENROLLMENT_REQUIRED:'La persona no tiene plan de ahorro para esa fecha.',SAVINGS_IDEMPOTENCY_CONFLICT:'Se repitió una captura distinta. Vuelve a escribirla.',SAVINGS_CONTEXT_CHANGED:'Cambió la sesión. Actualiza el reporte.',SAVINGS_JC_RECONCILIATION_FAILED:'Los saldos no cuadran; no se guardó.',SAVINGS_JC_UNSUPPORTED_MOVEMENT:'Hay movimientos que el reporte no muestra; no se guardó.'};
+ async function loans(pid){
+  const context=window.SavingsPanelRepository.contextKey();
+  const result=await window.SutiSupabase.getClient().functions.invoke('savings-jc-loans',{body:{participant_id:pid}});
+  if(context!==window.SavingsPanelRepository.contextKey())throw Error('SAVINGS_CONTEXT_CHANGED');
+  if(result.error){let detail;try{detail=await result.error.context.clone().json();}catch(_){}throw Error(detail?.error||'SAVINGS_LOAN_VERIFICATION_UNAVAILABLE');}
+  const data=result.data&&result.data.data;if(!data||!Array.isArray(data.loans))throw Error('SAVINGS_LOAN_VERIFICATION_UNAVAILABLE');
+  return data;
+ }
+ const editMessages={SAVINGS_JC_EDIT_DENIED:'Sin permiso para editar.',SAVINGS_REPORT_DENIED:'Sin permiso para ver el reporte.',SAVINGS_JC_AMOUNT_INVALID:'Importe no válido.',SAVINGS_JC_DATE_INVALID:'Fecha no válida.',SAVINGS_JC_CATEGORY_INVALID:'Tipo de retiro no válido.',SAVINGS_JC_WITHDRAWAL_READONLY:'Este retiro no se puede editar.',SAVINGS_JC_WITHDRAWAL_NOT_FOUND:'No se encontró el retiro. Actualiza el reporte.',SAVINGS_JC_PARTICIPANT_INVALID:'No se encontró a la persona. Actualiza el reporte.',SAVINGS_JC_ENROLLMENT_REQUIRED:'La persona no tiene plan de ahorro para esa fecha.',SAVINGS_IDEMPOTENCY_CONFLICT:'Se repitió una captura distinta. Vuelve a escribirla.',SAVINGS_CONTEXT_CHANGED:'Cambió la sesión. Actualiza el reporte.',SAVINGS_JC_RECONCILIATION_FAILED:'Los saldos no cuadran; no se guardó.',SAVINGS_JC_UNSUPPORTED_MOVEMENT:'Hay movimientos que el reporte no muestra; no se guardó.',SAVINGS_JC_CONTINUE_REQUIRED:'Elige si seguirá ahorrando.',SAVINGS_JC_REASON_REQUIRED:'Escribe el motivo del retiro extraordinario.',SAVINGS_JC_REASON_INVALID:'El motivo es demasiado largo.'};
  function explainEdit(error){return editMessages[error?.message]||'No se guardó. Revisa la conexión y vuelve a intentar.';}
  // Import (H-SAVINGS-JC-IMPORT-001): file problems and the server's answer for one amount.
  const importMessages={SAVINGS_JC_IMPORT_FILE_INVALID:'No se pudo leer el archivo. Debe ser un Excel (.xlsx).',SAVINGS_JC_IMPORT_TOO_LARGE:'El archivo es demasiado grande.',SAVINGS_JC_IMPORT_NO_FOLIO:'El archivo no tiene la columna «Folio».',SAVINGS_JC_IMPORT_NO_COLUMNS:'El archivo no tiene «Saldo inicial» ni columnas de fecha que se puedan importar.',SAVINGS_JC_EXCEL_UNAVAILABLE:'No se pudo cargar el lector de Excel. Revisa la conexión y vuelve a intentar.',SAVINGS_JC_IMPORT_PROCESS_DATE:'Fecha que no le corresponde a su proceso.',SAVINGS_JC_IMPORT_DUPLICATE:'Importe repetido.',SAVINGS_JC_IMPORT_INVALID:'Dato no válido.'};
@@ -39,7 +47,11 @@
   grid:signal=>call('get_admin_savings_jc_grid',{},signal),
   saveCell:c=>write('save_admin_savings_jc_cell',{p_participant_id:c.pid,p_date:c.date,p_amount:c.amount,p_client_action_id:c.key}),
   saveOpening:c=>write('save_admin_savings_jc_opening',{p_participant_id:c.pid,p_amount:c.amount,p_client_action_id:c.key}),
-  saveWithdrawal:c=>write('save_admin_savings_jc_withdrawal',{p_participant_id:c.pid,p_ref:c.ref||null,p_date:c.date,p_amount:c.amount,p_category:c.category==null?null:c.category,p_client_action_id:c.key}),
+  // H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001: saving is delivering; «¿Seguirá ahorrando?» and the reason travel with it.
+  saveWithdrawal:c=>write('save_admin_savings_jc_withdrawal',{p_participant_id:c.pid,p_ref:c.ref||null,p_date:c.date,p_amount:c.amount,p_category:c.category==null?null:c.category,
+   p_continue_saving:typeof c.continueSaving==='boolean'?c.continueSaving:null,p_reason:c.reason||null,p_client_action_id:c.key}),
+  // Overdue-loan warning (read only, never blocks): {loans:[{id,fund,status}], overdue}.
+  loans:loans,
   setReviewed:c=>write('save_admin_savings_jc_reviewed',{p_participant_id:c.pid,p_reviewed:c.reviewed,p_client_action_id:c.key}),
   lookupFolios:folios=>call('lookup_admin_savings_jc_folios',{p_folios:folios}),
   // One batch of the file: [{pid, col: 'inicial' | 'YYYY-MM-DD', to, key}] → {results:[{i,status,code}], capture_effect}.

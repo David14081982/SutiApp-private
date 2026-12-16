@@ -1,0 +1,40 @@
+{
+  "at": "2026-12-16T15:22:45.596Z",
+  "status": "PASS",
+  "target": "https://sutiapp.com/",
+  "version": "2026121601",
+  "checks": {
+    "version": "PASS",
+    "sectionVisible": "PASS",
+    "filters": "PASS",
+    "missingYearWarning": "PASS",
+    "summariesAllStatuses": "PASS",
+    "notes": "PASS",
+    "monthsByTransferDate": "PASS",
+    "transferDateNote": "PASS",
+    "redTotals": "PASS",
+    "undatedAccordion": "PASS",
+    "allRowsFullNames": "PASS",
+    "pinnedHeaderTotal": "PASS",
+    "pivotUnchanged": "PASS",
+    "combinedExcel": "PASS",
+    "phone390": "PASS"
+  },
+  "edgeActions": [
+    "PRINT_REPORTS_V2",
+    "LOAD"
+  ],
+  "writes": 0,
+  "pageErrors": [],
+  "years": [
+    "2026"
+  ],
+  "undatedListed": [
+    79,
+    79
+  ],
+  "rowsShown": [
+    18,
+    36
+  ]
+}

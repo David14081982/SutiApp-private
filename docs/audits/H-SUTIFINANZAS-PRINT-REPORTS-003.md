@@ -51,15 +51,24 @@ acordeón va al final de la nota sin agrandarse.
   abre con todas las filas iguales al modelo y cierra; Excel combinado con los mismos renglones en
   rojo y la nota con la frase; 0 errores; sin desbordamiento a 390 px (lista incluida).
 
-## Publicación (pendiente de autorización del propietario)
+## Publicación (2026-12-16, autorizada por el propietario)
 
-Sólo app: versión v2026121601 en los cuatro lugares, commit y push a main, Pages y
-`node scripts/test-sutifinanzas-print-reports-live.js https://sutiapp.com/ 2026121601`.
-Rollback: revertir los commits de esta H y republicar (el Edge no cambia).
+Sólo app (el Edge `sutifinanzas` sigue en v23, sin cambios).
+
+- Commit `930dc83` (cambio) y `26428c6` (versión v2026121601 en los cuatro lugares), push a main.
+- GitHub Pages run `49831592198`: success. `https://sutiapp.com/sw.js` sirve `sutiapp-v2026121601`.
+- `node scripts/test-sutifinanzas-print-reports-live.js https://sutiapp.com/ 2026121601`: PASS en las
+  15 verificaciones (incluidas `redTotals` y `undatedAccordion`), acciones del Edge sólo
+  `PRINT_REPORTS_V2` y `LOAD`, 0 escrituras, 0 errores, renglones mostrados [18, 36], lista del acordeón
+  con 79 gastos en cada tarjeta (Aprobado).
+  Evidencia: `docs/qa/evidence/sutifinanzas-print-reports/browser-live-2026121601.json` (sin importes).
+
+Rollback: `git revert 26428c6 930dc83`, subir la versión de nuevo en los cuatro lugares y publicar
+(el Edge no cambia).
 
 ```text
 H-SUTIFINANZAS-PRINT-REPORTS-003 RESULT
-Status: PASS (local) — publicación pendiente de autorización
+Status: PUBLISHED — v2026121601 (main 26428c6), Pages 49831592198, prueba en vivo PASS
 Files changed: app/sutifinanzas-print-reports.{js,jsx}; app/bundle.js (generado); scripts/test-sutifinanzas-print-reports.js;
   scripts/test-sutifinanzas-print-reports-live.js; docs (esta auditoría y bitácora)
 Source-of-truth verdict: PASS — sin cambios de fuente ni de servidor
@@ -70,5 +79,5 @@ Security: NOT APPLICABLE — sin cambios de permisos ni de servidor
 Legacy impact: NONE
 Unexpected files changed: none
 Known limitations: el propietario cuenta 85 celdas vacías en BK para 2026 y la app 83 (Todos); la lista del acordeón muestra cada fila para compararlas
-Evidence: pruebas locales; browser-live-2026121601.json tras publicar
+Evidence: pruebas locales; docs/qa/evidence/sutifinanzas-print-reports/browser-live-2026121601.json
 ```

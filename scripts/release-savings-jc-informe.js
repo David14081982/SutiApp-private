@@ -12,6 +12,8 @@
 //   db-verify      read only: as the admin test account the reader returns the history; a user without permission
 //                  is denied; the Excel built locally from production data passes the same checks as the rehearsal.
 //   edge-deploy    write: saves the deployed Edge body to the private folder, then deploys index.ts (verify_jwt).
+//   edge-verify    read only: the admin test account downloads the Excel from the deployed Edge; «Informe Ahorro» must
+//                  equal, cell by cell, the sheet built locally from the same data.
 //   db-recovery    write, needs --confirm-recovery: supabase/recovery/20261217000100_savings_jc_informe.sql.
 //   edge-rollback  write, needs --confirm-rollback --from=<git revision>: redeploys index.ts of that revision.
 // Common: --file=<private copy of «Para informe Ahorro.xlsx», outside the repo> --included=<Folios whose withdrawal the file already counts in L>
@@ -192,6 +194,33 @@ async function main(){
   assert.equal(r.status,'ACTIVE');assert.equal(r.verify_jwt,true);
   proof(mode,{status:'PASS',edgeSha256:sha(raw(edgePath)),previousVersion:before.version,version:r.version,verifyJwt:r.verify_jwt});return;
  }
+ if(mode==='edge-verify'){
+  // Read only: the admin test account downloads the Excel from the deployed Edge (as the app does) and the sheet
+  // «Informe Ahorro» must equal, cell by cell (value, formula, note, fill), the one built locally from the data read
+  // right after. Row 1 (legend with the generation time) is skipped. The Excel is kept only in the private folder.
+  const file=await readFile();
+  const login=await fetch(e.SUPABASE_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:e.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({email:e.H005_TEST_EMAIL,password:e.H005_TEST_PASSWORD})});
+  assert(login.ok,'LOGIN_HTTP_'+login.status);const token=(await login.json()).access_token;
+  const t0=Date.now(),res=await fetch(e.SUPABASE_URL+'/functions/v1/'+slug,{method:'POST',body:'{}',
+   headers:{Authorization:'Bearer '+token,apikey:e.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json',Origin:'https://sutiapp.com'}});
+  assert.equal(res.status,200,'EDGE_HTTP_'+res.status);
+  const live=Buffer.from(await res.arrayBuffer()),ms=Date.now()-t0;
+  assert.match(res.headers.get('content-disposition')||'',/Reporte_JC_Ahorro_\d{4}-\d{2}-\d{2}\.xlsx/);
+  const uid=await adminUid();
+  const {report,informe}=(await query(`begin;${claims(uid)}select public.get_admin_savings_jc_amount_report() report,public.get_admin_savings_jc_informe() informe;rollback;`)).find(x=>x.report);
+  const {buf,summary,red}=await check(file,report,informe);
+  const sheet=async b=>{const w=new ExcelJS.Workbook();await w.xlsx.load(b);return w;};
+  const lw=await sheet(live),bw=await sheet(Buffer.from(buf));
+  assert.deepEqual(lw.worksheets.map(s=>s.name),['Ahorro','Retiro','Notas','Monto a Ahorrar','Informe Ahorro'],'LIVE_SHEET_ORDER');
+  const cells=ws=>{const a=[];ws.eachRow({includeEmpty:false},(row,i)=>{if(i<2)return;row.eachCell({includeEmpty:false},c=>{const n=c.note;
+   a.push(c.address+'='+JSON.stringify(c.value)+'|'+(n==null?'':typeof n==='string'?n:(n.texts||[]).map(x=>x.text).join(''))+'|'+(c.fill?.fgColor?.argb||''));});});return a;};
+  const a=cells(lw.getWorksheet('Informe Ahorro')),b=cells(bw.getWorksheet('Informe Ahorro'));
+  assert.equal(a.length,b.length,'LIVE_CELL_COUNT');assert.deepEqual(a,b,'LIVE_SHEET_DIFFERS');
+  fs.writeFileSync(privatePath(`Reporte_JC_Ahorro_en_vivo_${report.today}.xlsx`),live);
+  fs.writeFileSync(privatePath('saldo-en-rojo-en-vivo.json'),JSON.stringify(red,null,1));
+  proof(mode,{status:'PASS',edgeSha256:sha(raw(edgePath)),downloadMs:ms,bytes:live.length,liveEqualsLocalBuild:true,cellsCompared:a.length,...summary});return;
+ }
  if(mode==='db-recovery'){
   assert(process.argv.includes('--confirm-recovery'),'RECOVERY_NEEDS_--confirm-recovery');
   const before=(await query(counts))[0];
@@ -207,6 +236,6 @@ async function main(){
   assert.equal(r.status,'ACTIVE');assert.equal(r.verify_jwt,true);
   proof(mode,{status:'PASS',from,edgeSha256:sha(Buffer.from(source)),version:r.version});return;
  }
- throw Error('MODE: preflight | rehearsal | db-apply | load-history --confirm-load | db-verify | edge-deploy | db-recovery --confirm-recovery | edge-rollback --confirm-rollback --from=REV');
+ throw Error('MODE: preflight | rehearsal | db-apply | load-history --confirm-load | db-verify | edge-deploy | edge-verify | db-recovery --confirm-recovery | edge-rollback --confirm-rollback --from=REV');
 }
 main().catch(error=>{console.error('FAIL',error.message);process.exit(1);});

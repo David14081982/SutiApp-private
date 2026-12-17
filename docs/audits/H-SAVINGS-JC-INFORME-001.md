@@ -1,8 +1,10 @@
 # H-SAVINGS-JC-INFORME-001 — Hoja «Informe Ahorro» en el Excel del Reporte JC
 
-Fecha: 2026-12-17 · Estado: **PREPARED — sin publicar** (orden del propietario: «sí, está bien,
-prepáralo pero no publiques»). Nada de esto está en producción: ni la migración, ni la carga del
-archivo, ni la Edge. La rama `feat/savings-jc-informe` no se ha subido a `main`.
+Fecha: 2026-12-17 · Estado: **PUBLISHED**. Se preparó con la orden del propietario «sí, está bien,
+prepáralo pero no publiques» y se publicó con «sí, ahora publica la hoja Informe Ahorro».
+Quedaron en producción la migración `20261217000100` (aplicada y verificada), la carga del archivo
+(214 filas) y la **Edge `savings-jc-report` v4** (antes v3). No hay cambio de frontend ni de versión del
+bundle.
 
 ## Pedido
 
@@ -71,7 +73,7 @@ llamada «Informe Ahorro», con la forma del archivo del propietario «Para info
 - Para cada folio de `--included` exige exactamente un retiro importado igual a su L.
 - Los nombres, folios e importes nunca entran a git.
 
-## Pruebas (todo sin publicar)
+## Pruebas antes de publicar
 
 | Prueba | Resultado |
 |---|---|
@@ -100,7 +102,31 @@ Observaciones:
   revisiones lo leen como 0.
 - No se copió el relleno amarillo de las celdas del archivo del propietario.
 
-## Publicación (pendiente de orden del propietario)
+## Publicación (2026-12-17)
+
+Todo pasó. Estos pasos quedaron en `docs/qa/evidence/savings-jc-informe/release.json`:
+
+| Paso | Resultado |
+|---|---|
+| `preflight` | PASS: objetos libres y archivos iguales a los ensayados |
+| `db-apply` | PASS: migración y fila en `schema_migrations`; conteos y md5 del ledger sin cambio |
+| `load-history --confirm-load` | PASS: 214 filas, 2 con retiro ya incluido en L |
+| `db-verify` | PASS: el admin lee la historia y un usuario sin permiso recibe `SAVINGS_REPORT_DENIED` |
+| `edge-deploy` | PASS: v3 → **v4**, `verify_jwt`; antes se guardó el cuerpo de la v3 en la carpeta privada |
+| `edge-verify` | PASS: el admin de prueba descargó el Excel de la Edge publicada en ~4 s, con las cinco hojas y «Informe Ahorro» al final; sus 4,982 celdas son idénticas a la hoja armada localmente con los mismos datos |
+
+Resultado en vivo:
+
+- 399 ahorradores.
+- 394 saldos finales cuadran con SutiApp y 5 van en rojo.
+- 2 retiros ya incluidos en L no se restan.
+
+Antes de publicar, por orden del propietario, se canceló con la función oficial de Personas
+(`admin_adjust_savings_balance`) un ajuste duplicado de un ahorrador. Ese ajuste se había corregido dos
+veces, desde Personas y desde la cuadrícula. Por eso hay un movimiento más en el ledger entre el ensayo y
+la publicación.
+
+Pasos:
 
 ```text
 node scripts/release-savings-jc-informe.js preflight     --file=<copia privada> --included=<folios>
@@ -108,6 +134,7 @@ node scripts/release-savings-jc-informe.js db-apply
 node scripts/release-savings-jc-informe.js load-history  --file=<copia privada> --included=<folios> --confirm-load
 node scripts/release-savings-jc-informe.js db-verify     --file=<copia privada>
 node scripts/release-savings-jc-informe.js edge-deploy
+node scripts/release-savings-jc-informe.js edge-verify   --file=<copia privada>
 ```
 
 Primero va la base y después la Edge. La Edge nueva funciona sin el lector, y el lector sin la Edge

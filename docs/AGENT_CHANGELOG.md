@@ -1,8 +1,9 @@
 # Bitácora de agentes
 
-## H-SAVINGS-JC-INFORME-001 — 2026-12-17 — PREPARED (sin publicar)
+## H-SAVINGS-JC-INFORME-001 — 2026-12-17 — PUBLISHED
 
-Reporte JC (orden del propietario: «prepáralo pero no publiques»): el botón «Descargar Excel» agrega al
+Reporte JC (orden del propietario: «prepáralo pero no publiques» y después «sí, ahora publica la hoja
+Informe Ahorro»): el botón «Descargar Excel» agrega al
 final la hoja «Informe Ahorro» (folio, nombre, C–M del archivo del propietario y un bloque de cinco
 columnas por periodo).
 
@@ -15,8 +16,17 @@ columnas por periodo).
 
 Preflight y ensayo con datos reales PASS. El ensayo corrió en una transacción revertida: conteos y md5
 del ledger sin cambio. La primera corrida encontró que el reporte público no trae `ref` de retiros, así
-que el lector traduce las referencias a origen, fecha e importe. **Nada aplicado en producción**: ni
-migración, ni carga, ni Edge, ni push a `main`.
+que el lector traduce las referencias a origen, fecha e importe.
+
+Publicado:
+
+- Migración aplicada y verificada.
+- Archivo cargado: 214 filas.
+- Edge `savings-jc-report` **v4**.
+- `edge-verify` PASS: la hoja descargada en vivo es idéntica celda por celda a la armada localmente
+  (394 saldos cuadran y 5 van en rojo).
+
+Rollback: `edge-rollback --confirm-rollback --from=3b3e0a0` y `db-recovery --confirm-recovery`.
 [H-SAVINGS-JC-INFORME-001](audits/H-SAVINGS-JC-INFORME-001.md).
 
 ## H-LOAN-APPROVAL-SEALED-CRITERION-001 — 2026-12-17 — PUBLISHED

@@ -1,0 +1,48 @@
+{
+  "preflight": {
+    "status": "PASS",
+    "migrationSha256": "93704a3a517adae2497e86fc843cfd318358b52e608176666572223e8a447c88",
+    "recoverySha256": "4e76d131df935f20e39cd5c36b528d311cb4c1ceae6f3d3a065131becfff0da0",
+    "edgeSha256": "a934f6291b120dc00b7ec2ecb2778280f88e1218da977a7c60abca72a119dbcf",
+    "fileSha256": "83f0561915ec1aa590c66b3be84e4698c6d4310e2938de3b84db18596fe8e192",
+    "fileRows": 214,
+    "titlesC_M": 11,
+    "includedFolios": 2,
+    "rowCounts": {
+      "tx": 2976,
+      "part": 399,
+      "enrollments": 401,
+      "jc_withdrawals": 3,
+      "requests": 92,
+      "tx_md5": "dcb23faafc23ef1153a2b197deb5ae3d"
+    },
+    "at": "2026-12-17T18:31:38.759Z"
+  },
+  "rehearsal": {
+    "status": "PASS",
+    "migrationSha256": "93704a3a517adae2497e86fc843cfd318358b52e608176666572223e8a447c88",
+    "edgeSha256": "a934f6291b120dc00b7ec2ecb2778280f88e1218da977a7c60abca72a119dbcf",
+    "rolledBack": true,
+    "rowCountsUnchanged": true,
+    "deniedWithoutPermission": "SAVINGS_REPORT_DENIED",
+    "blockTitles": [
+      "2026 AHORRO 01 JUL A 07 ENE",
+      "2026 RETIROS 05 JUL A 07 ENE",
+      "2026 RENDIMIENTO 01 JUL A 07 ENE",
+      "2026 SUBTOTAL 01 JUL A 07 ENE",
+      "SALDO 01 JUL A 07 ENE"
+    ],
+    "people": 399,
+    "historyRows": 214,
+    "historyMatched": 204,
+    "historyNotInReport": 10,
+    "systemM_gray": 195,
+    "blocks": 1,
+    "lastSaldoEqualsSutiApp": 394,
+    "lastSaldoRed": 5,
+    "includedInL_notSubtracted": 2,
+    "otherSheetsUnchanged": true,
+    "sheetOrder": "Informe Ahorro last",
+    "at": "2026-12-17T18:30:19.152Z"
+  }
+}

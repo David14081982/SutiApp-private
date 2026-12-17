@@ -1,5 +1,19 @@
 # Registro de decisiones arquitectónicas
 
+## H-SAVINGS-JC-INFORME-001 — Hoja «Informe Ahorro» en el Excel del Reporte JC, 2026-12-17 (ADR-130) — PREPARED
+
+El propietario decidió (2026-12-17) que el Excel del Reporte JC lleve al final la hoja «Informe Ahorro».
+Incluye a todos los ahorradores, también los futuros. A y B son el folio y el nombre del sistema. C–M son
+idénticas al archivo del propietario «Para informe Ahorro» (valores al 01-07-2026), sin notas en L; quien
+no venía en el archivo lleva en M su saldo inicial del sistema, en gris. Después va un bloque de cinco
+columnas por periodo, para siempre: Ahorro, Retiros (con nota de importe, tipo y fecha), Rendimiento
+(«Pendiente» hasta abonarse), Subtotal y Saldo. Los cortes son del 05-07-2026 al 07-01-2027 y luego
+08-ene–07-jul / 08-jul–07-ene. Saldo = anterior + Ahorro + Rendimiento − Retiros + Ajustes (con nota). El
+último saldo debe ser el de hoy; si no, va en rojo con el saldo real en la nota. Un retiro que el
+archivo ya cuenta en L no se resta otra vez. La historia C–M se guarda una vez en tablas privadas (sólo
+agrega) y la lee la Edge con el mismo permiso del Excel. Sin historia, el Excel es el de hoy. Preparado
+y ensayado sin publicar, por orden del propietario. [Auditoría](audits/H-SAVINGS-JC-INFORME-001.md).
+
 ## H-LOAN-APPROVAL-SEALED-CRITERION-001 — Un cambio de criterio no invalida solicitudes pendientes, 2026-12-17 (ADR-129)
 
 El propietario decidió (2026-12-17) que autorizar más monto a una persona —subiendo y bajando el criterio

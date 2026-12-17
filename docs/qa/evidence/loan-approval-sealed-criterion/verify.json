@@ -1,0 +1,117 @@
+{
+  "status": "PASS",
+  "at": "2026-12-17T15:17:30.490Z",
+  "version": 86,
+  "reviewed": 17,
+  "transitions": {
+    "NEW_REQUEST_REQUIRED -> READY": 6,
+    "AFFILIATE_FINANCIAL_PROFILE_INCOMPLETE -> AFFILIATE_FINANCIAL_PROFILE_INCOMPLETE": 3,
+    "READY -> READY": 8
+  },
+  "rows": [
+    {
+      "request": "e43f37194b53",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "a3ace9e38406",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "e378d17cd5d1",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "452524e348b2",
+      "http": 409,
+      "phase": null,
+      "code": "AFFILIATE_FINANCIAL_PROFILE_INCOMPLETE"
+    },
+    {
+      "request": "af73cf679fb4",
+      "http": 409,
+      "phase": null,
+      "code": "AFFILIATE_FINANCIAL_PROFILE_INCOMPLETE"
+    },
+    {
+      "request": "d4a484ea53f1",
+      "http": 409,
+      "phase": null,
+      "code": "AFFILIATE_FINANCIAL_PROFILE_INCOMPLETE"
+    },
+    {
+      "request": "aac6296a65e1",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "93109ef6c05a",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "3ff3ec3f31d1",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "1127d6664713",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "0ac15d2ec174",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "b17f0c50c2c7",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "8e38deb20f09",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "ae73d2b1ef84",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "003c345035f9",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "87d0ccf05147",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    },
+    {
+      "request": "7d62d60680df",
+      "http": 200,
+      "phase": "READY",
+      "code": null
+    }
+  ],
+  "businessWrites": 0,
+  "approvalsWritten": 0
+}

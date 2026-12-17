@@ -1,0 +1,96 @@
+--- a/financial-legacy/index.ts
++++ b/financial-legacy/index.ts
+@@ -4,6 +4,8 @@
+ import { runLoanTransfers, previewLoanTransfers, approvedLoanId } from "./loan-transfer-client.js";
+ import { filterSavingsLoanRules } from "./savings-eligibility.ts";
+ import { projectLoanCapacity, applyLoanCapacity, publicLoanCapacityError } from "./loan-capacity.mjs";
++import { SUBMITTED_RULE_COLUMNS, submittedCriterionLookup, submittedCriterionVersion, sealedSubmittedResult,
++  categoryChangedSinceSubmission } from "./submitted-criterion.mjs";
+ 
+ // Supabase is intentionally schema-untyped in this standalone Edge bundle; database
+ // contracts are enforced by migrations/RLS/RPCs and validated again at this boundary.
+@@ -1008,6 +1010,22 @@
+   return result;
+ }
+ 
++// Reads the exact criterion version a request was submitted with and its live successor.
++// Null means the criterion no longer exists as such; the caller keeps CONDITIONS_CHANGED.
++async function readSubmittedCriterionVersion(privileged: SupabaseClientLike, rules: CriteriaRule[],
++  request: Record<string, any>, affiliate: Record<string, any>) {
++  const lookup = submittedCriterionLookup(request.financial_submission_snapshot?.criterion_identity);
++  if (!lookup) return null;
++  const { data: historical, error: historicalError } = await privileged.from("financial_rules")
++    .select(SUBMITTED_RULE_COLUMNS).eq(lookup.column, lookup.value).limit(2);
++  if (historicalError) throw new Error("FINANCIAL_CRITERIA_UNAVAILABLE");
++  if (!Array.isArray(historical) || historical.length !== 1 || !historical[0].lineage_id) return null;
++  const { data: versions, error: versionError } = await privileged.from("financial_rules")
++    .select(SUBMITTED_RULE_COLUMNS).eq("lineage_id", historical[0].lineage_id).in("lifecycle_status", ["PUBLISHED", "SCHEDULED"]);
++  if (versionError) throw new Error("FINANCIAL_CRITERIA_UNAVAILABLE");
++  return submittedCriterionVersion({ request, affiliate, historical, versions: versions || [], runtimeRules: rules });
++}
++
+ async function approveRequest(body: Record<string, unknown>, supabaseUrl: string, authHeader: string, approvedBy: string, reviewOnly = false) {
+   const userClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY") || "", {
+     global: { headers: { Authorization: authHeader } }, auth: { persistSession: false },
+@@ -1047,6 +1065,7 @@
+   let result: Record<string, unknown>;
+   let process: string;
+   let affiliation: string;
++  let criterionResolution: Record<string, unknown> | null = null;
+   try {
+     process = processForCategory(category);
+     affiliation = affiliationForUnion(union);
+@@ -1054,7 +1073,19 @@
+     const termPolicy = await readTermPolicy(userClient);
+     const criterionIdentity = request.financial_submission_snapshot?.criterion_identity;
+     const selectedRules = rules.filter((rule) => rule.criterion_identity === criterionIdentity);
+-    if (!criterionIdentity || selectedRules.length !== 1) {
++    // A newer version of the same criterion never invalidates a submitted request:
++    // it is approved with the conditions the affiliate signed (owner decision 2026-12-17).
++    const submittedVersion = criterionIdentity && selectedRules.length === 0
++      ? await readSubmittedCriterionVersion(privileged, rules, request, affiliate) : null;
++    if (submittedVersion) {
++      const { rule, current, categoryChanged } = submittedVersion;
++      result = capturedAdvanceApprovalResult({ program_id: rule.program_id, payment_count: Number(rule.payment_count),
++        available_on: rule.available_on || null } as CriteriaRule, request) || sealedSubmittedResult(request, rule.program_id);
++      criterionResolution = { mode: "SUBMITTED_VERSION", criterion_identity: criterionIdentity,
++        submitted_rule_id: rule.id, current_rule_id: current.id, lineage_id: rule.lineage_id,
++        ...(categoryChanged ? { submitted_category_code: rule.financial_employee_category_code,
++          current_category_code: affiliate.financial_employee_category_code } : {}) };
++    } else if (!criterionIdentity || selectedRules.length !== 1) {
+       if (reviewOnly && criterionIdentity) {
+         // Historical rule is read only to explain the replacement. It is never
+         // selected as an approval rule or used to reprice the submitted request.
+@@ -1080,12 +1111,19 @@
+           current } } };
+       }
+       throw new Error("CONDITIONS_CHANGED");
++    } else if (!capturedAdvanceApprovalResult(selectedRules[0], request) && categoryChangedSinceSubmission(selectedRules[0], affiliate)) {
++      // Same owner decision: a category change after submission keeps the signed terms.
++      result = sealedSubmittedResult(request, selectedRules[0].program_id);
++      criterionResolution = { mode: "SIGNED_CATEGORY", criterion_identity: criterionIdentity,
++        current_rule_id: selectedRules[0].rule_id, submitted_category_code: selectedRules[0].financial_employee_category_code,
++        current_category_code: affiliate.financial_employee_category_code };
++    } else {
++      const capturedAdvance = capturedAdvanceApprovalResult(selectedRules[0], request);
++      result = capturedAdvance || await resolveQuote(privileged, rules, {
++        numero_control: request.numero_control, financial_union: union,
++        financial_employee_category: category, financial_profile_version: affiliate.financial_profile_version,
++      }, { action: "quote", program_id: selectedRules[0].id, amount: Number(request.requested_amount), term: Number(request.requested_term) }, termPolicy);
+     }
+-    const capturedAdvance = capturedAdvanceApprovalResult(selectedRules[0], request);
+-    result = capturedAdvance || await resolveQuote(privileged, rules, {
+-      numero_control: request.numero_control, financial_union: union,
+-      financial_employee_category: category, financial_profile_version: affiliate.financial_profile_version,
+-    }, { action: "quote", program_id: selectedRules[0].id, amount: Number(request.requested_amount), term: Number(request.requested_term) }, termPolicy);
+   } catch (error) {
+     const code = error instanceof Error ? error.message : "FINANCIAL_RESOLUTION_FAILED";
+     return { status: code === "FINANCIAL_CRITERIA_NOT_CONFIGURED" ? 503 : 409, body: { error: code } };
+@@ -1134,6 +1172,7 @@
+     administrativeFee: { rule: result.administrativeFeeRule, version: result.administrativeFeeVersion, per_payment: result.administrativeFeePerPayment, total: result.administrativeFeeTotal },
+     financialResult: result, approved_by: approvedBy, approved_at: new Date().toISOString(),
+     google_export: { contract_version: EXPORT_CONTRACT_VERSION, row: googleRow, payload_sha256: payloadHash },
++    ...(criterionResolution ? { criterion_resolution: criterionResolution } : {}),
+   };
+   if (reviewOnly) return { status: 200, body: { data: { request_id: request.id, phase: "READY" } } };
+   const { data: updated, error: updateError } = await privileged.rpc("approve_financial_program_request", {

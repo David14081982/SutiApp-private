@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "at": "2026-12-17T15:16:27.571Z",
+  "unit": {
+    "status": "PASS",
+    "mode": "unit",
+    "cases": 37
+  },
+  "cohort": {
+    "status": "PASS",
+    "mode": "cohort",
+    "pending": 17,
+    "outcomes": {
+      "LIVE_CRITERION_UNCHANGED_PATH": 10,
+      "READY_SUBMITTED_VERSION_CATEGORY_CHANGED": 2,
+      "READY_SUBMITTED_VERSION": 5
+    },
+    "businessWrites": 0
+  },
+  "businessWrites": 0
+}

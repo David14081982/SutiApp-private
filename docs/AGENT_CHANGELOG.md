@@ -1,5 +1,20 @@
 # Bitácora de agentes
 
+## H-LOAN-APPROVAL-SEALED-CRITERION-001 — 2026-12-17 — PUBLISHED
+
+Préstamos (orden del propietario): subir y bajar el criterio de un grupo para autorizar más a una
+persona dejaba con «hay que hacer nueva solicitud» todas las solicitudes pendientes del grupo, porque la
+autorización exigía que la versión exacta del criterio siguiera publicada. Ahora `financial-legacy ›
+approveRequest` autoriza con la versión firmada cuando fue reemplazada por una única versión vigente del
+mismo linaje, fondo, programa y segmento, con el `financialResult` firmado (sin recalcular); también si
+la persona cambió de categoría (mismo sindicato). Sin cambios
+de frontend, base de datos ni Google. Base: bytes vivos de la Edge v85 (no la copia del repositorio);
+cambia sólo `financial-legacy/index.ts` y agrega `submitted-criterion.mjs`. Baseline, 37 pruebas, cohorte
+real y `bundleOnly` PASS; publicado como Edge **v86** con lectura idéntica; verificación en vivo de sólo
+lectura: 6 solicitudes pasan de «nueva solicitud» a listas, 11 sin cambio, 0 escrituras. Rollback:
+`rollback --confirm-rollback` republica v85 exacta.
+[H-LOAN-APPROVAL-SEALED-CRITERION-001](audits/H-LOAN-APPROVAL-SEALED-CRITERION-001.md).
+
 ## H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001 — 2026-12-16 — PUBLISHED
 
 Reporte JC (orden del propietario): la ventana «Retiros» es la base de control de retiros. Guardar o

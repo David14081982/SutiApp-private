@@ -1,0 +1,64 @@
+{
+  "status": "PASS",
+  "at": "2026-12-17T15:16:46.012Z",
+  "fromVersion": 85,
+  "version": 86,
+  "reportedVersion": 86,
+  "files": [
+    {
+      "name": "_shared/document-crc.mjs",
+      "sha256": "38604fbb65853657253c75317bf0f0c6d016e9a21ec6be1d849b9966363ece43"
+    },
+    {
+      "name": "_shared/document-integration.mjs",
+      "sha256": "b88f727167b199c1250e68fa936ce78be71d6263a7abc51bded094f72fff35e1"
+    },
+    {
+      "name": "_shared/document-stream.mjs",
+      "sha256": "976aa047f70c33482b38433fe37089945bc0cee13ad3d9227e90c4ad16cf229c"
+    },
+    {
+      "name": "financial-legacy/historical-obligation-map.mjs",
+      "sha256": "6237c357ea4c9be17f0e5add9fef65457442d940309206410963fc3d615e0b62"
+    },
+    {
+      "name": "financial-legacy/index.ts",
+      "sha256": "7a6d5f847a9be9d62c89290f161efb90f56c98969459da242f16ee1786ec36f7"
+    },
+    {
+      "name": "financial-legacy/loan-capacity.mjs",
+      "sha256": "3ce479daa0ae9e279de3a724f5c519c79f41e940aee8f775130adbd51cb8bf08"
+    },
+    {
+      "name": "financial-legacy/loan-transfer-client.js",
+      "sha256": "cac0b87f73ef23ba3248a85acd914e44177d5c3c9c077855059841919ea1925f"
+    },
+    {
+      "name": "financial-legacy/loan-transfer-plan.js",
+      "sha256": "ef51b8d6297e1e1ece2124da0ab7ccef44b2f6c1372ea1a3e81f4737d791ff4e"
+    },
+    {
+      "name": "financial-legacy/request-google-sync.js",
+      "sha256": "64a32625373c3dac4f44cd192d40e3a117ff6a366dcbb8074424a31cabcfe760"
+    },
+    {
+      "name": "financial-legacy/savings-eligibility.ts",
+      "sha256": "aa6b055e454725e924c70aeee8d1b3bced2fd10edfc26a803c2535e6ce4a1d64"
+    },
+    {
+      "name": "financial-legacy/submitted-criterion.mjs",
+      "sha256": "b6cf79e8de176740d9f851d7323b905e4f99008f35df2b6c705e0a06df934ce4"
+    },
+    {
+      "name": "financial-legacy/visibility-policy.js",
+      "sha256": "bb4bb4bfb620c5cef3b3029944381e050f377bed3958b66e1c2d908c3bf4aa41"
+    },
+    {
+      "name": "loan-history/history.mjs",
+      "sha256": "b700accd1b950118b7e2411076541770d28e237b7cc560afacdb27d55a6380c2"
+    }
+  ],
+  "readbackVerified": true,
+  "secretChanges": 0,
+  "businessWrites": 0
+}

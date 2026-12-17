@@ -1,5 +1,18 @@
 # Registro de decisiones arquitectónicas
 
+## H-LOAN-APPROVAL-SEALED-CRITERION-001 — Un cambio de criterio no invalida solicitudes pendientes, 2026-12-17 (ADR-129)
+
+El propietario decidió (2026-12-17) que autorizar más monto a una persona —subiendo y bajando el criterio
+de su grupo— no debe bloquear las demás solicitudes: se quedan como están. Una solicitud enviada se
+autoriza con las condiciones que firmó (monto, plazo, tasa, fondo y máximo), aunque después se publique
+otra versión del mismo criterio, incluso si las condiciones firmadas son mejores que las vigentes. Aplica
+sólo si la versión firmada está `EXPIRED` y su linaje tiene exactamente una versión vigente con el mismo
+fondo, programa y segmento. También se autoriza como se firmó si la persona cambió de categoría (mismo
+sindicato), con criterio vigente o reemplazado; proceso, sindicato y categoría escritos son los actuales.
+Siguen pidiendo nueva solicitud: criterio eliminado, fondo o programa apagado, versión ambigua y cambio
+de sindicato. Sin aviso, pantalla ni paso nuevo.
+No se hace el monto máximo por persona. [Auditoría](audits/H-LOAN-APPROVAL-SEALED-CRITERION-001.md).
+
 ## H-SAVINGS-JC-WITHDRAWAL-DELIVERY-001 — Retiros del Reporte JC como entregados, 2026-12-16 (ADR-128)
 
 El propietario decidió (2026-12-16) que la ventana «Retiros» del Reporte JC sea la base principal de

@@ -1,5 +1,16 @@
 # Registro de decisiones arquitectónicas
 
+## H-FINANCE-SERVICE-SUSPENSION-002 — Copos de nieve en el aviso de Finanzas, 2026-12-17 (ADR-132)
+
+El propietario pidió (2026-12-17) copos de nieve cayendo dentro del aviso de servicios suspendidos.
+Como el mismo aviso puede servir para otras ocasiones, también pidió un interruptor en el panel para
+activarlos o desactivarlos. El interruptor «Copos de nieve en el aviso» vive en el acordeón
+«Suspensión temporal de servicios» de Admin › Finanzas · Solicitudes, en la misma autoridad
+(`finance_suspension_private.settings.snow`). Se guarda con su propia RPC, con el mismo permiso y el
+mismo control de versión, y está encendido por omisión. Los copos son decoración generada en código
+(EXEMPT del registro de recursos) y quedan quietos con «reducir movimiento».
+[Auditoría](audits/H-FINANCE-SERVICE-SUSPENSION-002.md).
+
 ## H-FINANCE-SERVICE-SUSPENSION-001 — Suspensión temporal de los servicios de Finanzas, 2026-12-17 (ADR-131)
 
 El propietario decidió (2026-12-17), por las vacaciones del personal, que la pantalla Finanzas quede

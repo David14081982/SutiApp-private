@@ -1,5 +1,20 @@
 # Bitácora de agentes
 
+## H-FINANCE-SERVICE-SUSPENSION-002 — 2026-12-17 — PUBLICANDO
+
+Copos de nieve en el aviso de Finanzas y el interruptor «Copos de nieve en el aviso» en el panel
+(ADR-132). Orden del propietario: «sí, publícalo y haz una opción en el panel que diga activar o
+desactivar copos de nieve».
+
+- Migración aditiva `20261217000300_finance_suspension_snow` (encendido por omisión) y recuperación
+  `supabase/recovery/20261217000300_finance_suspension_snow.sql`.
+- Frontend: `app/finance-suspension.js` (copos e interruptor), `app/assets-registry.jsx` (EXEMPT).
+  Versión 2026121702.
+- Evidencia: ensayo de la migración en producción dentro de una transacción revertida PASS, sin
+  residuos; prueba en Chrome real PASS (38 verificaciones, 0 envíos, 0 errores); pruebas focales PASS.
+- Al ensayar se vio que la suspensión ya estaba **encendida** desde el panel (2026-12-17, versión 2,
+  sin excepciones). Esta H no la toca.
+
 ## H-FINANCE-SERVICE-SUSPENSION-001 — 2026-12-17 — PUBLISHED (apagada)
 
 Suspensión temporal de los servicios de Finanzas (ADR-131). Orden del propietario: «sí, publícalo y

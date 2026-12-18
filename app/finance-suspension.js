@@ -13,20 +13,21 @@
   const client = () => { const db = window.SutiSupabase && window.SutiSupabase.getClient(); if (!db) throw new Error('SUPABASE_NOT_CONFIGURED'); return db; };
   async function rpc(name, args) { const r = await client().rpc(name, args || {}); if (r.error) throw r.error; return r.data; }
   const text = (v) => typeof v === 'string';
-  function validNotice(n) { return !!n && text(n.title) && text(n.message) && (n.resume_on == null || text(n.resume_on)) && text(n.closing) && text(n.signature); }
+  function validNotice(n) { return !!n && text(n.title) && text(n.message) && (n.resume_on == null || text(n.resume_on)) && text(n.closing) && text(n.signature) && (n.snow == null || typeof n.snow === 'boolean'); }
   function assertSelf(data) {
     if (!data || typeof data.suspended !== 'boolean' || (data.suspended && !validNotice(data.notice))) throw new Error('FINANCE_SUSPENSION_INVALID_RESPONSE');
     return data;
   }
   function assertAdmin(data) {
     const s = data && data.settings;
-    if (!s || typeof s.active !== 'boolean' || !Number.isInteger(s.version) || !validNotice(s) || typeof data.can_write !== 'boolean' || !Array.isArray(data.exceptions)) throw new Error('FINANCE_SUSPENSION_INVALID_RESPONSE');
+    if (!s || typeof s.active !== 'boolean' || typeof s.snow !== 'boolean' || !Number.isInteger(s.version) || !validNotice(s) || typeof data.can_write !== 'boolean' || !Array.isArray(data.exceptions)) throw new Error('FINANCE_SUSPENSION_INVALID_RESPONSE');
     return data;
   }
   const repository = Object.freeze({
     self: () => rpc('get_self_finance_suspension').then(assertSelf),
     admin: () => rpc('get_admin_finance_suspension').then(assertAdmin),
     setActive: (version, active) => rpc('set_admin_finance_suspension_active', { p_expected_version: version, p_active: active }).then(assertAdmin),
+    setSnow: (version, snow) => rpc('set_admin_finance_suspension_snow', { p_expected_version: version, p_snow: snow }).then(assertAdmin),
     saveNotice: (version, v) => rpc('save_admin_finance_suspension_notice', { p_expected_version: version, p_title: v.title, p_message: v.message, p_resume_on: v.resume_on || null, p_closing: v.closing, p_signature: v.signature }).then(assertAdmin),
     search: (query) => rpc('search_admin_finance_suspension_affiliates', { p_query: query }).then((rows) => { if (!Array.isArray(rows)) throw new Error('FINANCE_SUSPENSION_INVALID_RESPONSE'); return rows; }),
     grant: (affiliateId) => rpc('grant_admin_finance_suspension_exception', { p_affiliate_id: affiliateId }).then(assertAdmin),
@@ -107,12 +108,73 @@
   }
   const still = () => !!(window.MOTION && (window.MOTION.reduced() || window.MOTION.frozen()));
 
+  // ── Nevada del aviso (pedido del propietario, 2026-12-17) ──────────────────
+  // Decorativa y no administrable (assets-registry EXEMPT 'finance-suspension.snow'). Sólo
+  // transform/opacity y un escritor de transform por nodo: el contenedor cae, el copo se mece.
+  // Es un ciclo ambiental, no una transición, así que sus tiempos no salen de MOTION. Va detrás
+  // del texto; con movimiento reducido (sistema o QA) los copos quedan quietos.
+  const SNOW_CSS = [
+    '.su-fs-snow{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}',
+    '.su-fs-fall{position:absolute;top:-24px;left:var(--x);opacity:0;animation:su-fs-fall var(--d) linear var(--delay) infinite;will-change:transform,opacity}',
+    '.su-fs-flake{display:block;color:var(--c);animation:su-fs-sway var(--s) ease-in-out var(--delay) infinite alternate;will-change:transform}',
+    '.su-fs-dot{display:block;border-radius:50%;background:var(--c)}',
+    '@keyframes su-fs-fall{0%{transform:translate3d(0,0,0);opacity:0}12%{opacity:var(--o)}82%{opacity:var(--o)}100%{transform:translate3d(0,var(--fall,620px),0);opacity:0}}',
+    '@keyframes su-fs-sway{from{transform:translate3d(calc(var(--w) * -1),0,0) rotate(0deg)}to{transform:translate3d(var(--w),0,0) rotate(var(--r))}}',
+    '.su-fs-still .su-fs-fall{animation:none;opacity:var(--o);transform:translate3d(0,var(--y),0)}.su-fs-still .su-fs-flake{animation:none}',
+    '@media (prefers-reduced-motion: reduce){.su-fs-fall{animation:none;opacity:var(--o);transform:translate3d(0,var(--y),0)}.su-fs-flake{animation:none}}',
+  ].join('\n');
+  function ensureSnowCss() {
+    if (document.getElementById('su-fs-snow-css')) return;
+    const style = document.createElement('style');
+    style.id = 'su-fs-snow-css';
+    style.textContent = SNOW_CSS;
+    document.head.appendChild(style);
+  }
+  // Fixed, evenly spread flakes (seeded): the same pleasant pattern every time.
+  const FLAKES = Array.from({ length: 18 }, (_, i) => {
+    const rnd = (n) => { const v = Math.sin((i + 1) * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const dot = i % 3 === 2;
+    return {
+      dot, size: dot ? 3 + rnd(1) * 2.5 : 10 + rnd(1) * 9,
+      vars: {
+        '--x': ((i + rnd(2)) / 18 * 94 + 1).toFixed(2) + '%',
+        '--d': (9 + rnd(3) * 7).toFixed(2) + 's',
+        '--delay': (-rnd(4) * 16).toFixed(2) + 's',
+        '--s': (2.8 + rnd(5) * 2.4).toFixed(2) + 's',
+        '--w': (5 + rnd(6) * 12).toFixed(1) + 'px',
+        '--r': ((rnd(7) > 0.5 ? 1 : -1) * (35 + rnd(8) * 90)).toFixed(0) + 'deg',
+        '--o': (dot ? 0.4 + rnd(9) * 0.25 : 0.45 + rnd(9) * 0.4).toFixed(2),
+        '--c': rnd(10) < 0.3 ? '#C9566E' : '#9DB3D3',
+        '--y': (20 + rnd(11) * 480).toFixed(0) + 'px',
+      },
+    };
+  });
+  function SnowflakeIcon({ size }) {
+    const arm = 'M12 12V2.6M12 6.4 9.7 4.1M12 6.4l2.3-2.3M12 9.4l-1.6-1.6M12 9.4l1.6-1.6';
+    return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false', style: { display: 'block' } },
+      [0, 60, 120, 180, 240, 300].map((deg) => h('path', { key: deg, d: arm, transform: 'rotate(' + deg + ' 12 12)' })));
+  }
+  function Snowfall() {
+    const ref = useRef(null);
+    ensureSnowCss();
+    React.useLayoutEffect(() => {
+      const layer = ref.current, card = layer && layer.parentElement;
+      if (card) layer.style.setProperty('--fall', (card.offsetHeight + 40) + 'px'); // one read, one write
+    }, []);
+    return h('div', { ref, className: 'su-fs-snow' + (still() ? ' su-fs-still' : ''), 'aria-hidden': 'true', 'data-finance-suspension-snow': FLAKES.length },
+      FLAKES.map((f, i) => h('span', { key: i, className: 'su-fs-fall', style: f.vars },
+        f.dot
+          ? h('span', { className: 'su-fs-flake su-fs-dot', style: { width: f.size, height: f.size } })
+          : h('span', { className: 'su-fs-flake' }, h(SnowflakeIcon, { size: f.size })))));
+  }
+
   function NoticeCard({ notice, onClose, buttonRef }) {
     const I = window.Icon;
     const date = longDate(notice.resume_on);
     const para = { minHeight: 0 };
     return h('div', { className: 'su-popup', 'data-finance-suspension-card': '', style: { width: '100%', maxWidth: 340, background: 'var(--surface)', borderRadius: 26, overflow: 'hidden', boxShadow: '0 30px 70px -20px rgba(16,12,14,.6)', position: 'relative', textAlign: 'left' } },
-      h('div', { className: 'su-pp-body', style: { padding: '24px 22px 4px' } },
+      notice.snow === true && h(Snowfall), // «Copos de nieve» del panel (H-FINANCE-SERVICE-SUSPENSION-002)
+      h('div', { className: 'su-pp-body', style: { position: 'relative', zIndex: 1, padding: '24px 22px 4px' } },
         h('div', { 'aria-hidden': 'true', style: { width: 52, height: 52, borderRadius: 16, background: 'var(--pp-grad)', boxShadow: 'var(--pp-glow)', display: 'grid', placeItems: 'center', color: '#fff', marginBottom: 16 } },
           I ? h(I, { name: 'clock', size: 26, stroke: 2.1 }) : null),
         h('h3', { id: 'finance-suspension-title', className: 'su-pp-title' }, notice.title),
@@ -121,7 +183,7 @@
           date && h('p', { className: 'su-pp-text', style: para }, 'La atención se reanudará el ', h('strong', { style: { color: 'var(--ink)', fontWeight: 800 } }, date), '.'),
           notice.closing && h('p', { className: 'su-pp-text', style: para }, notice.closing),
           notice.signature && h('p', { className: 'su-pp-text', style: Object.assign({}, para, { color: 'var(--ink)', fontWeight: 800, marginTop: 16 }) }, notice.signature))),
-      h('div', { className: 'su-pp-foot', style: { paddingTop: 18 } },
+      h('div', { className: 'su-pp-foot', style: { position: 'relative', zIndex: 1, paddingTop: 18 } },
         h('button', { type: 'button', className: 'su-pp-cta', onClick: onClose, 'data-finance-suspension-ok': '', ref: buttonRef }, 'Entendido')));
   }
 
@@ -188,7 +250,8 @@
     const [query, setQuery] = useState(''), [results, setResults] = useState(null);
     const mounted = useRef(true), sequence = useRef(0);
     useEffect(() => () => { mounted.current = false; sequence.current++; }, []);
-    function accept(result) { setData(result); setDraft(draftOf(result.settings)); setConfirm(null); }
+    // keepDraft: the switches save on their own and must not discard unsaved notice text.
+    function accept(result, keepDraft) { setData(result); setDraft((d) => (keepDraft && d ? d : draftOf(result.settings))); setConfirm(null); }
     async function load() {
       const token = ++sequence.current;
       setPhase('loading'); setError('');
@@ -196,13 +259,13 @@
       catch (failure) { if (mounted.current && token === sequence.current) { setPhase('error'); setError(errorLabel(failure)); } }
     }
     useEffect(() => { if (canRead) load(); }, [canRead]);
-    async function run(action, message) {
+    async function run(action, message, keepDraft) {
       if (busy) return;
       setBusy(true); setError(''); setNotice('');
       try {
         const result = await action();
         if (!mounted.current) return;
-        if (result && result.settings) accept(result);
+        if (result && result.settings) accept(result, keepDraft);
         if (message) setNotice(message);
       } catch (failure) {
         if (!mounted.current) return;
@@ -249,11 +312,15 @@
               ? '¿Suspender ahora? Nadie podrá entrar a los programas de Finanzas ni enviar solicitudes; verán el aviso. Ahorrar e Invertir siguen funcionando, y las personas de la lista de abajo conservan el acceso.'
               : '¿Reanudar ahora? Todos podrán volver a usar los servicios de Finanzas.'),
             h('div', { style: { display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' } },
-              h('button', { type: 'button', style: button, disabled: busy, onClick: () => run(() => repository.setActive(s.version, confirm.active), confirm.active ? 'Servicios suspendidos. Los afiliados ya ven el aviso.' : 'Servicios reanudados.') }, confirm.active ? 'Sí, suspender' : 'Sí, reanudar'),
+              h('button', { type: 'button', style: button, disabled: busy, onClick: () => run(() => repository.setActive(s.version, confirm.active), confirm.active ? 'Servicios suspendidos. Los afiliados ya ven el aviso.' : 'Servicios reanudados.', true) }, confirm.active ? 'Sí, suspender' : 'Sí, reanudar'),
               h('button', { type: 'button', style: ghost, disabled: busy, onClick: () => setConfirm(null) }, 'Cancelar'))),
 
           // 2 · Texto del aviso
           h('h3', { style: subtitle }, 'Texto del aviso'),
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, marginTop: 8 } },
+            h('span', { style: { fontWeight: 750, fontSize: 13 } }, 'Copos de nieve en el aviso'),
+            h(window.Toggle, { on: s.snow, size: 'md', glow: false, role: 'switch', 'aria-checked': s.snow, 'aria-label': 'Copos de nieve en el aviso', disabled: busy || !write, 'data-finance-suspension-snow-switch': '', onClick: () => run(() => repository.setSnow(s.version, !s.snow), s.snow ? 'Copos de nieve desactivados.' : 'Copos de nieve activados.', true) })),
+          h('p', { style: note }, s.snow ? 'Activados: el aviso muestra copos de nieve cayendo.' : 'Desactivados: el aviso se muestra sin copos de nieve.'),
           h('form', { onSubmit: (event) => { event.preventDefault(); if (write && draftValid && draftChanged) run(() => repository.saveNotice(s.version, { title: draft.title.trim(), message: draft.message.trim(), resume_on: draft.resume_on || null, closing: draft.closing.trim(), signature: draft.signature.trim() }), 'Aviso guardado.'); } },
             label('Título', h('input', { value: draft.title, maxLength: 160, required: true, readOnly: !write, disabled: busy, onChange: set('title'), style: field, 'data-finance-suspension-field': 'title' })),
             label('Mensaje', h('textarea', { value: draft.message, maxLength: 1500, rows: 3, required: true, readOnly: !write, disabled: busy, onChange: set('message'), style: field, 'data-finance-suspension-field': 'message' })),

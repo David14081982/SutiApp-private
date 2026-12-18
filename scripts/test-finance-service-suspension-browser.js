@@ -30,7 +30,7 @@ function serve(port) {
 
 // ── Fake authority for the seven new RPCs ───────────────────────────────────────
 const fake = {
-  settings: { active: false, title: 'SERVICIOS TEMPORALMENTE SUSPENDIDOS', message: 'Informamos que los servicios de SUTISSSTESON se encuentran temporalmente fuera de servicio.', resume_on: '2027-01-11', closing: 'Agradecemos su comprensión.', signature: 'Secretaría de Finanzas', version: 1, updated_at: '2026-12-17T00:00:00Z' },
+  settings: { active: false, title: 'SERVICIOS TEMPORALMENTE SUSPENDIDOS', message: 'Informamos que los servicios de SUTISSSTESON se encuentran temporalmente fuera de servicio.', resume_on: '2027-01-11', closing: 'Agradecemos su comprensión.', signature: 'Secretaría de Finanzas', snow: true, version: 1, updated_at: '2026-12-17T00:00:00Z' },
   exceptions: [], selfExempt: false, calls: [],
 };
 const people = [
@@ -42,11 +42,15 @@ function answer(name, body) {
   fake.calls.push(name);
   const s = fake.settings;
   switch (name) {
-    case 'get_self_finance_suspension': return s.active && !fake.selfExempt ? { suspended: true, notice: { title: s.title, message: s.message, resume_on: s.resume_on, closing: s.closing, signature: s.signature } } : { suspended: false };
+    case 'get_self_finance_suspension': return s.active && !fake.selfExempt ? { suspended: true, notice: { title: s.title, message: s.message, resume_on: s.resume_on, closing: s.closing, signature: s.signature, snow: s.snow } } : { suspended: false };
     case 'get_admin_finance_suspension': return adminState();
     case 'set_admin_finance_suspension_active':
       if (body.p_expected_version !== s.version) return { error: 'FINANCE_SUSPENSION_VERSION_CHANGED' };
       if (s.active !== body.p_active) { s.active = body.p_active; s.version++; }
+      return adminState();
+    case 'set_admin_finance_suspension_snow':
+      if (body.p_expected_version !== s.version) return { error: 'FINANCE_SUSPENSION_VERSION_CHANGED' };
+      if (s.snow !== body.p_snow) { s.snow = body.p_snow; s.version++; }
       return adminState();
     case 'save_admin_finance_suspension_notice':
       if (body.p_expected_version !== s.version) return { error: 'FINANCE_SUSPENSION_VERSION_CHANGED' };
@@ -133,6 +137,7 @@ async function main() {
     const card = await page.locator('[data-finance-suspension-card]').innerText();
     for (const part of ['SERVICIOS TEMPORALMENTE SUSPENDIDOS', 'Informamos que los servicios de SUTISSSTESON se encuentran temporalmente fuera de servicio.', 'La atención se reanudará el lunes 11 de enero de 2027.', 'Agradecemos su comprensión.', 'Secretaría de Finanzas', 'Entendido']) assert(card.includes(part), 'notice text: ' + part);
     check('notice_text', true);
+    check('notice_snow_on', (await page.locator('[data-finance-suspension-snow]').count()) === 1 && (await page.locator('[data-finance-suspension-snow]').evaluate((n) => getComputedStyle(n).pointerEvents)) === 'none');
     check('notice_focus_on_ok', await page.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-finance-suspension-ok')));
     await shot('01-aviso-prestamo');
     await closeNotice('ok'); check('close_ok', true);
@@ -205,6 +210,20 @@ async function main() {
       await accordion.getByRole('button', { name: 'Guardar texto' }).click();
       await page.waitForFunction(() => /Aviso guardado/.test(document.querySelector('[data-finance-suspension-admin]').innerText));
       assert.equal(fake.settings.title, 'SERVICIOS SUSPENDIDOS POR VACACIONES'); check('admin_save_notice', true);
+      await accordion.locator('[data-finance-suspension-field=message]').fill('Mensaje sin guardar');
+      await page.locator('[data-finance-suspension-snow-switch]').click();
+      await page.waitForFunction(() => /Copos de nieve desactivados/.test(document.querySelector('[data-finance-suspension-admin]').innerText));
+      assert.equal(fake.settings.snow, false);
+      assert.equal(await accordion.locator('[data-finance-suspension-field=message]').inputValue(), 'Mensaje sin guardar', 'snow switch keeps unsaved text');
+      await accordion.locator('[data-finance-suspension-field=message]').fill(fake.settings.message);
+      check('admin_snow_off_keeps_draft', true);
+      await page.evaluate(() => window.FinanceSuspension.show({ title: 'Aviso', message: 'Sin nieve', resume_on: null, closing: '', signature: '', snow: false }));
+      await page.waitForSelector('[data-finance-suspension-notice]');
+      check('notice_snow_off', (await page.locator('[data-finance-suspension-snow]').count()) === 0);
+      await closeNotice('ok');
+      await page.locator('[data-finance-suspension-snow-switch]').click();
+      await page.waitForFunction(() => /Copos de nieve activados/.test(document.querySelector('[data-finance-suspension-admin]').innerText));
+      check('admin_snow_on', fake.settings.snow === true);
       await accordion.locator('[data-finance-suspension-search]').fill('pérez');
       await accordion.getByRole('button', { name: 'Buscar' }).click();
       await page.waitForSelector('[data-finance-suspension-results]');

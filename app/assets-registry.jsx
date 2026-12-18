@@ -188,6 +188,7 @@
     'signature.ink': 'Firma dibujada a mano por el usuario en canvas.',
     'image-slot.empty-icon': 'Icono del estado vacío interno de <image-slot> (shadow DOM).',
     'admin.editor-slots': 'Los <image-slot> de los paneles de administración SON el control de edición del recurso, no su consumo: administrarlos con el propio registro sería circular.',
+    'finance-suspension.snow': 'Nevada decorativa del aviso de servicios de Finanzas suspendidos: copos SVG generados en código, no imagen editable.',
     'catalogo.galeria': 'Galería multi-imagen del detalle de producto: array `imagenes[]` con autoridad en catalogStore. El registro expone solo la portada (cat.item.<id>).',
   };
 

@@ -1,5 +1,25 @@
 # Registro de decisiones arquitectónicas
 
+## H-FINANCE-SERVICE-SUSPENSION-001 — Suspensión temporal de los servicios de Finanzas, 2026-12-17 (ADR-131)
+
+El propietario decidió (2026-12-17), por las vacaciones del personal, que la pantalla Finanzas quede
+bloqueada salvo **Ahorrar** e **Invertir**, que conservan exactamente su funcionamiento. Préstamo,
+Membresías, Recomendado y todo programa de la lista (Suti Auto, Renta Car, Terrenos, Farma, Cirugías,
+Tours, etc.) muestran un aviso breve con el diseño del pop-up de Inicio. Decisiones 1A–6A: el buscador
+y el filtro funcionan y el aviso sale al tocar un resultado; Ahorro en la lista seguiría abierto (hoy
+no se muestra); un formulario abierto antes del bloqueo no se envía (aviso); el resto de la app no
+cambia; el encargado lo apaga **a mano** (sin fecha automática); lo administran quienes entran a
+Admin › Finanzas · Solicitudes (`program_requests.read` para ver, `.write` para cambiar, módulo
+`finanzas`; hoy son las mismas 6 personas). En ese panel, el acordeón «Suspensión temporal de
+servicios» tiene el interruptor (con confirmación), el texto del aviso (título, mensaje, fecha de
+regreso —el día de la semana se calcula—, agradecimiento y firma) y la lista de personas con acceso a
+todos los servicios, buscadas por nombre o folio (`numero_control`); «Quitar acceso» las bloquea de
+nuevo. Autoridad única: esquema privado `finance_suspension_private` (ajustes, excepciones con
+historial y bitácora de eventos) leído por RPC. La seguridad real es un trigger `BEFORE INSERT` hermano
+de `zz_finance_request_block` en `program_requests` (mismo alcance: préstamo, programas, membresías y
+nómina; Marketplace ordinario abierto) y otro en `farma_private.requests`. Las solicitudes de Ahorro e
+Inversión no pasan por esas tablas. Se instala apagado. [Auditoría](audits/H-FINANCE-SERVICE-SUSPENSION-001.md).
+
 ## H-SAVINGS-JC-INFORME-001 — Hoja «Informe Ahorro» en el Excel del Reporte JC, 2026-12-17 (ADR-130)
 
 El propietario decidió (2026-12-17) que el Excel del Reporte JC lleve al final la hoja «Informe Ahorro».

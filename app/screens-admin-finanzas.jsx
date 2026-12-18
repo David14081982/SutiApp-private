@@ -782,6 +782,7 @@
         React.createElement(window.SavingsLoanAccessAdmin, { app }),
         React.createElement(window.LoanAvailabilityAdmin, { app }),
         React.createElement(HistoricalReviewQueue, { initialAffiliateId }),
+        window.FinanceSuspensionAdmin && React.createElement(window.FinanceSuspensionAdmin, { app }),
         React.createElement('div', { style: { display: 'flex', gap: 10, marginBottom: 16 } },
           segBtn('sols', 'Solicitudes', null),
           segBtn('cots', 'Cotizaciones', cotPend || null)),

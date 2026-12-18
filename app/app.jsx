@@ -527,7 +527,15 @@
       window.MOTION.qa.setSpatial(Number(t.qaSpatial) || 420);
     }, [t.qaMotion, t.qaSpatial]);
 
-    const push = useCallback((name, params = {}) => { setOutgoing(null); if (name === 'savings') history.replaceState(history.state, '', '#/savings'); setStack((s) => [...s, { name, params }]); }, []);
+    const pushRoute = useCallback((name, params = {}) => { setOutgoing(null); if (name === 'savings') history.replaceState(history.state, '', '#/savings'); setStack((s) => [...s, { name, params }]); }, []);
+    // H-FINANCE-SERVICE-SUSPENSION-001: mientras Finanzas está suspendido, un servicio bloqueado
+    // muestra el aviso en lugar de abrirse (Ahorrar e Invertir nunca se bloquean). La base de datos
+    // rechaza además cualquier solicitud nueva; esto solo evita abrir la pantalla.
+    const push = useCallback((name, params = {}) => {
+      const suspension = window.FinanceSuspension;
+      if (suspension && suspension.blockedRoute(name)) return suspension.guard(() => pushRoute(name, params));
+      return pushRoute(name, params);
+    }, [pushRoute]);
     const back = useCallback(() => popOne(), [popOne]);
     const commitTab = useCallback((id) => { setOutgoing(null); if (window.location.hash === '#/savings'||(id!=='admin'&&window.location.hash.startsWith('#/admin/'))) history.replaceState(history.state, '', window.location.pathname + window.location.search); if (window.MOTION) window.MOTION.shared.clear(); setStack([]); setTabState(id); }, []);
     const setTab = useCallback((id) => {
@@ -546,6 +554,8 @@
       setPopupItems(null);
       commitTab('home');
     }, [auth.affiliateView, commitTab, showToast]);
+  // Lectura anticipada del estado de suspensión de Finanzas: el primer toque ya no espera la red.
+  useEffect(() => { if (auth.affiliateView && window.FinanceSuspension) window.FinanceSuspension.prefetch(); }, [auth.affiliateView && auth.affiliateView.id]);
   const openFinanceItem = useCallback((id) => { if (id === 'prestamo') return push('loan'); if (id === 'ahorro') return push('savings'); if (id === 'terrenos') return push('terreno'); if (id === EQUIPOS_MOVILES.itemId) return push('loan', equiposMovilesRoute()); push('product', { id }); }, [push]);
 
     useEffect(() => {
@@ -602,7 +612,9 @@
       const onPop = (event) => {
         const { stack, tab, popupItems, defaultTab } = navRef.current;
         if(/^#\/admin\/[a-z_]+$/.test(window.location.hash)&&!(event.state&&event.state.sut)&&navRef.current.adminAuthorized){setTabState('admin');return;}
-        if (popupItems) {
+        if (window.FinanceSuspension && window.FinanceSuspension.dismiss()) {
+          history.pushState({ sut: 1 }, '');
+        } else if (popupItems) {
           setPopupItems(null);
           history.pushState({ sut: 1 }, '');
         } else if (stack.length > 0) {
@@ -728,6 +740,8 @@
         React.createElement(Toast, { msg: toast }),
         // pop-ups administrables por pantalla (mismo diseño que el de inicio)
         popupItems && React.createElement(window.AdminPopup, { items: popupItems, app, onClose: () => setPopupItems(null) }),
+        // aviso de servicios de Finanzas suspendidos (H-FINANCE-SERVICE-SUSPENSION-001)
+        tab !== 'admin' && window.FinanceSuspensionLayer && React.createElement(window.FinanceSuspensionLayer, null),
       )),
       // Tweaks panel
       React.createElement(window.TweaksPanel, { title: 'Tweaks' },

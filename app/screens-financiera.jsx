@@ -133,6 +133,7 @@
     if (window.useMembershipStore) window.useMembershipStore(); // re-render si el admin edita membresías
     const financial = window.useFinancialLegacy ? window.useFinancialLegacy(overviewSlice) : { status: 'error', overview: null };
     React.useEffect(() => { if (window.financialLegacyStore) window.financialLegacyStore.ensureLoanSession(); }, []);
+    React.useEffect(() => { if (window.FinanceSuspension) window.FinanceSuspension.prefetch(); }, []); // H-FINANCE-SERVICE-SUSPENSION-001
     const [q, setQ] = React.useState('');
     const [fOpen, setFOpen] = React.useState(false);
     const [cats, setCats] = React.useState([]);

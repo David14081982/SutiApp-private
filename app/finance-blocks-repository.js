@@ -9,6 +9,8 @@
     return result.data;
   }
   async function assertAllowed() {
+    // H-FINANCE-SERVICE-SUSPENSION-001: the general suspension is checked first (its own notice).
+    if (window.FinanceSuspension) await window.FinanceSuspension.assertOpen();
     const result = await rpc('get_self_finance_block');
     if (!result || typeof result.blocked !== 'boolean') throw new Error('FINANCE_BLOCK_CHECK_UNAVAILABLE');
     if (result.blocked) {

@@ -1,5 +1,20 @@
 # Bitácora de agentes
 
+## H-FINANCE-SERVICE-SUSPENSION-001 — 2026-12-17 — PREPARED (sin publicar)
+
+Suspensión temporal de los servicios de Finanzas (ADR-131), pendiente de la autorización de publicar.
+
+- Migración aditiva `20261217000200_finance_service_suspension` (apagada al instalar) y recuperación
+  `supabase/recovery/20261217000200_finance_service_suspension.sql`.
+- Frontend: `app/finance-suspension.js` (aviso, bloqueo al abrir un servicio, acordeón del panel);
+  `app.jsx` (`push` pasa por el bloqueo; capa del aviso; Atrás cierra el aviso), `finance-blocks-repository.js`
+  y `farma-repository.js` (revisión antes de enviar), `screens-financiera.jsx` (lectura anticipada),
+  `screens-admin-finanzas.jsx` (acordeón). Versión 2026121701.
+- Evidencia: ensayo de la migración contra producción en una transacción revertida (32 casos PASS,
+  sin cambios residuales); `scripts/test-finance-service-suspension-browser.js` en Chrome real con el
+  build local (PASS, 0 envíos); pruebas focales existentes PASS. `test-screen-permission-contract.js`
+  ya fallaba igual en `origin/main` (`inversores`), ajeno a esta H.
+
 ## H-SAVINGS-JC-INFORME-001 — 2026-12-17 — PUBLISHED
 
 Reporte JC (orden del propietario: «prepáralo pero no publiques» y después «sí, ahora publica la hoja

@@ -28,7 +28,7 @@ Fecha: 2026-12-17 · Decisión: [ADR-131](../DECISIONS.md)
 ## H-FINANCE-SERVICE-SUSPENSION-001 RESULT
 
 ```text
-Status: PREPARED (publicación pendiente de autorización del propietario)
+Status: PASS — PUBLISHED 2026-12-17, apagada por orden del propietario
 Files changed: app/finance-suspension.js (nuevo), app/app.jsx, app/finance-blocks-repository.js,
   app/farma-repository.js, app/screens-financiera.jsx, app/screens-admin-finanzas.jsx, app/bundle.js,
   scripts/build-bundle.js, SutiApp.html, sw.js (v2026121701),
@@ -57,3 +57,15 @@ Known limitations: el aviso aparece en una app abierta a más tardar al siguient
   luego frontend; para retirar, frontend primero y luego recuperación.
 Evidence: este documento; scripts/test-finance-service-suspension-browser.js.
 ```
+
+## Publicación (2026-12-17)
+
+- Orden del propietario: «sí, publícalo y déjalo apagado».
+- Migración `20261217000200` aplicada en una transacción y registrada en `schema_migrations`;
+  después: `active=false`, versión 1, 0 excepciones, 0 eventos, 7 RPC sólo para `authenticated`,
+  triggers habilitados en `program_requests` y `farma_private.requests`; `anon` recibe 401.
+- Frontend: commit `86cdd44` en `main`, Pages run 50208731380 PASS; sutiapp.com sirve v2026121701 y
+  el bundle servido es idéntico al del commit.
+- Revisión en vivo (sólo lectura, cuenta H005): Préstamo abre con la suspensión apagada; el acordeón
+  aparece sin «ACTIVA», con el aviso precargado; 0 escrituras; 0 errores de página.
+- Retiro: revertir el frontend y después `supabase/recovery/20261217000200_finance_service_suspension.sql`.

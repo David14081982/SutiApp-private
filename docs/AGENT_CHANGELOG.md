@@ -1,8 +1,12 @@
 # Bitácora de agentes
 
-## H-FINANCE-SERVICE-SUSPENSION-001 — 2026-12-17 — PREPARED (sin publicar)
+## H-FINANCE-SERVICE-SUSPENSION-001 — 2026-12-17 — PUBLISHED (apagada)
 
-Suspensión temporal de los servicios de Finanzas (ADR-131), pendiente de la autorización de publicar.
+Suspensión temporal de los servicios de Finanzas (ADR-131). Orden del propietario: «sí, publícalo y
+déjalo apagado». Migración aplicada y registrada (apagada: active=false, versión 1, 0 excepciones,
+0 eventos); commit 86cdd44 en main; Pages run 50208731380 PASS; sutiapp.com sirve v2026121701 con el
+bundle idéntico al commit (SHA-256 12f19217…). Revisión en vivo de sólo lectura PASS: Préstamo abre
+(apagada), el acordeón aparece sin «ACTIVA», 0 escrituras, 0 errores.
 
 - Migración aditiva `20261217000200_finance_service_suspension` (apagada al instalar) y recuperación
   `supabase/recovery/20261217000200_finance_service_suspension.sql`.

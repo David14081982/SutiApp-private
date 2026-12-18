@@ -28,7 +28,7 @@ Continúa [H-FINANCE-SERVICE-SUSPENSION-001](H-FINANCE-SERVICE-SUSPENSION-001.md
 ## H-FINANCE-SERVICE-SUSPENSION-002 RESULT
 
 ```text
-Status: PASS — listo para publicar por orden del propietario
+Status: PASS — PUBLISHED 2026-12-17 por orden del propietario
 Files changed: app/finance-suspension.js, app/assets-registry.jsx, app/bundle.js, SutiApp.html,
   sw.js (v2026121702), supabase/migrations/20261217000300_finance_suspension_snow.sql,
   supabase/recovery/20261217000300_finance_suspension_snow.sql,
@@ -55,3 +55,18 @@ Known limitations: un aviso ya abierto conserva lo que tenía al abrirse; el cam
   frontend; para retirar, frontend primero y luego la recuperación.
 Evidence: este documento; scripts/test-finance-service-suspension-browser.js.
 ```
+
+## Publicación (2026-12-17)
+
+- Estado previo encontrado: la suspensión ya estaba **encendida** desde el panel (17-dic, 19:28 hora
+  de Sonora; versión 2; texto original; 0 excepciones; 1 evento `ACTIVATE`). Esta H no la cambia.
+- Migración `20261217000300` aplicada en una transacción y registrada en `schema_migrations`;
+  después: `snow=true`; ajustes, excepciones y bitácora idénticos a antes; la RPC nueva sólo para
+  `authenticated` (`anon` recibe 401). Desde la API, el aviso del afiliado y el panel traen `snow`.
+- Frontend: commit `445b4fc` en `main`, Pages run 50211767260 PASS; sutiapp.com sirve v2026121702 y
+  el bundle servido es idéntico al del commit.
+- Revisión en vivo (sólo lectura, cuenta H005): Préstamo muestra el aviso con copos y el texto del
+  propietario; Ahorrar abre; el panel muestra «ACTIVA» y el interruptor de copos encendido; 0
+  escrituras; 0 errores de página.
+- Retiro: revertir el frontend a v2026121701 y después
+  `supabase/recovery/20261217000300_finance_suspension_snow.sql`.

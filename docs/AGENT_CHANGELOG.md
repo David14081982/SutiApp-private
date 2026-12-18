@@ -1,10 +1,12 @@
 # Bitácora de agentes
 
-## H-FINANCE-SERVICE-SUSPENSION-002 — 2026-12-17 — PUBLICANDO
+## H-FINANCE-SERVICE-SUSPENSION-002 — 2026-12-17 — PUBLISHED
 
 Copos de nieve en el aviso de Finanzas y el interruptor «Copos de nieve en el aviso» en el panel
 (ADR-132). Orden del propietario: «sí, publícalo y haz una opción en el panel que diga activar o
-desactivar copos de nieve».
+desactivar copos de nieve». Migración aplicada y registrada (copos encendidos; la suspensión sin
+cambios); commit 445b4fc en main; Pages run 50211767260 PASS; sutiapp.com sirve v2026121702 con el
+bundle idéntico al commit (SHA-256 915a6c17…). Revisión en vivo de sólo lectura PASS.
 
 - Migración aditiva `20261217000300_finance_suspension_snow` (encendido por omisión) y recuperación
   `supabase/recovery/20261217000300_finance_suspension_snow.sql`.

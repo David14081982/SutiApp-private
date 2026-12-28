@@ -31,6 +31,10 @@ Tercera orden (2026-12-27): con **Tomar control** el módulo se comporta tal cua
 SUTIFINANZAS de la persona atendida), para que el propietario pruebe con las cuentas de otros. El
 historial conserva la cuenta real; con el módulo apagado, quien opera con «administrar» también puede
 probar. Migración `20261227000300`.
+Cuarta orden (2026-12-27): el paso 1 dice **«Nombre del proyecto»** (como en Glide) y la partida se sugiere
+por lo que se va a comprar: historial de conceptos de Glide (lectura única del libro) + conceptos aprobados
+en SutiApp; sin resultados se ofrecen todas. El navegador sólo recibe números de partida. Migración
+`20261227000400`; versión v2026122702.
 [Auditoría](audits/H-SUTIFINANZAS-REQUISICIONES-001.md).
 
 ## H-FINANCE-SERVICE-SUSPENSION-002 — Copos de nieve en el aviso de Finanzas, 2026-12-17 (ADR-132)

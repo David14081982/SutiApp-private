@@ -14,6 +14,8 @@ const screenMigration=read('supabase/migrations/20261227000200_sutifinanzas_admi
 const screenRecovery=read('supabase/recovery/20261227000200_sutifinanzas_admin_screens.sql');
 const takeControlMigration=read('supabase/migrations/20261227000300_sutifinanzas_tomar_control.sql');
 const takeControlRecovery=read('supabase/recovery/20261227000300_sutifinanzas_tomar_control.sql');
+const hintsMigration=read('supabase/migrations/20261227000400_sutifinanzas_busqueda_partidas.sql');
+const hintsRecovery=read('supabase/recovery/20261227000400_sutifinanzas_busqueda_partidas.sql');
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const SIG='data:image/png;base64,'+'iVBORw0KGgo'.repeat(20);
@@ -369,6 +371,48 @@ async function main(){
    await sys('update sutifinanzas_private.settings set enabled=true');
    await denied(()=>sys(`update sutifinanzas_private.events set note='x'`),/SF_HISTORY_IMMUTABLE/);
    await denied(()=>sys(`delete from sutifinanzas_private.signatures`),/SF_HISTORY_IMMUTABLE/);
+  });
+  const it=async c=>Number((await sys(`select id from sutifinanzas_private.budget_items where clave=${c} order by id limit 1`))[0].id);
+  const ids=async t=>(await val('select public.sutifinanzas_find_items($1) v',[t])).map(x=>x.id);
+  await check('partida search migration: only new objects; the history load maps each clave to its current partida and replaces the previous load; browser roles cannot read or load it',async()=>{
+   await db.exec('reset role');await db.exec(hintsMigration);
+   assert.match((await execFails(hintsMigration)).message,/SF_HINTS_ALREADY_APPLIED/);
+   assert.equal(await val("select sutifinanzas_private.norm_words('Hojas  Blancas, tamaño CARTA para la oficina') v"),'hoja blanca tamano carta oficina');
+   const load=async p=>(await sys(`select sutifinanzas_private.load_glide_hints($1::jsonb) v`,[JSON.stringify(p)]))[0].v;
+   assert.deepEqual(await load([['Prueba',24],['Otra prueba',24]]),{rows:2,pairs:2,items:1});
+   const pairs=[['Hojas blancas tamaño carta','24'],['HOJAS BLANCAS',24],['Hojas blancas',24],['Hoja membretada',19],['Renta de sillas',12],['Sillas plegables',12],['Silla ejecutiva',35],
+    ['Gasolina',5],['Plumones de colores',24],['Hojas recicladas',18],['Concepto sin clave',''],['Clave que no existe',999],['  ',12]];
+   assert.deepEqual(await load(pairs),{rows:8,pairs:13,items:5});
+   assert.equal(Number(await val("select count(*) v from sutifinanzas_private.item_hints where words='hoja blanca'")),1);
+   assert.equal(Number(await val("select uses v from sutifinanzas_private.item_hints where words='hoja blanca'")),2);
+   assert.deepEqual(await sys(`select has_table_privilege('authenticated','sutifinanzas_private.item_hints','select') t,has_function_privilege('authenticated','sutifinanzas_private.load_glide_hints(jsonb)','execute') l,
+    has_function_privilege('anon','public.sutifinanzas_find_items(text)','execute') a,has_function_privilege('authenticated','public.sutifinanzas_find_items(text)','execute') u`),[{t:false,l:false,a:false,u:true}]);
+  });
+  await check('partida search: what will be bought suggests its partida (history + approved SutiApp concepts); only partida numbers reach the browser; deleted partidas drop out; non-members are denied',async()=>{
+   await as(4);
+   assert.equal((await ids('hojas blancas'))[0],await it(24));assert.equal((await ids('HOJAS'))[0],await it(24));assert.equal((await ids('plumon'))[0],await it(24));
+   assert.deepEqual(await ids('sillas'),[await it(12),await it(35)]);assert.deepEqual(await ids('silla plegable'),[await it(12),await it(35)]);
+   assert.deepEqual(await ids(''),[]);assert.deepEqual(await ids('de la'),[]);assert.deepEqual(await ids('reciclada'),[]);
+   assert.deepEqual(Object.keys((await val('select public.sutifinanzas_find_items($1) v',['hojas']))[0]).sort(),['id','score']);
+   assert.deepEqual(await ids('cartucho'),[]);
+   let d=await cmd('SAVE_DRAFT',{name:'Tinta para impresora',needed_on:'2099-03-01',budget_item_id:await it(21),locality:'Hermosillo',justification:'Prueba de partida',beneficiaries:'3'});
+   d=await cmd('SAVE_CONCEPT',{requisition_id:d.id,description:'Cartuchos de tinta',quantity:'2',unit:'Pieza',unit_price:'100',vat_rate:'0'});
+   await cmd('SUBMIT',{id:d.id,signature:'saved'});
+   let z=await cmd('SAVE_DRAFT',{name:'Calzado',needed_on:'2099-03-01',budget_item_id:await it(34),locality:'Hermosillo',justification:'Prueba de partida',beneficiaries:'3'});
+   z=await cmd('SAVE_CONCEPT',{requisition_id:z.id,description:'Zapatos tácticos',quantity:'1',unit:'Pieza',unit_price:'100',vat_rate:'0'});
+   await cmd('SUBMIT',{id:z.id,signature:'saved'});
+   assert.deepEqual(await ids('cartucho'),[]);
+   await as(3);await cmd('DECIDE_REQUISITION',{id:d.id,decision:'approve',signature:'saved'});
+   await as(4);assert.deepEqual(await ids('cartuchos de tinta'),[await it(21)]);assert.deepEqual(await ids('zapatos'),[]);
+   await as(1);await admin('ADMIN_DELETE_BUDGET_ITEM',{id:await it(19)});await as(4);assert.deepEqual(await ids('membretada'),[]);
+   await as(99);await denied(()=>ids('hojas'),/SF_ACCESS_DENIED/);
+   await as(0);await denied(()=>ids('hojas'),/permission denied/);
+  });
+  await check('partida search recovery removes only what it created; the module keeps working',async()=>{
+   await db.exec('reset role');await db.exec(hintsRecovery);
+   assert.deepEqual(await sys(`select to_regclass('sutifinanzas_private.item_hints') is null t,to_regprocedure('public.sutifinanzas_find_items(text)') is null f,
+    to_regprocedure('sutifinanzas_private.norm_words(text)') is null n,to_regprocedure('sutifinanzas_private.load_glide_hints(jsonb)') is null l`),[{t:true,f:true,n:true,l:true}]);
+   await as(4);assert.equal((await cmd('HOME')).member.name,'Persona Cuatro');
   });
   await check('take-control recovery restores the exact previous definitions and removes real_member',async()=>{
    await db.exec('reset role');await db.exec(takeControlRecovery);

@@ -55,7 +55,12 @@
     [
       "Secretarías and Claves presupuestales on phone (390x844)",
       "PASS"
+    ],
+    [
+      "step 1 (v2026122702): «Nombre del proyecto»; partida suggested by what will be bought (hojas blancas → Papelería, sillas → Mobiliario, papeleria without accent), no result offers every partida, «Ver todas las partidas», chosen card shows the clave; full wizard again without errors",
+      "PASS"
     ]
   ],
-  "consoleErrors": 0
+  "consoleErrors": 0,
+  "partidaSearchCheckedAt": "2026-12-28T02:24:08.274Z"
 }

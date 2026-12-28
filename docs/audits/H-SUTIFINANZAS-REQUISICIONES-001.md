@@ -209,6 +209,39 @@ abierta. `tc-apply` PASS (registrada en `schema_migrations`; ninguna fila existe
 `tc-verify` PASS; ninguna sesión temporal persistió. Sin cambio de frontend: no requiere publicar.
 Vuelta atrás: `release-sutifinanzas-requisiciones.js tc-recovery --confirm-recovery`.
 
+## Búsqueda de partida y «Nombre del proyecto» (cuarta orden, 2026-12-27) — APLICADO
+
+Órdenes del propietario: en el paso 1, «"Nombre de la requisición" Cambialo por "Nombre del proyecto"»
+(así se llamaba en Glide: NOMBRE DEL PROYECTO); y, porque «Hojas blancas» no encontraba partida, «sí,
+construye lo del historial y publícalo todo junto A + B + D».
+
+Antes la búsqueda sólo comparaba con el nombre y la clave de la partida, aunque el texto dice «Escribe qué
+vas a comprar y te decimos cuál es» (se copió del diseño sin construir lo que promete). Ahora:
+
+- A. Historial de Glide: los conceptos de la hoja «Gasto por secretaría» del libro «Finanzas» (columnas
+  Concepto y Clave presupuestal; el libro sólo se leyó) se cargaron en `sutifinanzas_private.item_hints`
+  como texto comparable → partida, con cuántas veces se pidió así. Las filas sin clave (con nombres de
+  partida antiguos) no se cargaron. El extracto vive fuera del repositorio (datos reales).
+- B. Lo aprobado en SutiApp: cada concepto aprobado de una requisición real (no de prueba) suma, en vivo.
+- D. Sin resultados: «No encontramos «…». Toca una partida de la lista para elegirla.» con todas las
+  partidas; con resultados, «Ver todas las partidas» (como en el diseño).
+- La comparación ignora acentos, mayúsculas, palabras vacías y la «s» final («Hojas» = «hoja»). Primero
+  van las partidas que se llaman así; después, las que sugiere el historial, de la más usada a la menos.
+- El navegador sólo recibe números de partida ordenados (`public.sutifinanzas_find_items`), nunca los
+  textos de los conceptos de otras personas.
+- Corrección menor: la tarjeta de la partida elegida mostraba el número interno como «Clave
+  presupuestal»; ahora muestra la clave (hoy coinciden en las 38).
+
+Migración `20261227000400_sutifinanzas_busqueda_partidas` (con su recuperación): sólo crea objetos nuevos.
+Evidencia (`release.json`, sólo conteos y booleanos): prueba de base 27/27; `hints-rehearsal` PASS en
+una transacción revertida (1,465 conceptos con clave → 1,096 combinaciones en 37 de 38 partidas; «hojas
+blancas» sugiere Papelería y «sillas» Mobiliario; el módulo sigue apagado); `hints-apply` PASS
+(registrada; ninguna fila existente cambió) y `hints-verify` PASS. QA visual local con datos sintéticos:
+búsqueda, sin resultado, «Ver todas las partidas» y el asistente completo, sin errores. Frontend en la
+versión v2026122702.
+Vuelta atrás: `release-sutifinanzas-requisiciones.js hints-recovery --confirm-recovery` (borra el
+historial cargado; la búsqueda vuelve a ser sólo por nombre) y publicar la versión anterior del frontend.
+
 ## Pendiente (requiere autorización del propietario)
 
 1. Dar de alta a quienes piden gastos (Admin › Usuarios: correo de acceso, secretaría, «Pide gastos»).

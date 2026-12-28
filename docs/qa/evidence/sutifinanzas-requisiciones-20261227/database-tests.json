@@ -23,6 +23,9 @@
     "sheet copy: changes are queued while it is off and nothing is claimed; once on, requisitions and one list change at a time in order",
     "take-control migration: guarded by the exact installed definitions; adds only real_member, not executable by browser roles",
     "tomar control: the operator acts as the attended person (card, capture, signature, authorization); Admin shows only what both can see and acts with the attended permissions; history keeps the real operator; with the module off a manager operator can still test; history and signatures are immutable",
+    "partida search migration: only new objects; the history load maps each clave to its current partida and replaces the previous load; browser roles cannot read or load it",
+    "partida search: what will be bought suggests its partida (history + approved SutiApp concepts); only partida numbers reach the browser; deleted partidas drop out; non-members are denied",
+    "partida search recovery removes only what it created; the module keeps working",
     "take-control recovery restores the exact previous definitions and removes real_member",
     "module recovery: switches off, revokes entry points and keeps every row",
     "screen recovery restores the exact previous module_visible definition"

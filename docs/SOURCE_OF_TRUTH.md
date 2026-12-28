@@ -8,6 +8,9 @@ mensajes, firmas, avisos e historial; contador de folios por año). Archivos: bu
 «Finanzas» («Requisición» y «Gasto por secretaría») es **copia**: se identifica por UUID propio
 (PATROCI / A-B) y nunca lee ni reescribe filas de Glide; no es fuente ni fallback. El presupuesto sigue
 viviendo en el libro. Los datos de Glide siguen en el libro hasta la migración histórica.
+Sugerencias de partida: `sutifinanzas_private.item_hints` (historial de conceptos de Glide, cargado una vez
+leyendo el libro «Finanzas») más los conceptos aprobados en SutiApp; sólo sugieren, la partida la elige
+quien captura.
 Secretarías y claves presupuestales: `sutifinanzas_private.secretariats` / `budget_items`, editadas en
 Admin › SUTIFINANZAS › Secretarías / Claves presupuestales. Las hojas «Clave Secretarias» y «Claves
 Presupuestales» fueron sólo la semilla y desde ahí reciben copia (ubicada por clave y nombre). Cada

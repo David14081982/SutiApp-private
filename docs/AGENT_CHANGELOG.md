@@ -10,7 +10,10 @@ en main; Pages run 52194648288 PASS; sutiapp.com sirve v2026122701 con el bundle
 (SHA-256 9d42c914…); regresión de imágenes en vivo PASS. Con la credencial nueva del propietario, función
 `sutifinanzas-requisiciones` desplegada (v1, verify_jwt false) y verificada. Tercera orden: Tomar control
 actúa tal cual como la persona atendida (migración 20261227000300 aplicada; ensayo revertido, aplicación y
-verificación PASS; prueba de base 24/24); sin cambio de frontend.
+verificación PASS; prueba de base 24/24); sin cambio de frontend. Cuarta orden: «Nombre del proyecto» y
+partida sugerida por lo que se va a comprar (historial de Glide + aprobados en SutiApp; sin resultados,
+todas); migración 20261227000400 aplicada con la carga del historial (ensayo, aplicación y verificación
+PASS; prueba de base 27/27); frontend v2026122702.
 
 - Migraciones `20261227000100_sutifinanzas_requisiciones` y `20261227000200_sutifinanzas_admin_screens`
   con su recuperación; función `sutifinanzas-requisiciones`.

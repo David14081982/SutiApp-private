@@ -18,12 +18,19 @@
 //   tc-apply      write: migration + schema_migrations row; no existing SutiApp row may change.
 //   tc-verify     the same checks in a rolled-back transaction (the temporary session never persists).
 //   tc-recovery   write, needs --confirm-recovery: supabase/recovery/20261227000300.
+// Partida search (migration 20261227000400, owner order 2026-12-27 «A + B + D»). --file=<history extract OUTSIDE the
+// repo: pairs [concepto, clave] read from the «Finanzas» workbook, sheet «Gasto por secretaría»>, --people as above.
+//   hints-rehearsal  ONE rolled-back transaction: migration + history load + searches as the «manage, review» person.
+//   hints-apply      write: migration + history load + schema_migrations row; no existing row may change.
+//   hints-verify     read only: the same searches in a rolled-back read-only transaction.
+//   hints-recovery   write, needs --confirm-recovery: supabase/recovery/20261227000400 (drops the loaded history).
 // Env: SUTIAPP_ENV_FILE / SUTIAPP_PG_DIR as in voting-consultas-db.js. Evidence keeps counts and hashes only.
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict');
 const {query,env}=require('./voting-consultas-db.js');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'docs/qa/evidence/sutifinanzas-requisiciones-20261227');
 const M1={version:'20261227000100',name:'sutifinanzas_requisiciones'},M2={version:'20261227000200',name:'sutifinanzas_admin_screens'};
 const M3={version:'20261227000300',name:'sutifinanzas_tomar_control'};
+const M4={version:'20261227000400',name:'sutifinanzas_busqueda_partidas'};
 const TC_BASE={me:'f7dacb2b623a6102f8b3fee5fae0ddf7',screen:'c6390e3dfeea3f76b4c665b15f59cfb3',member:'3110f9742600351b23f7dfd8682d0df6'};
 const file=m=>'supabase/migrations/'+m.version+'_'+m.name+'.sql',recovery=m=>'supabase/recovery/'+m.version+'_'+m.name+'.sql';
 const slug='sutifinanzas-requisiciones',edgeFiles=['index.ts','sheet.mjs'];
@@ -127,6 +134,39 @@ function tcExpect(rows){
  return {attendedManager:{seesTheirCard:true,adminAsThem:true,adminScreens:5},attendedAuthorizer:{seesTheirCard:true,adminAsThem:true,adminScreens:0},
   operatorWithoutSession:{ownCard:true,adminScreens:5},moduleStillOff:true};
 }
+// Partida search. The extract keeps real concept texts, so it must stay outside git; evidence keeps counts only.
+function hintsData(){
+ const f=arg('file');assert(f&&fs.existsSync(f),'FILE_REQUIRED');const rel=path.relative(root,path.resolve(f));
+ assert(rel.startsWith('..')||rel.startsWith('.tmp'+path.sep),'FILE_MUST_STAY_OUT_OF_GIT');
+ const pairs=JSON.parse(fs.readFileSync(f,'utf8')).pairs;assert(Array.isArray(pairs)&&pairs.length>0,'FILE_EMPTY');
+ for(const p of pairs)assert(Array.isArray(p)&&typeof p[0]==='string'&&Number.isInteger(p[1]),'FILE_INVALID');
+ const json=JSON.stringify(pairs);assert(!json.includes('$sfhints$'));
+ return {json,pairs:pairs.length,claves:new Set(pairs.map(p=>p[1])).size};
+}
+const hintsState=`select to_regclass('sutifinanzas_private.item_hints') is not null applied,(select count(*) from supabase_migrations.schema_migrations where version='${M4.version}')::int recorded`;
+// Module rows that must not change (the history table is new and excluded).
+const hintsFp=`select md5(concat_ws('|',${['budget_items','secretariats','choices','members','grants','settings'].map(t=>digest('sutifinanzas_private.'+t)).join(',')})) module_catalogs,
+ (select count(*) from sutifinanzas_private.requisitions)::int requisitions,(select count(*) from sutifinanzas_private.concepts)::int concepts,(select count(*) from sutifinanzas_private.events)::int events,
+ md5(pg_get_functiondef('public.sutifinanzas_command(text,jsonb)'::regprocedure)) command_md5,md5(pg_get_functiondef('sutifinanzas_private.me()'::regprocedure)) me_md5`;
+function hintsChecks(p){
+ const user=e=>`(select u.id from auth.users u where lower(u.email)=lower(${lit(e)}))`,item=c=>`(select id from sutifinanzas_private.budget_items where clave=${c} order by id limit 1)`;
+ const top=t=>`((public.sutifinanzas_find_items(${lit(t)})->0->>'id')::int)`;
+ return `select set_config('request.jwt.claims',jsonb_build_object('sub',${user(p.operator)},'role','authenticated','session_id','sf-release-check')::text,true),set_config('request.jwt.claim.sub',${user(p.operator)}::text,true);
+  select (select count(*) from sutifinanzas_private.item_hints)::int hint_rows,(select coalesce(sum(uses),0) from sutifinanzas_private.item_hints)::int hint_uses,
+  (select count(distinct budget_item_id) from sutifinanzas_private.item_hints)::int hint_items,
+  ${top('hojas blancas')}=${item(18)} hojas_papeleria,${top('sillas')}=${item(12)} sillas_mobiliario,jsonb_array_length(public.sutifinanzas_find_items('de la')) stopwords_only,
+  (select bool_and((select array_agg(k order by k) from jsonb_object_keys(x) k)=array['id','score']) from jsonb_array_elements(public.sutifinanzas_find_items('hojas')) x) only_numbers,
+  has_table_privilege('authenticated','sutifinanzas_private.item_hints','select') authenticated_reads_history,has_function_privilege('anon','public.sutifinanzas_find_items(text)','execute') anon_can_search,
+  has_function_privilege('authenticated','sutifinanzas_private.load_glide_hints(jsonb)','execute') authenticated_can_load,(select enabled from sutifinanzas_private.settings where singleton) module_enabled;`;
+}
+function hintsExpect(rows,d){
+ const r=rows.find(x=>'hint_rows' in x);assert(r,'NO_CHECK_ROW');
+ assert.deepEqual({uses:r.hint_uses,items:r.hint_items,hojas:r.hojas_papeleria,sillas:r.sillas_mobiliario,stop:r.stopwords_only,numbers:r.only_numbers,
+  reads:r.authenticated_reads_history,anon:r.anon_can_search,load:r.authenticated_can_load,enabled:r.module_enabled},
+  {uses:d.pairs,items:d.claves,hojas:true,sillas:true,stop:0,numbers:true,reads:false,anon:false,load:false,enabled:false},'HINTS_CHECKS');
+ return {historyRows:r.hint_rows,historyConcepts:r.hint_uses,partidasWithHistory:r.hint_items,hojasBlancasSuggestsPapeleria:true,sillasSuggestsMobiliario:true,
+  browserGetsOnlyPartidaNumbers:true,browserCannotReadOrLoadHistory:true,moduleStillOff:true};
+}
 
 async function main(){
  const mode=process.argv[2];
@@ -215,6 +255,32 @@ async function main(){
   assert.deepEqual((await query(tcHash))[0],{...TC_BASE,real_member:false});
   proof(mode,{status:'PASS',r3Sha256:sha(raw(recovery(M3)))});return;
  }
- throw Error('MODE: preflight | rehearsal | db-apply | db-verify | grants | edge-deploy | edge-verify | db-recovery | tc-rehearsal | tc-apply | tc-verify | tc-recovery');
+ if(mode==='hints-rehearsal'||mode==='hints-verify'){
+  const p=tcPeople(),d=hintsData(),st=(await query(hintsState))[0];
+  if(mode==='hints-rehearsal')assert.deepEqual(st,{applied:false,recorded:0},'HINTS_ALREADY_APPLIED');else assert.deepEqual(st,{applied:true,recorded:1},'HINTS_NOT_APPLIED');
+  const before=[(await query(fingerprint))[0],(await query(hintsFp))[0]];
+  const sql=mode==='hints-rehearsal'?`begin;${body(file(M4))}\nselect sutifinanzas_private.load_glide_hints($sfhints$${d.json}$sfhints$::jsonb) load;\n${hintsChecks(p)}rollback;`:`begin;${hintsChecks(p)}rollback;`;
+  const rows=await query(sql,{write:mode==='hints-rehearsal'});
+  assert.deepEqual([(await query(fingerprint))[0],(await query(hintsFp))[0]],before,'EXISTING_ROWS_CHANGED');
+  const load=rows.find(x=>'load' in x);if(mode==='hints-rehearsal')assert.equal(load.load.pairs,d.pairs);
+  proof(mode,{status:'PASS',rolledBack:true,m4Sha256:sha(raw(file(M4))),r4Sha256:sha(raw(recovery(M4))),sourcePairs:d.pairs,...(load?{load:load.load}:{}),...hintsExpect(rows,d)});return;
+ }
+ if(mode==='hints-apply'){
+  const p=tcPeople(),d=hintsData();assert.deepEqual((await query(hintsState))[0],{applied:false,recorded:0},'HINTS_ALREADY_APPLIED');
+  const rows=await query(`begin isolation level repeatable read;${fingerprint};${hintsFp};${body(file(M4))}\nselect sutifinanzas_private.load_glide_hints($sfhints$${d.json}$sfhints$::jsonb) load;\n${record(M4)}\n${fingerprint};${hintsFp};commit;`,{write:true});
+  const fp=rows.filter(r=>'cron_jobs' in r),mf=rows.filter(r=>'module_catalogs' in r);assert.equal(fp.length,2);assert.equal(mf.length,2);
+  assert.deepEqual(fp[1],fp[0],'EXISTING_ROWS_CHANGED');assert.deepEqual(mf[1],mf[0],'MODULE_ROWS_CHANGED');
+  const load=rows.find(x=>'load' in x).load;assert.equal(load.pairs,d.pairs);
+  assert.deepEqual((await query(hintsState))[0],{applied:true,recorded:1});
+  const check=await query(`begin;${hintsChecks(p)}rollback;`);
+  proof(mode,{status:'PASS',m4Sha256:sha(raw(file(M4))),existingRowsUnchanged:true,recorded:M4.version,sourcePairs:d.pairs,load,...hintsExpect(check,d)});return;
+ }
+ if(mode==='hints-recovery'){
+  assert(process.argv.includes('--confirm-recovery'),'RECOVERY_NEEDS_--confirm-recovery');
+  await query(raw(recovery(M4)).toString('utf8'),{write:true});
+  assert.equal((await query(hintsState))[0].applied,false);
+  proof(mode,{status:'PASS',r4Sha256:sha(raw(recovery(M4)))});return;
+ }
+ throw Error('MODE: preflight | rehearsal | db-apply | db-verify | grants | edge-deploy | edge-verify | db-recovery | tc-rehearsal | tc-apply | tc-verify | tc-recovery | hints-rehearsal | hints-apply | hints-verify | hints-recovery');
 }
 main().catch(x=>{console.error(x.message);process.exitCode=1;});

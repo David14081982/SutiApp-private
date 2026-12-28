@@ -3090,6 +3090,12 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     if(r.error)throw wrap(r.error);
     return r.data;
   }
+  // Sugerencias de partida por lo que se va a comprar: el servidor sólo devuelve números de partida ordenados.
+  async function findItems(q){
+    const r=await db().rpc('sutifinanzas_find_items',{p_q:String(q||'').slice(0,120)});
+    if(r.error)throw wrap(r.error);
+    return Array.isArray(r.data)?r.data:[];
+  }
   async function edge(body){
     const r=await db().functions.invoke('sutifinanzas-requisiciones',{body});
     if(r.error){let detail=r.data;try{if(!detail||!detail.error)detail=await r.error.context.clone().json();}catch(_){}throw wrap({message:(detail&&detail.error)||'SF_UNAVAILABLE'});}
@@ -3119,7 +3125,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
   const uuid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^(crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4)).toString(16));
   const fmt=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',minimumFractionDigits:2,maximumFractionDigits:2});
   const money=v=>fmt.format(Number(v||0));
-  window.SutifinanzasRequisiciones=Object.freeze({command,admin,upload,open,message,uuid,money,mimeOf,SFError,MAX});
+  window.SutifinanzasRequisiciones=Object.freeze({command,admin,findItems,upload,open,message,uuid,money,mimeOf,SFError,MAX});
 })();
 })();
 /* @@file screens-sutifinanzas-requisiciones.jsx */
@@ -4398,7 +4404,44 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }, [m && m.secretariat && m.secretariat.id]); // Inicio puede abrir el paso 1 antes de que llegue HOME
     const items = cats && cats.budget_items || [];
     const item = items.find(i => i.id === f.budget_item_id);
-    const found = q.trim() ? items.filter(i => i.name.toLowerCase().includes(q.trim().toLowerCase()) || String(i.clave) === q.trim()) : items;
+    // Partida: primero las que se llaman así (sin importar acentos); luego las que el servidor sugiere por lo que se
+    // pidió antes (historial de Glide + lo aprobado en SutiApp). Sin resultados, se ofrecen todas.
+    const [hits, setHits] = useState({
+      q: '',
+      ids: null
+    });
+    const fold = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const qt = fold(q);
+    useEffect(() => {
+      if (qt.length < 2) {
+        setHits({
+          q: '',
+          ids: null
+        });
+        return;
+      }
+      let live = true;
+      const t = setTimeout(() => {
+        R().findItems(q).then(l => {
+          if (live) setHits({
+            q: qt,
+            ids: l.map(x => x.id)
+          });
+        }).catch(() => {
+          if (live) setHits({
+            q: qt,
+            ids: []
+          });
+        });
+      }, 250);
+      return () => {
+        live = false;
+        clearTimeout(t);
+      };
+    }, [qt]);
+    const local = qt ? items.filter(i => fold(i.name).includes(qt) || String(i.clave) === qt) : items;
+    const found = [...local, ...(hits.q === qt && hits.ids ? hits.ids.map(id => items.find(i => i.id === id)).filter(i => i && !local.includes(i)) : [])];
+    const searching = qt.length >= 2 && hits.q !== qt;
     const save = async (nextStep, validate) => {
       const e = {};
       if (validate) {
@@ -4477,7 +4520,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       key: s.id,
       value: s.id
     }, s.name)))), /*#__PURE__*/React.createElement(Field, {
-      label: "Nombre de la requisici\xF3n",
+      label: "Nombre del proyecto",
       id: "sf-name",
       error: errs.name
     }, /*#__PURE__*/React.createElement("input", {
@@ -4520,7 +4563,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       }
     }, item.name), /*#__PURE__*/React.createElement("div", {
       className: "sfr-mut"
-    }, "Clave presupuestal ", item.id)), /*#__PURE__*/React.createElement("button", {
+    }, "Clave presupuestal ", item.clave)), /*#__PURE__*/React.createElement("button", {
       className: "sfr-link",
       onClick: () => setPickItem(true)
     }, "Cambiar")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("input", {
@@ -4536,8 +4579,14 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         maxHeight: 260,
         overflowY: 'auto'
       }
-    }, found.slice(0, 40).map(i => /*#__PURE__*/React.createElement("button", {
-      key: i.id,
+    }, (found.length || searching ? found : items).slice(0, 40).map((i, k) => /*#__PURE__*/React.createElement(React.Fragment, {
+      key: i.id
+    }, k === 0 && !found.length && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut",
+      style: {
+        padding: '12px 0 4px'
+      }
+    }, "No encontramos \xAB", q.trim(), "\xBB. Toca una partida de la lista para elegirla."), /*#__PURE__*/React.createElement("button", {
       className: "sfr-todo",
       style: {
         minHeight: 52
@@ -4553,12 +4602,15 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       }
     }, /*#__PURE__*/React.createElement("b", null, i.name), /*#__PURE__*/React.createElement("span", {
       className: "d"
-    }, "Clave ", i.clave)))), !found.length && /*#__PURE__*/React.createElement("div", {
+    }, "Clave ", i.clave))))), searching && !found.length && /*#__PURE__*/React.createElement("div", {
       className: "sfr-mut",
       style: {
         padding: 12
       }
-    }, "No encontramos esa partida.")))), /*#__PURE__*/React.createElement(Field, {
+    }, "Buscando\u2026")), qt && found.length > 0 && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => setQ('')
+    }, "Ver todas las partidas"))), /*#__PURE__*/React.createElement(Field, {
       label: "Localidad",
       error: errs.locality
     }, /*#__PURE__*/React.createElement(Options, {

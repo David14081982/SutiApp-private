@@ -646,3 +646,6 @@ Classify the obligation program before resolving a loan fund. Never blanket-igno
 - **INV-265:** con una sesión válida de Tomar control, SUTIFINANZAS actúa como la persona atendida
   (identidad efectiva de SutiApp); el Admin muestra sólo lo que operador y persona atendida pueden ver;
   cada evento conserva la persona atendida y la cuenta real. Sin Tomar control, cada quien es él mismo.
+- **INV-266:** la sugerencia de partida devuelve al navegador sólo números de partida ordenados; los
+  textos del historial y de los conceptos de otras personas no salen de la base. El historial de Glide se
+  carga leyendo el libro, sin escribirlo; los conceptos de requisiciones de prueba no cuentan.

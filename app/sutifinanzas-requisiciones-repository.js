@@ -90,6 +90,12 @@
     if(r.error)throw wrap(r.error);
     return r.data;
   }
+  // Sugerencias de partida por lo que se va a comprar: el servidor sólo devuelve números de partida ordenados.
+  async function findItems(q){
+    const r=await db().rpc('sutifinanzas_find_items',{p_q:String(q||'').slice(0,120)});
+    if(r.error)throw wrap(r.error);
+    return Array.isArray(r.data)?r.data:[];
+  }
   async function edge(body){
     const r=await db().functions.invoke('sutifinanzas-requisiciones',{body});
     if(r.error){let detail=r.data;try{if(!detail||!detail.error)detail=await r.error.context.clone().json();}catch(_){}throw wrap({message:(detail&&detail.error)||'SF_UNAVAILABLE'});}
@@ -119,5 +125,5 @@
   const uuid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^(crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4)).toString(16));
   const fmt=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',minimumFractionDigits:2,maximumFractionDigits:2});
   const money=v=>fmt.format(Number(v||0));
-  window.SutifinanzasRequisiciones=Object.freeze({command,admin,upload,open,message,uuid,money,mimeOf,SFError,MAX});
+  window.SutifinanzasRequisiciones=Object.freeze({command,admin,findItems,upload,open,message,uuid,money,mimeOf,SFError,MAX});
 })();

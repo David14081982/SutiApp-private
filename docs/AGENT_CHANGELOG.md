@@ -1,6 +1,6 @@
 # Bitácora de agentes
 
-## H-SUTIFINANZAS-REQUISICIONES-001 — 2026-12-27 — PUBLISHED (módulo apagado)
+## H-SUTIFINANZAS-REQUISICIONES-001 — 2026-12-27 — PUBLISHED (módulo y copia al libro encendidos)
 
 Requisiciones de SUTIFINANZAS en SutiApp (ADR-133), rama `sutifinanzas`. Orden del propietario: «sí,
 aplica las migraciones y publica». Migraciones aplicadas y registradas (rehearsal revertido PASS, ninguna
@@ -13,7 +13,11 @@ actúa tal cual como la persona atendida (migración 20261227000300 aplicada; en
 verificación PASS; prueba de base 24/24); sin cambio de frontend. Cuarta orden: «Nombre del proyecto» y
 partida sugerida por lo que se va a comprar (historial de Glide + aprobados en SutiApp; sin resultados,
 todas); migración 20261227000400 aplicada con la carga del historial (ensayo, aplicación y verificación
-PASS; prueba de base 27/27); frontend v2026122702.
+PASS; prueba de base 27/27); frontend v2026122702. Quinta orden: columna «ID» (antes «PATROCI»); eliminar
+una requisición borra sólo sus filas en el libro y recuperarla las vuelve a poner (migración
+20261227000500 aplicada: ensayo revertido, aplicación y verificación PASS; prueba de base 30/30, de la
+función 13/13); función v2; módulo y copia al libro encendidos (`switch-on` PASS, ninguna fila existente
+cambió); sin cambio de frontend.
 
 - Migraciones `20261227000100_sutifinanzas_requisiciones` y `20261227000200_sutifinanzas_admin_screens`
   con su recuperación; función `sutifinanzas-requisiciones`.

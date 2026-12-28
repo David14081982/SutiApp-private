@@ -241,6 +241,81 @@ await check('list copy: Clave Secretarias / Claves Presupuestales follow add, ed
   assert(!t.log.some((l) => l[2] === 'finish_sutifinanzas_sheet'));
 });
 
+// Libro con el encabezado «ID» (antes «PATROCI»), filas de Glide y (si own) las filas propias de la requisición REQ.
+function deletionBench({ own = true } = {}) {
+  const calls = [];
+  const reqHeader = ['ID', 'REQUISICIÓN', 'Número de requisición', 'Imagen Perfil', 'Nombre'];
+  const expHeader = ['🔒 Row ID Requisición', 'ID Producto', 'Fecha de registro', 'REQUISICIÓN', 'Imagen Perfil', 'CAPTURÓ', 'Estatus', 'Gran total Comprobado'];
+  const mine = (v, other) => own ? v : other;
+  const fetchGoogle = async (url, init = {}) => {
+    calls.push([decodeURIComponent(url), init.method || 'GET', typeof init.body === 'string' ? JSON.parse(init.body) : null]);
+    const json = (v) => ({ ok: true, status: 200, json: async () => v });
+    if (url.startsWith('https://oauth2.googleapis.com/')) return json({ access_token: 'gtoken' });
+    const u = decodeURIComponent(url);
+    if (u.includes("'Requisición'!1:10")) return json({ values: [reqHeader] });
+    if (u.includes("'Gasto por secretaría'!1:10")) return json({ values: [expHeader] });
+    // Requisición: fila 2 de Glide, fila 3 nuestra. Gasto: fila 2 Glide, filas 3 y 5 nuestras (CON, CON2), fila 4 de otra requisición.
+    if (u.includes(':batchGet') && u.includes("'Requisición'")) return json({ valueRanges: [{ values: [['ID', 'GfZue-gKQCiFRNrYuaZoWA', mine(REQ, 'OtraFila')]] }, { values: [['REQUISICIÓN', 'REQ-2026-131', 'REQ-2027-5']] }] });
+    if (u.includes(':batchGet')) return json({ valueRanges: [{ values: [['🔒 Row ID Requisición', 'GfZue-gKQCiFRNrYuaZoWA', mine(REQ, 'OtraFila'), '88888888-8888-4888-8888-888888888888', mine(REQ, 'OtraFila')]] },
+      { values: [['ID Producto', 'x1', CON, '99999999-9999-4999-8999-999999999999', CON2]] }] });
+    if (u.includes('?fields=')) return json({ sheets: [{ properties: { sheetId: 11, title: 'Requisición' } }, { properties: { sheetId: 22, title: 'Gasto por secretaría' } }] });
+    return json({});
+  };
+  return { calls, fetchGoogle };
+}
+const base = { id: REQ, folio: 'REQ-2027-5', folio_number: 5, folio_year: 2027, requester_name: 'Persona A', submitted_at: '2027-01-02T09:30:00',
+  secretariat: { id: 7, clave: 7, name: 'S7' }, requester_secretariat: { id: 3, clave: 3, name: 'S3' }, budget_item: { id: 2, clave: 2, name: 'P' } };
+const rowDeletes = (calls) => calls.filter((c) => c[0].endsWith(':batchUpdate') && c[2] && c[2].requests);
+const cellWrites = (calls) => calls.filter((c) => c[0].includes('/values:batchUpdate'));
+
+await check('sheet copy: the relation column is «ID» (formerly «PATROCI», which still works: test above); a new requisition writes its id there', async () => {
+  const b = deletionBench();
+  const snapshot = { ...base, id: '12121212-1212-4121-8121-121212121212', folio: 'REQ-2027-6', state: 'pending', concepts: [] };
+  assert.deepEqual(await sheet.writeSnapshot(snapshot, 'gtoken', b.fetchGoogle), { updated: 0, appended: 1, removed: 0 });
+  const add = b.calls.find((c) => c[0].includes(':append'));
+  assert(add[0].includes("'Requisición'!A1"));assert.equal(add[2].values[0][0], snapshot.id);assert.equal(add[2].values[0][1], 'REQ-2027-6');
+  assert.equal(rowDeletes(b.calls).length, 0, 'nothing is deleted');
+});
+
+await check('sheet copy: deleting a requisition deletes its row and the rows of ALL its products (whole rows, bottom to top); Glide rows and other requisitions untouched; no cell written', async () => {
+  const b = deletionBench();
+  const snapshot = { ...base, state: 'deleted', concepts: [{ id: CON, status: 'approved', total: 10 }] };
+  assert.deepEqual(await sheet.writeSnapshot(snapshot, 'gtoken', b.fetchGoogle), { updated: 0, appended: 0, removed: 3 });
+  const del = rowDeletes(b.calls);
+  assert.equal(del.length, 1);
+  assert.deepEqual(del[0][2].requests, [
+    { deleteDimension: { range: { sheetId: 11, dimension: 'ROWS', startIndex: 2, endIndex: 3 } } },
+    { deleteDimension: { range: { sheetId: 22, dimension: 'ROWS', startIndex: 4, endIndex: 5 } } },
+    { deleteDimension: { range: { sheetId: 22, dimension: 'ROWS', startIndex: 2, endIndex: 3 } } }]);
+  assert.equal(cellWrites(b.calls).length, 0);assert(!b.calls.some((c) => c[0].includes(':append')));
+  // Ya borrada (reintento): no encuentra filas propias y no borra nada más.
+  const again = deletionBench({ own: false });
+  assert.deepEqual(await sheet.writeSnapshot(snapshot, 'gtoken', again.fetchGoogle), { updated: 0, appended: 0, removed: 0 });
+  assert.equal(rowDeletes(again.calls).length, 0);
+});
+
+await check('sheet copy: a recovered requisition (its rows were deleted) is appended again with its products; removed products are not', async () => {
+  const b = deletionBench({ own: false });
+  const snapshot = { ...base, state: 'approved', concepts: [{ id: CON, status: 'approved', total: 10 }, { id: CON2, status: 'removed', total: 5 }] };
+  assert.deepEqual(await sheet.writeSnapshot(snapshot, 'gtoken', b.fetchGoogle), { updated: 0, appended: 2, removed: 0 });
+  const adds = b.calls.filter((c) => c[0].includes(':append'));
+  assert.equal(adds.length, 2);assert.equal(adds[0][2].values[0][0], REQ);
+  assert.deepEqual(adds[1][2].values.map((v) => [v[0], v[1], v[6]]), [[REQ, CON, 'Aprobado']]);
+  assert.equal(rowDeletes(b.calls).length, 0);
+});
+
+await check('sheet copy: removing an authorized product deletes only that product row; the requisition and the other products are updated first', async () => {
+  const b = deletionBench();
+  const snapshot = { ...base, state: 'approved', concepts: [{ id: CON, status: 'approved', total: 10 }, { id: CON2, status: 'removed', total: 5 }] };
+  assert.deepEqual(await sheet.writeSnapshot(snapshot, 'gtoken', b.fetchGoogle), { updated: 11, appended: 0, removed: 1 });
+  const [upd] = cellWrites(b.calls);
+  assert(upd[2].data.every((d) => /!\w+3$/.test(d.range)), 'only row 3 of each sheet (ours) is written');
+  assert.equal(upd[2].data.find((d) => d.range === "'Gasto por secretaría'!G3").values[0][0], 'Aprobado');
+  const [del] = rowDeletes(b.calls);
+  assert.deepEqual(del[2].requests, [{ deleteDimension: { range: { sheetId: 22, dimension: 'ROWS', startIndex: 4, endIndex: 5 } } }]);
+  assert(b.calls.indexOf(upd) < b.calls.indexOf(del), 'cells are written before any row is deleted');
+});
+
 async function exportKey() {
   const pair = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign']);
   return Buffer.from(await crypto.subtle.exportKey('pkcs8', pair.privateKey)).toString('base64');

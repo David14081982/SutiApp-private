@@ -35,6 +35,12 @@ Cuarta orden (2026-12-27): el paso 1 dice **«Nombre del proyecto»** (como en G
 por lo que se va a comprar: historial de conceptos de Glide (lectura única del libro) + conceptos aprobados
 en SutiApp; sin resultados se ofrecen todas. El navegador sólo recibe números de partida. Migración
 `20261227000400`; versión v2026122702.
+Quinta orden (2026-12-27): la columna A de «Requisición» es **«ID»** (antes «PATROCI»; es la de la relación
+con «Gasto por secretaría»). Eliminar una requisición borra **sólo sus filas** (la de «Requisición» y las de
+todos sus productos), sin tocar columnas; recuperarla las vuelve a poner; quitar un concepto autorizado
+borra la fila de ese producto. Migración `20261227000500`, función v2. Módulo y copia al libro
+**encendidos** por orden del propietario («activa ya que se puedan registrar y visualizar las nuevas
+requisiciones … conectar todo esto al libro»).
 [Auditoría](audits/H-SUTIFINANZAS-REQUISICIONES-001.md).
 
 ## H-FINANCE-SERVICE-SUSPENSION-002 — Copos de nieve en el aviso de Finanzas, 2026-12-17 (ADR-132)

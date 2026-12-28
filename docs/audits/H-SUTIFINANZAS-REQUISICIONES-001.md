@@ -242,10 +242,58 @@ versión v2026122702.
 Vuelta atrás: `release-sutifinanzas-requisiciones.js hints-recovery --confirm-recovery` (borra el
 historial cargado; la búsqueda vuelve a ser sólo por nombre) y publicar la versión anterior del frontend.
 
+## Borrado en el libro, columna «ID» y encendido (quinta orden, 2026-12-27) — APLICADO
+
+Órdenes del propietario: «cuando se elimina una requisición, se debe eliminar solo la fila … no se tocan
+las columnas»; «la columna que dice patroci, alguien se equivocó pero realmente es "ID", pero si es esa
+columna la de relaciones. SI hazlo y aplicalo en producción. Al terminar activa ya que se puedan
+registrar y visualizar las nuevas requisiciones. Encárgate de ya conectar todo esto al libro de google
+sheets para que puedan generar los reportes». Antes, el propietario dio permiso de edición del libro a la
+cuenta de servicio de los reportes (la misma conexión con la que SutiApp ya lee el libro).
+
+Cómo queda la relación (igual que en Glide):
+
+- «Requisición»: una fila por requisición; la columna A «ID» (antes «PATROCI») lleva el id de la requisición.
+- «Gasto por secretaría»: una fila por producto; «🔒 Row ID Requisición» lleva ese mismo id e «ID
+  Producto» el id del producto. Los informes impresos leen esta hoja, como antes.
+
+Cambios:
+
+- La copia ubica la columna «ID» y, si no la encuentra, «PATROCI» (su nombre anterior).
+- Eliminar una requisición enviada borra su fila de «Requisición» y las filas de todos sus productos en
+  «Gasto por secretaría»: filas completas, de abajo hacia arriba; encabezados y columnas no se tocan, y las
+  filas de Glide nunca coinciden. Recuperarla vuelve a agregar sus filas. Quitar un concepto autorizado
+  (petición aprobada) borra la fila de ese producto.
+- Hallazgo corregido durante la construcción: eliminar o recuperar no dejaba aviso a la copia, y la foto
+  que lee la copia sólo existía para requisiciones enviadas, así que las filas se habrían quedado en el
+  libro. Migración `20261227000500_sutifinanzas_borrado_en_libro` (con su recuperación): un trigger propio
+  del módulo deja el aviso, y la foto (`public.sutifinanzas_sheet_snapshot`, función propia del módulo,
+  reemplazada con guarda por la huella exacta instalada) también existe para una requisición enviada que
+  después se eliminó, con estado «deleted». Los borradores, las requisiciones de prueba y las de Glide no
+  dejan aviso.
+- Función `sutifinanzas-requisiciones` v2: sólo cambia `sheet.mjs` (`index.ts` es idéntico al de v1).
+- Encendido, con la cuenta del propietario que tiene «administrar»: el módulo, con el mismo comando del
+  interruptor de Admin › Permisos (`ADMIN_SET_ENABLED`, evento MODULE_ENABLED), y la copia al libro
+  (`sheet_sync_enabled`; no tiene interruptor en el Admin), con el evento SHEET_SYNC_ENABLED y la nota de
+  la orden.
+
+Evidencia (`release.json`, sólo conteos y booleanos): prueba de base 30/30 y prueba de la función 13/13;
+`del-rehearsal` PASS (transacción revertida con una requisición sintética del año 2099: eliminarla deja
+el aviso «deleted» con foto «deleted», recuperarla deja «restored»; el navegador no puede encolar ni leer
+la foto); `del-apply` PASS (registrada; ninguna fila existente cambió); `del-verify` PASS;
+`edge-update` PASS (v1 → v2); `edge-verify` PASS (401 sin sesión); `switch-on` PASS (módulo y copia
+encendidos, 2 eventos, ninguna fila existente de SutiApp cambió, buzón vacío, el secreto de Google existe y
+quien no es miembro no ve la tarjeta). Sin cambio de frontend.
+
+Vuelta atrás: `release-sutifinanzas-requisiciones.js switch-off --confirm-switch-off --people=…` (apaga
+módulo y copia, con sus eventos); `del-recovery --confirm-recovery` (quita el trigger y devuelve la foto
+exacta anterior); función: `edge-update` con el `sheet.mjs` de bfb7cd5. Las filas que SutiApp ya haya
+escrito en el libro se quedan (Supabase es la fuente; se ubican por su id).
+
 ## Pendiente (requiere autorización del propietario)
 
 1. Dar de alta a quienes piden gastos (Admin › Usuarios: correo de acceso, secretaría, «Pide gastos»).
-2. Encender el módulo desde Admin › Permisos cuando el propietario lo decida.
-3. Copia al libro: dar a la cuenta de servicio permiso de edición del libro, confirmar el mapeo de
-   columnas y el valor «Eliminado», y encenderla (incluye los cambios acumulados de las dos listas).
-4. Migración histórica con las URL del propietario.
+   Al encender, ninguna de las personas dadas de alta tenía «Pide gastos» ni secretaría.
+2. Vigilar la primera copia real al libro (estado y último error del buzón).
+3. Migración histórica con las URL del propietario.
+4. Pregunta abierta: hoy se exige secretaría propia aunque la persona tenga «captura para otras».

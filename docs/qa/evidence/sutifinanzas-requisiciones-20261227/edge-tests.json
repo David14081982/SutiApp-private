@@ -10,6 +10,10 @@
     "sheet mapping: Requisición H/I = secretaría del gasto; Gasto F/G/H = quien captura; RAW dates as serials",
     "sheet copy: never touches Glide rows, updates only its own UUID rows, appends new ones with RAW",
     "sheet copy: Google refusal is receipted as deferred and never stops the pushes",
-    "list copy: Clave Secretarias / Claves Presupuestales follow add, edit and delete by clave and name; only those cells or that row"
+    "list copy: Clave Secretarias / Claves Presupuestales follow add, edit and delete by clave and name; only those cells or that row",
+    "sheet copy: the relation column is «ID» (formerly «PATROCI», which still works: test above); a new requisition writes its id there",
+    "sheet copy: deleting a requisition deletes its row and the rows of ALL its products (whole rows, bottom to top); Glide rows and other requisitions untouched; no cell written",
+    "sheet copy: a recovered requisition (its rows were deleted) is appended again with its products; removed products are not",
+    "sheet copy: removing an authorized product deletes only that product row; the requisition and the other products are updated first"
   ]
 }

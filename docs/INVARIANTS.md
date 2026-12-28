@@ -636,8 +636,11 @@ Classify the obligation program before resolving a loan fund. Never blanket-igno
   petición con motivo decidida por quien tenga el permiso, y queda en el historial.
 - **INV-262:** Finanzas sólo lista, cuenta y revisa comprobantes de conceptos autorizados.
 - **INV-263:** en «Requisición» y «Gasto por secretaría» la copia al libro sólo actualiza filas cuyo
-  identificador es un UUID propio y agrega filas nuevas en RAW; nunca modifica, borra ni reordena filas
-  de Glide, encabezados ni columnas. Única excepción, por decisión del propietario (2026-12-27): en
+  identificador es un UUID propio (columna «ID», antes «PATROCI»; «🔒 Row ID Requisición» e «ID
+  Producto») y agrega filas nuevas en RAW; borra filas completas propias sólo al eliminar una requisición
+  enviada (su fila y las de todos sus productos) o al quitar un concepto autorizado (la de ese producto),
+  por orden del propietario (2026-12-27); nunca modifica, borra ni reordena filas de Glide, encabezados
+  ni columnas. Única excepción, por decisión del propietario (2026-12-27): en
   «Clave Secretarias» y «Claves Presupuestales» la copia repite lo que el administrador hace en SutiApp
   (agrega, cambia o quita la fila con esa clave y nombre), sin tocar encabezados ni otras columnas.
 - **INV-264:** una requisición guarda la clave y el nombre de la secretaría y de la clave presupuestal

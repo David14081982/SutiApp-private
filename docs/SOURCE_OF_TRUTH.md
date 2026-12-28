@@ -6,7 +6,8 @@ Fuente única: `sutifinanzas_private` en Supabase (requisiciones, conceptos, com
 mensajes, firmas, avisos e historial; contador de folios por año). Archivos: bucket privado
 `sutifinanzas-requisiciones`, sólo con URL firmada de la función `sutifinanzas-requisiciones`. El libro
 «Finanzas» («Requisición» y «Gasto por secretaría») es **copia**: se identifica por UUID propio
-(PATROCI / A-B) y nunca lee ni reescribe filas de Glide; no es fuente ni fallback. El presupuesto sigue
+(columna «ID», antes «PATROCI» / A-B) y nunca lee ni reescribe filas de Glide; no es fuente ni fallback.
+Encendida desde 2026-12-27: cada cambio de una requisición real se copia; eliminarla borra sólo sus filas. El presupuesto sigue
 viviendo en el libro. Los datos de Glide siguen en el libro hasta la migración histórica.
 Sugerencias de partida: `sutifinanzas_private.item_hints` (historial de conceptos de Glide, cargado una vez
 leyendo el libro «Finanzas») más los conceptos aprobados en SutiApp; sólo sugieren, la partida la elige

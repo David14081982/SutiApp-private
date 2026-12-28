@@ -16,6 +16,8 @@ const takeControlMigration=read('supabase/migrations/20261227000300_sutifinanzas
 const takeControlRecovery=read('supabase/recovery/20261227000300_sutifinanzas_tomar_control.sql');
 const hintsMigration=read('supabase/migrations/20261227000400_sutifinanzas_busqueda_partidas.sql');
 const hintsRecovery=read('supabase/recovery/20261227000400_sutifinanzas_busqueda_partidas.sql');
+const deleteMigration=read('supabase/migrations/20261227000500_sutifinanzas_borrado_en_libro.sql');
+const deleteRecovery=read('supabase/recovery/20261227000500_sutifinanzas_borrado_en_libro.sql');
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const SIG='data:image/png;base64,'+'iVBORw0KGgo'.repeat(20);
@@ -407,6 +409,58 @@ async function main(){
    await as(1);await admin('ADMIN_DELETE_BUDGET_ITEM',{id:await it(19)});await as(4);assert.deepEqual(await ids('membretada'),[]);
    await as(99);await denied(()=>ids('hojas'),/SF_ACCESS_DENIED/);
    await as(0);await denied(()=>ids('hojas'),/permission denied/);
+  });
+  const SNAP_MD5='de296d44936d2cb1cf2c0db761c0ad00';
+  const snapMd5=async()=>(await sys("select md5(pg_get_functiondef('public.sutifinanzas_sheet_snapshot(uuid)'::regprocedure)) v"))[0].v;
+  const outbox=async id=>(await sys(`select reason from sutifinanzas_private.sheet_outbox where requisition_id='${id}' order by id`)).map(r=>r.reason);
+  const snapOf=async id=>(await sys(`select public.sutifinanzas_sheet_snapshot('${id}') v`))[0].v;
+  await check('workbook delete migration: guarded by the exact installed snapshot (same hash as production); adds only a module trigger and its function, not executable by browser roles',async()=>{
+   assert.equal(await snapMd5(),SNAP_MD5);
+   await db.exec('reset role');await db.exec(deleteMigration);
+   assert.match((await execFails(deleteMigration)).message,/SF_SHEET_DELETE_ALREADY_APPLIED/);
+   assert.notEqual(await snapMd5(),SNAP_MD5);
+   assert.deepEqual(await sys(`select has_function_privilege('authenticated','sutifinanzas_private.queue_sheet_on_delete()','execute') a,has_function_privilege('anon','sutifinanzas_private.queue_sheet_on_delete()','execute') n,
+    has_function_privilege('authenticated','public.sutifinanzas_sheet_snapshot(uuid)','execute') u,(select count(*)::int from pg_trigger where tgname='sutifinanzas_requisition_sheet_delete') t`),[{a:false,n:false,u:false,t:1}]);
+  });
+  await check('workbook delete: deleting a sent requisition queues «deleted» and its snapshot says so (with every product); recovering queues «restored»; drafts, test folios and Glide rows are never queued',async()=>{
+   await as(4);
+   let d=await cmd('SAVE_DRAFT',{name:'Para borrar del libro',needed_on:'2099-04-01',budget_item_id:await it(24),locality:'Hermosillo',justification:'Prueba de borrado',beneficiaries:'3'});
+   d=await cmd('SAVE_CONCEPT',{requisition_id:d.id,description:'Hojas',quantity:'1',unit:'Paquete',unit_price:'90',vat_rate:'0'});
+   d=await cmd('SAVE_CONCEPT',{requisition_id:d.id,description:'Clips',quantity:'1',unit:'Caja',unit_price:'20',vat_rate:'0'});
+   const sent=await cmd('SUBMIT',{id:d.id,signature:'saved'});assert.match(sent.folio,/^REQ-\d{4}-\d+$/);
+   assert.deepEqual(await outbox(sent.id),['submitted']);
+   await as(4);assert.equal((await cmd('DELETE',{id:sent.id,reason:'Ya no se necesita'})).state,'deleted');
+   assert.deepEqual(await outbox(sent.id),['submitted','deleted']);
+   const snap=await snapOf(sent.id);assert.equal(snap.state,'deleted');assert.equal(snap.folio,sent.folio);assert.equal(snap.concepts.length,2);
+   await as(4);await cmd('UNDELETE',{id:sent.id});
+   assert.deepEqual(await outbox(sent.id),['submitted','deleted','restored']);assert.notEqual((await snapOf(sent.id)).state,'deleted');
+   await as(4);const z=await cmd('SAVE_DRAFT',{name:'Borrador',needed_on:'2099-04-01',budget_item_id:await it(24),locality:'Hermosillo',justification:'x'});
+   await cmd('DELETE',{id:z.id,reason:'No va'});await cmd('UNDELETE',{id:z.id});
+   assert.deepEqual(await outbox(z.id),[]);assert.equal(await snapOf(z.id),null);
+   const t=(await sys(`select r.id from sutifinanzas_private.requisitions r where r.is_test and r.status='submitted' and r.member_id='${uid(202)}'
+    and not exists(select 1 from sutifinanzas_private.concepts c where c.requisition_id=r.id and c.status='approved') limit 1`))[0].id;
+   await as(2);await cmd('DELETE',{id:t,reason:'Era prueba'});assert.equal(await snapOf(t),null);await cmd('UNDELETE',{id:t});
+   assert.deepEqual(await outbox(t),[]);
+   const g=(await sys(`select id from sutifinanzas_private.requisitions where source='glide' and status='submitted' limit 1`))[0].id;
+   await sys(`update sutifinanzas_private.requisitions set status='deleted',deleted_from='submitted' where id='${g}'`);assert.equal(await snapOf(g),null);
+   await sys(`update sutifinanzas_private.requisitions set status='submitted',deleted_from=null where id='${g}'`);
+   assert.deepEqual(await outbox(g),[]);
+   // Con la copia encendida, la requisición eliminada sale una vez, con estado «deleted».
+   await as(4);await cmd('DELETE',{id:sent.id,reason:'Ahora sí'});
+   await sys('update sutifinanzas_private.settings set sheet_sync_enabled=true');
+   await db.exec('set role service_role');const jobs=(await q('select * from public.claim_sutifinanzas_sheet_batch()')).map(r=>Object.values(r)[0]);
+   const mine=jobs.filter(j=>j.requisition_id===sent.id);assert.equal(mine.length,1);assert.equal(mine[0].snapshot.state,'deleted');assert.equal(mine[0].snapshot.concepts.length,2);
+   assert.equal(await val('select public.finish_sutifinanzas_sheet($1,$2,true) v',[sent.id,mine[0].lease_token]),true);
+   assert.equal((await sys(`select count(*)::int v from sutifinanzas_private.sheet_outbox where requisition_id='${sent.id}' and status<>'done'`))[0].v,0);
+   await sys('update sutifinanzas_private.settings set sheet_sync_enabled=false');
+  });
+  await check('workbook delete recovery: removes the trigger and its function and restores the exact previous snapshot; queued notices and requisitions are kept',async()=>{
+   const counts=await sys("select (select count(*) from sutifinanzas_private.sheet_outbox)::int o,(select count(*) from sutifinanzas_private.requisitions)::int r");
+   await db.exec('reset role');await db.exec(deleteRecovery);
+   assert.equal(await snapMd5(),SNAP_MD5);
+   assert.deepEqual(await sys(`select to_regprocedure('sutifinanzas_private.queue_sheet_on_delete()') is null f,(select count(*)::int from pg_trigger where tgname='sutifinanzas_requisition_sheet_delete') t`),[{f:true,t:0}]);
+   assert.deepEqual(await sys("select (select count(*) from sutifinanzas_private.sheet_outbox)::int o,(select count(*) from sutifinanzas_private.requisitions)::int r"),counts);
+   await as(4);assert.equal((await cmd('HOME')).member.name,'Persona Cuatro');
   });
   await check('partida search recovery removes only what it created; the module keeps working',async()=>{
    await db.exec('reset role');await db.exec(hintsRecovery);

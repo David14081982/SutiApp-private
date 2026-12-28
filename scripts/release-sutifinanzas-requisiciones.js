@@ -24,6 +24,17 @@
 //   hints-apply      write: migration + history load + schema_migrations row; no existing row may change.
 //   hints-verify     read only: the same searches in a rolled-back read-only transaction.
 //   hints-recovery   write, needs --confirm-recovery: supabase/recovery/20261227000400 (drops the loaded history).
+// Workbook delete (migration 20261227000500, owner order 2026-12-27 «SÍ hazlo y aplícalo en producción»).
+//   del-rehearsal    ONE rolled-back transaction: migration + a synthetic sent requisition deleted and recovered.
+//   del-apply        write: migration + schema_migrations row; no existing row may change.
+//   del-verify       the same synthetic check in a rolled-back transaction (nothing persists).
+//   del-recovery     write, needs --confirm-recovery: supabase/recovery/20261227000500.
+//   edge-update      write: redeploys index.ts + sheet.mjs over the existing function; its version must increase.
+// Switching on (owner order 2026-12-27 «activa ya que se puedan registrar y visualizar las nuevas requisiciones …
+// conectar todo esto al libro»). --people as above; the switch is pressed with the «manage, review» person's account.
+//   switch-on        write: Admin command ADMIN_SET_ENABLED {enabled:true} (event MODULE_ENABLED) + workbook copy on
+//                    (event SHEET_SYNC_ENABLED); the Google secret must exist (name only); no existing SutiApp row changes.
+//   switch-off       write, needs --confirm-switch-off: the same two switches back off (events MODULE_DISABLED / SHEET_SYNC_DISABLED).
 // Env: SUTIAPP_ENV_FILE / SUTIAPP_PG_DIR as in voting-consultas-db.js. Evidence keeps counts and hashes only.
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict');
 const {query,env}=require('./voting-consultas-db.js');
@@ -31,6 +42,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'docs/qa/evidence/sut
 const M1={version:'20261227000100',name:'sutifinanzas_requisiciones'},M2={version:'20261227000200',name:'sutifinanzas_admin_screens'};
 const M3={version:'20261227000300',name:'sutifinanzas_tomar_control'};
 const M4={version:'20261227000400',name:'sutifinanzas_busqueda_partidas'};
+const M5={version:'20261227000500',name:'sutifinanzas_borrado_en_libro'},SNAP_BASE='de296d44936d2cb1cf2c0db761c0ad00';
 const TC_BASE={me:'f7dacb2b623a6102f8b3fee5fae0ddf7',screen:'c6390e3dfeea3f76b4c665b15f59cfb3',member:'3110f9742600351b23f7dfd8682d0df6'};
 const file=m=>'supabase/migrations/'+m.version+'_'+m.name+'.sql',recovery=m=>'supabase/recovery/'+m.version+'_'+m.name+'.sql';
 const slug='sutifinanzas-requisiciones',edgeFiles=['index.ts','sheet.mjs'];
@@ -168,6 +180,29 @@ function hintsExpect(rows,d){
   browserGetsOnlyPartidaNumbers:true,browserCannotReadOrLoadHistory:true,moduleStillOff:true};
 }
 
+// Workbook delete. A synthetic sent requisition (folio of year 2099, never real) lives only inside a transaction that is
+// always rolled back: deleting it must queue «deleted» with a «deleted» snapshot; recovering it must queue «restored».
+const delState=`select to_regprocedure('sutifinanzas_private.queue_sheet_on_delete()') is not null fn,(select count(*) from pg_trigger where tgname='sutifinanzas_requisition_sheet_delete')::int trg,
+ (select count(*) from supabase_migrations.schema_migrations where version='${M5.version}')::int recorded,md5(pg_get_functiondef('public.sutifinanzas_sheet_snapshot(uuid)'::regprocedure)) snap_md5,
+ (select count(*) from sutifinanzas_private.sheet_outbox)::int outbox`;
+const SIM='00000000-0000-4000-8000-00000000f5e1';
+const delChecks=`select count(*)::int sim_exists from sutifinanzas_private.requisitions where id='${SIM}' or folio='REQ-2099-999999';
+ insert into sutifinanzas_private.requisitions(id,source,folio,folio_year,folio_number,status,name,submitted_at) values('${SIM}','native','REQ-2099-999999',2099,999999,'submitted','Ensayo de publicación',now());
+ update sutifinanzas_private.requisitions set status='deleted',deleted_from='submitted' where id='${SIM}';
+ select public.sutifinanzas_sheet_snapshot('${SIM}')->>'state' deleted_state,public.sutifinanzas_sheet_snapshot('${SIM}')->>'folio' deleted_folio;
+ update sutifinanzas_private.requisitions set status='submitted',deleted_from=null where id='${SIM}';
+ select (select array_agg(reason order by id) from sutifinanzas_private.sheet_outbox where requisition_id='${SIM}') reasons,public.sutifinanzas_sheet_snapshot('${SIM}')->>'state' restored_state,
+  has_function_privilege('authenticated','sutifinanzas_private.queue_sheet_on_delete()','execute') authenticated_can_queue,has_function_privilege('anon','sutifinanzas_private.queue_sheet_on_delete()','execute') anon_can_queue,
+  has_function_privilege('authenticated','public.sutifinanzas_sheet_snapshot(uuid)','execute') authenticated_can_snapshot,
+  (select to_jsonb(s) from (select enabled,sheet_sync_enabled from sutifinanzas_private.settings where singleton) s) settings;`;
+function delExpect(rows){
+ const a=rows.find(x=>'sim_exists' in x),b=rows.find(x=>'deleted_state' in x),c=rows.find(x=>'reasons' in x);assert(a&&b&&c,'NO_CHECK_ROW');
+ assert.equal(a.sim_exists,0,'SYNTHETIC_ID_IN_USE');
+ assert.deepEqual({state:b.deleted_state,folio:b.deleted_folio,reasons:c.reasons,restored:c.restored_state!=='deleted'&&c.restored_state!==null,q:c.authenticated_can_queue,a:c.anon_can_queue,s:c.authenticated_can_snapshot},
+  {state:'deleted',folio:'REQ-2099-999999',reasons:['deleted','restored'],restored:true,q:false,a:false,s:false},'DELETE_CHECKS');
+ return {deletingQueuesDeleted:true,deletedSnapshotState:'deleted',recoveringQueuesRestored:true,browserCannotQueueOrRead:true,settingsDuringCheck:c.settings};
+}
+
 async function main(){
  const mode=process.argv[2];
  if(mode==='preflight'){
@@ -281,6 +316,80 @@ async function main(){
   assert.equal((await query(hintsState))[0].applied,false);
   proof(mode,{status:'PASS',r4Sha256:sha(raw(recovery(M4)))});return;
  }
- throw Error('MODE: preflight | rehearsal | db-apply | db-verify | grants | edge-deploy | edge-verify | db-recovery | tc-rehearsal | tc-apply | tc-verify | tc-recovery | hints-rehearsal | hints-apply | hints-verify | hints-recovery');
+ if(mode==='del-rehearsal'||mode==='del-verify'){
+  const st=(await query(delState))[0];
+  if(mode==='del-rehearsal')assert.deepEqual({fn:st.fn,trg:st.trg,recorded:st.recorded,snap:st.snap_md5},{fn:false,trg:0,recorded:0,snap:SNAP_BASE},'DELETE_ALREADY_APPLIED_OR_BASELINE_CHANGED');
+  else assert.deepEqual({fn:st.fn,trg:st.trg,recorded:st.recorded},{fn:true,trg:1,recorded:1},'DELETE_NOT_APPLIED');
+  const before=[(await query(fingerprint))[0],(await query(hintsFp))[0]];
+  const rows=await query(`begin;${mode==='del-rehearsal'?body(file(M5)):''}\n${delChecks}rollback;`,{write:true});
+  assert.deepEqual([(await query(fingerprint))[0],(await query(hintsFp))[0]],before,'EXISTING_ROWS_CHANGED');
+  assert.deepEqual((await query(delState))[0],st,'ROLLBACK_FAILED');
+  proof(mode,{status:'PASS',rolledBack:true,m5Sha256:sha(raw(file(M5))),r5Sha256:sha(raw(recovery(M5))),outboxRowsBefore:st.outbox,outboxRowsAfter:st.outbox,...delExpect(rows)});return;
+ }
+ if(mode==='del-apply'){
+  const st=(await query(delState))[0];assert.deepEqual({fn:st.fn,trg:st.trg,recorded:st.recorded,snap:st.snap_md5},{fn:false,trg:0,recorded:0,snap:SNAP_BASE},'DELETE_ALREADY_APPLIED_OR_BASELINE_CHANGED');
+  const rows=await query(`begin isolation level repeatable read;${fingerprint};${hintsFp};${body(file(M5))}\n${record(M5)}\n${fingerprint};${hintsFp};commit;`,{write:true});
+  const fp=rows.filter(r=>'cron_jobs' in r),mf=rows.filter(r=>'module_catalogs' in r);assert.equal(fp.length,2);assert.equal(mf.length,2);
+  assert.deepEqual(fp[1],fp[0],'EXISTING_ROWS_CHANGED');assert.deepEqual(mf[1],mf[0],'MODULE_ROWS_CHANGED');
+  const s2=(await query(delState))[0];assert.deepEqual({fn:s2.fn,trg:s2.trg,recorded:s2.recorded,outbox:s2.outbox},{fn:true,trg:1,recorded:1,outbox:st.outbox});assert.notEqual(s2.snap_md5,SNAP_BASE);
+  const check=await query(`begin;${delChecks}rollback;`,{write:true});
+  assert.deepEqual((await query(delState))[0],s2,'ROLLBACK_FAILED');
+  proof(mode,{status:'PASS',m5Sha256:sha(raw(file(M5))),existingRowsUnchanged:true,recorded:M5.version,snapshotMd5Before:SNAP_BASE,snapshotMd5After:s2.snap_md5,...delExpect(check)});return;
+ }
+ if(mode==='del-recovery'){
+  assert(process.argv.includes('--confirm-recovery'),'RECOVERY_NEEDS_--confirm-recovery');
+  await query(raw(recovery(M5)).toString('utf8'),{write:true});
+  const st=(await query(delState))[0];assert.deepEqual({fn:st.fn,trg:st.trg,snap:st.snap_md5},{fn:false,trg:0,snap:SNAP_BASE});
+  proof(mode,{status:'PASS',r5Sha256:sha(raw(recovery(M5)))});return;
+ }
+ if(mode==='edge-update'){
+  const before=await management('/functions/'+slug);assert(before.status===200&&before.json&&before.json.version,'FUNCTION_MISSING_OR_TOKEN_INVALID:'+before.status);
+  const form=new FormData();form.append('metadata',JSON.stringify({name:slug,slug,entrypoint_path:'index.ts',verify_jwt:false}));
+  for(const f of edgeFiles)form.append('file',new Blob([raw('supabase/functions/'+slug+'/'+f).toString('utf8').replace(/\r\n/g,'\n')],{type:'application/typescript'}),f);
+  const r=await management('/functions/deploy?slug='+slug,{method:'POST',body:form});
+  assert(r.status>=200&&r.status<300,'DEPLOY_HTTP_'+r.status);assert.equal(r.json.status,'ACTIVE');assert.equal(r.json.verify_jwt,false);assert(r.json.version>before.json.version,'VERSION_NOT_INCREASED');
+  proof(mode,{status:'PASS',edgeSha256:hashes().edgeSha256,previousVersion:before.json.version,version:r.json.version,verifyJwt:r.json.verify_jwt});return;
+ }
+ if(mode==='switch-on'||mode==='switch-off'){
+  const on=mode==='switch-on';if(!on)assert(process.argv.includes('--confirm-switch-off'),'SWITCH_OFF_NEEDS_--confirm-switch-off');
+  const p=tcPeople(),user=`(select u.id from auth.users u where lower(u.email)=lower(${lit(p.operator)}))`;
+  const settings=`select (select to_jsonb(s) from (select enabled,sheet_sync_enabled from sutifinanzas_private.settings where singleton) s) settings,
+   (select count(*) from sutifinanzas_private.events where category='admin' and action in('MODULE_ENABLED','MODULE_DISABLED','SHEET_SYNC_ENABLED','SHEET_SYNC_DISABLED'))::int switch_events,
+   (select count(*) from sutifinanzas_private.sheet_outbox where status in('pending','sending'))::int outbox_pending`;
+  const st=(await query(settings))[0];
+  assert.deepEqual(st.settings,{enabled:!on,sheet_sync_enabled:!on},on?'NOT_BOTH_OFF':'NOT_BOTH_ON');
+  if(on){
+   const d=(await query(delState))[0];assert.deepEqual({fn:d.fn,trg:d.trg,recorded:d.recorded},{fn:true,trg:1,recorded:1},'DELETE_MIGRATION_REQUIRED');
+   const secrets=await management('/secrets');assert(secrets.status===200&&Array.isArray(secrets.json),'SECRETS_HTTP_'+secrets.status);
+   assert(secrets.json.some(x=>x.name==='SUTIFINANZAS_GOOGLE_SERVICE_ACCOUNT_JSON'),'GOOGLE_SECRET_MISSING');
+   const fn=await management('/functions/'+slug);assert(fn.status===200&&fn.json.version>=2&&fn.json.status==='ACTIVE','EDGE_VERSION_2_REQUIRED');
+  }
+  const note=on?'Encendido por orden del propietario (2026-12-27)':'Apagado por recuperación (orden del propietario)';
+  const rows=await query(`begin isolation level repeatable read;${fingerprint};
+   select set_config('request.jwt.claims',jsonb_build_object('sub',${user},'role','authenticated','session_id','sf-release-switch')::text,true),set_config('request.jwt.claim.sub',${user}::text,true);
+   select public.sutifinanzas_admin_command('ADMIN_SET_ENABLED',jsonb_build_object('enabled',${on})) switch_result;
+   do $sfswitch$ begin
+    update sutifinanzas_private.settings set sheet_sync_enabled=${on},version=version+1,updated_at=now(),updated_by=auth.uid() where singleton and sheet_sync_enabled=${!on};
+    if not found then raise exception 'SHEET_SWITCH_NOT_CHANGED'; end if;
+    perform sutifinanzas_private.event(null,null,sutifinanzas_private.admin_member(),'${on?'SHEET_SYNC_ENABLED':'SHEET_SYNC_DISABLED'}','admin',
+     jsonb_build_object('sheet_sync_enabled',${!on}),jsonb_build_object('sheet_sync_enabled',${on}),${lit(note)});
+   end $sfswitch$;
+   select set_config('request.jwt.claims','',true),set_config('request.jwt.claim.sub','',true);
+   ${fingerprint};commit;`,{write:true});
+  const fp=rows.filter(r=>'cron_jobs' in r);assert.equal(fp.length,2);assert.deepEqual(fp[1],fp[0],'EXISTING_ROWS_CHANGED');
+  assert.deepEqual(rows.find(r=>'switch_result' in r).switch_result,{enabled:on});
+  const after=(await query(settings))[0];
+  assert.deepEqual(after.settings,{enabled:on,sheet_sync_enabled:on});assert.equal(after.switch_events,st.switch_events+2);
+  // As the switching person and as nobody: the card follows the module; a non-member still sees nothing.
+  const view=await query(`begin;select set_config('request.jwt.claims',jsonb_build_object('sub',${user},'role','authenticated','session_id','sf-release-check')::text,true),set_config('request.jwt.claim.sub',${user}::text,true);
+   select (public.sutifinanzas_command('HOME','{}')->'member') is not null and (public.sutifinanzas_command('HOME','{}')->'member')<>'null'::jsonb operator_card;
+   select set_config('request.jwt.claims','{"sub":"${NOBODY}","role":"authenticated"}',true),set_config('request.jwt.claim.sub','${NOBODY}',true);
+   select (public.sutifinanzas_command('HOME','{}')->'member')='null'::jsonb nobody_without_card;rollback;`,{write:true});
+  const card=view.find(r=>'operator_card' in r).operator_card,nobody=view.find(r=>'nobody_without_card' in r).nobody_without_card;
+  assert.equal(card,true,'OPERATOR_CARD');assert.equal(nobody,true,'NON_MEMBER_SEES_CARD');
+  proof(mode,{status:'PASS',settingsBefore:st.settings,settingsAfter:after.settings,eventsAdded:2,existingRowsUnchanged:true,outboxPending:after.outbox_pending,
+   managerCardVisible:card,nonMemberSeesNoCard:nobody,...(on?{googleSecretPresent:true,edgeVersionAtLeast:2}:{})});return;
+ }
+ throw Error('MODE: preflight | rehearsal | db-apply | db-verify | grants | edge-deploy | edge-verify | db-recovery | tc-rehearsal | tc-apply | tc-verify | tc-recovery | hints-rehearsal | hints-apply | hints-verify | hints-recovery | del-rehearsal | del-apply | del-verify | del-recovery | edge-update | switch-on | switch-off');
 }
 main().catch(x=>{console.error(x.message);process.exitCode=1;});

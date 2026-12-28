@@ -161,7 +161,7 @@
   "edge-verify": {
     "status": "PASS",
     "refusalWithoutSession": 401,
-    "at": "2026-12-28T00:48:47.065Z"
+    "at": "2026-12-28T04:44:07.929Z"
   },
   "edge-verify-extra": {
     "status": "PASS",
@@ -282,5 +282,86 @@
     "browserCannotReadOrLoadHistory": true,
     "moduleStillOff": true,
     "at": "2026-12-28T02:17:16.579Z"
+  },
+  "del-rehearsal": {
+    "status": "PASS",
+    "rolledBack": true,
+    "m5Sha256": "a8aa3b61f536039bf31b25409900f9cf5df5eb34a74dc8fa84c64c2db285ccb8",
+    "r5Sha256": "0a0708cdb0fe1141d9a6d9f6693bd79f8b17d3463eda261cc70caa0b74428ef7",
+    "outboxRowsBefore": 0,
+    "outboxRowsAfter": 0,
+    "deletingQueuesDeleted": true,
+    "deletedSnapshotState": "deleted",
+    "recoveringQueuesRestored": true,
+    "browserCannotQueueOrRead": true,
+    "settingsDuringCheck": {
+      "enabled": false,
+      "sheet_sync_enabled": false
+    },
+    "at": "2026-12-28T04:43:12.087Z"
+  },
+  "del-apply": {
+    "status": "PASS",
+    "m5Sha256": "a8aa3b61f536039bf31b25409900f9cf5df5eb34a74dc8fa84c64c2db285ccb8",
+    "existingRowsUnchanged": true,
+    "recorded": "20261227000500",
+    "snapshotMd5Before": "de296d44936d2cb1cf2c0db761c0ad00",
+    "snapshotMd5After": "a126bba9677ccdbecb2e978c930630f8",
+    "deletingQueuesDeleted": true,
+    "deletedSnapshotState": "deleted",
+    "recoveringQueuesRestored": true,
+    "browserCannotQueueOrRead": true,
+    "settingsDuringCheck": {
+      "enabled": false,
+      "sheet_sync_enabled": false
+    },
+    "at": "2026-12-28T04:43:29.354Z"
+  },
+  "del-verify": {
+    "status": "PASS",
+    "rolledBack": true,
+    "m5Sha256": "a8aa3b61f536039bf31b25409900f9cf5df5eb34a74dc8fa84c64c2db285ccb8",
+    "r5Sha256": "0a0708cdb0fe1141d9a6d9f6693bd79f8b17d3463eda261cc70caa0b74428ef7",
+    "outboxRowsBefore": 0,
+    "outboxRowsAfter": 0,
+    "deletingQueuesDeleted": true,
+    "deletedSnapshotState": "deleted",
+    "recoveringQueuesRestored": true,
+    "browserCannotQueueOrRead": true,
+    "settingsDuringCheck": {
+      "enabled": false,
+      "sheet_sync_enabled": false
+    },
+    "at": "2026-12-28T04:43:36.016Z"
+  },
+  "edge-update": {
+    "status": "PASS",
+    "edgeSha256": {
+      "index.ts": "660e2d0fbafd609b8610790dcd344b28f9a55e837e8049f8559fe2b64cc0e082",
+      "sheet.mjs": "b2d694b7af2cb984a4d23c8ef1427c90d5a1380f14ceb886d0164072ade0329d"
+    },
+    "previousVersion": 1,
+    "version": 2,
+    "verifyJwt": false,
+    "at": "2026-12-28T04:44:06.219Z"
+  },
+  "switch-on": {
+    "status": "PASS",
+    "settingsBefore": {
+      "enabled": false,
+      "sheet_sync_enabled": false
+    },
+    "settingsAfter": {
+      "enabled": true,
+      "sheet_sync_enabled": true
+    },
+    "eventsAdded": 2,
+    "existingRowsUnchanged": true,
+    "outboxPending": 0,
+    "managerCardVisible": true,
+    "nonMemberSeesNoCard": true,
+    "googleSecretPresent": true,
+    "edgeVersionAtLeast": 2,
+    "at": "2026-12-28T04:45:38.746Z"
   }
 }

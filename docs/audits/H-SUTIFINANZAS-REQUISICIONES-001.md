@@ -326,7 +326,8 @@ prueba que no se copian al libro.
   mismas reglas que el de encendido; cada cambio queda en el historial (`HOME_CARD_SHOWN` /
   `HOME_CARD_HIDDEN`, con la cuenta real).
 - Oculta: la tarjeta de Inicio sólo aparece a quien administra SUTIFINANZAS y, cuando alguien con
-  «administrar» usa Tomar control, a la persona atendida. Nada más cambia: requisiciones, folios, permisos,
+  «administrar» usa Tomar control, a la persona atendida (cambiado por la octava orden: ahora Tomar control
+  muestra lo mismo que ve la persona atendida). Nada más cambia: requisiciones, folios, permisos,
   avisos, enlaces y copia al libro siguen igual.
 - Quedó **encendido** al aplicar (todo se ve como antes). Si el navegador no puede leer el interruptor, la
   tarjeta se muestra como siempre.
@@ -341,6 +342,31 @@ autoriza ni quien no es del módulo). QA visual local (PGlite + Chrome, personas
 y celular, tarjeta oculta para solicitante y autorizador, visible para quien administra.
 Vuelta atrás: apagar/encender en Permisos; o `home-recovery --confirm-recovery` (quita sólo lo creado; la
 tarjeta vuelve a mostrarse).
+
+## Tomar control ve lo mismo que la persona atendida (octava orden, 2026-12-28) — APLICADO
+
+Qué pasó: el propietario apagó «Mostrar en Inicio» y siguió viendo la tarjeta. Diagnóstico de solo lectura:
+26 de las 28 personas dadas de alta ya no la veían; la veían las 2 que administran y, por una excepción no
+pedida, quien administra al atender a cualquier persona con Tomar control. Orden del propietario: «Opción B»
+(ver exactamente lo que ve la persona atendida).
+
+- `public.sutifinanzas_home_card()` decide con la identidad efectiva y nada más: apagado, la ve quien
+  administra; con Tomar control, la persona atendida decide (si administra la ve, si no, no). Encendido, nada
+  cambia. El interruptor, quién lo cambia, su valor, el historial, requisiciones, avisos, enlaces y copia al
+  libro siguen igual.
+- Admin › Permisos, texto con la tarjeta oculta: «Sólo la ve quien administra SUTIFINANZAS; con Tomar control
+  ves lo mismo que la persona atendida.»
+- Migración `20261228000200_sutifinanzas_inicio_tal_cual`: sólo reemplaza esa función (protegida por la
+  huella exacta de la versión de `20261228000100`; mismos permisos de ejecución). Versión v2026122802.
+
+Evidencia (`release.json`): prueba de base 36/36 (PGlite); `tal-rehearsal` PASS (revertido),
+`tal-apply` PASS (ninguna fila existente ni del módulo cambió; interruptor y permisos iguales; registrada),
+`tal-verify` PASS (revertido: apagado, quien administra atendiendo a quien autoriza no la ve y atendiendo a
+quien da seguimiento sí; encendido la ve). QA visual local (PGlite + Chrome, personas sintéticas): Inicio
+vacío al atender al autorizador y a un solicitante, tarjeta de seguimiento al atender a quien administra,
+texto nuevo en PC y celular.
+Vuelta atrás: `tal-recovery --confirm-recovery` (devuelve la definición exacta anterior; el interruptor no
+se toca).
 
 ## Pendiente (requiere autorización del propietario)
 

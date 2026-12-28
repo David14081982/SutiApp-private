@@ -8838,7 +8838,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       style: {
         marginTop: 8
       }
-    }, shown ? 'La tarjeta aparece en Inicio a las personas dadas de alta.' : 'La tarjeta no aparece en Inicio. Sólo la ve quien administra SUTIFINANZAS y, con Tomar control, la persona atendida. Las requisiciones siguen funcionando igual.'))), /*#__PURE__*/React.createElement("div", {
+    }, shown ? 'La tarjeta aparece en Inicio a las personas dadas de alta.' : 'La tarjeta no aparece en Inicio. Sólo la ve quien administra SUTIFINANZAS; con Tomar control ves lo mismo que la persona atendida. Las requisiciones siguen funcionando igual.'))), /*#__PURE__*/React.createElement("div", {
       className: "sfa-grid"
     }, PERMS.map(([k, label, hint]) => {
       const holders = members.filter(m => (m.permissions || []).includes(k));

@@ -17,7 +17,8 @@ Admin › SUTIFINANZAS › Secretarías / Claves presupuestales. Las hojas «Cla
 Presupuestales» fueron sólo la semilla y desde ahí reciben copia (ubicada por clave y nombre). Cada
 requisición guarda la clave y el nombre con que se capturó; eso es lo que leen sus informes.
 Si la tarjeta se muestra en Inicio: `sutifinanzas_private.home_card` (una fila), cambiada sólo en Admin ›
-SUTIFINANZAS › Permisos («Mostrar en Inicio»).
+SUTIFINANZAS › Permisos («Mostrar en Inicio»); quién la ve lo decide `public.sutifinanzas_home_card()` con la
+identidad efectiva (con Tomar control, la persona atendida).
 
 ## Eliminar de Ahorro — H-SAVINGS-SAVER-REMOVAL-001
 

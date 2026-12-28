@@ -20,6 +20,8 @@ const deleteMigration=read('supabase/migrations/20261227000500_sutifinanzas_borr
 const deleteRecovery=read('supabase/recovery/20261227000500_sutifinanzas_borrado_en_libro.sql');
 const homeMigration=read('supabase/migrations/20261228000100_sutifinanzas_mostrar_en_inicio.sql');
 const homeRecovery=read('supabase/recovery/20261228000100_sutifinanzas_mostrar_en_inicio.sql');
+const homeTalCual=read('supabase/migrations/20261228000200_sutifinanzas_inicio_tal_cual.sql');
+const homeTalCualRecovery=read('supabase/recovery/20261228000200_sutifinanzas_inicio_tal_cual.sql');
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const SIG='data:image/png;base64,'+'iVBORw0KGgo'.repeat(20);
@@ -458,6 +460,12 @@ async function main(){
   });
   const card=()=>val('select public.sutifinanzas_home_card() v');
   const setCard=s=>val('select public.sutifinanzas_set_home_card($1) v',[s]);
+  const endTC=()=>sys(`update impersonation_sessions set ended_at=now() where ended_at is null`);
+  const attend=async n=>{await endTC();await sys(`insert into impersonation_sessions(actor_real_auth_user_id,usuario_contexto_affiliate_id,reason,expires_at,actor_auth_session_id) values('${uid(1)}','${uid(n)}','Prueba aislada',now()+interval '15 minutes','isolated-session')`);await as(1);};
+  const HOME_SRC_0100='7b74f5a4826c190302b9e9cffe856e01';
+  const homeSrc=async()=>(await sys(`select md5(prosrc) v from pg_proc where oid='public.sutifinanzas_home_card()'::regprocedure`))[0].v;
+  const homeMeta=async()=>(await sys(`select proacl::text a,prosecdef s,provolatile p,proconfig::text c from pg_proc where oid='public.sutifinanzas_home_card()'::regprocedure`))[0];
+  const setterDef=async()=>(await sys(`select md5(pg_get_functiondef('public.sutifinanzas_set_home_card(boolean)'::regprocedure)) v`))[0].v;
   await check('home card migration: only new objects (one-row table with forced RLS, two entry points for signed-in people); browser roles cannot read the table; a second run is refused',async()=>{
    await db.exec('reset role');await db.exec(homeMigration);
    assert.match((await execFails(homeMigration)).message,/SF_HOME_CARD_ALREADY_APPLIED/);
@@ -490,11 +498,41 @@ async function main(){
    const ev=await sys(`select action,before_data b,after_data a,actor_auth_user_id u from sutifinanzas_private.events where action like 'HOME_CARD_%' order by created_at`);
    assert.deepEqual(ev.map(e=>[e.action,e.b.shown,e.a.shown,e.u]),[['HOME_CARD_HIDDEN',true,false,uid(1)],['HOME_CARD_SHOWN',false,true,uid(2)]]);
   });
+  await check('home card tal cual migration: replaces only the card reader created by 20261228000100 (same grants, security and settings; the switch setter untouched); a second run is refused',async()=>{
+   assert.equal(await homeSrc(),HOME_SRC_0100);
+   const meta=await homeMeta(),setter=await setterDef(),row=await sys('select shown,version from sutifinanzas_private.home_card');
+   await db.exec('reset role');await db.exec(homeTalCual);
+   assert.match((await execFails(homeTalCual)).message,/SF_HOME_CARD_TAL_CUAL_ALREADY_APPLIED/);
+   assert.notEqual(await homeSrc(),HOME_SRC_0100);
+   assert.deepEqual(await homeMeta(),meta);assert.equal(await setterDef(),setter);
+   assert.deepEqual(await sys('select shown,version from sutifinanzas_private.home_card'),row);
+  });
+  await check('home card tal cual: off, Tomar control shows exactly what the attended person sees (a manager attended sees it, anyone else does not); the module still acts as the attended person; on, everyone in the module sees it',async()=>{
+   await as(1);assert.deepEqual(await setCard(false),{shown:false});
+   for(const [n,v] of [[1,true],[2,true],[3,false],[4,false],[5,false],[6,false]]){await as(n);assert.deepEqual(await card(),{shown:false,visible:v});}
+   for(const [n,v] of [[2,true],[3,false],[4,false],[5,false]]){await attend(n);assert.deepEqual(await card(),{shown:false,visible:v});}
+   await attend(3);assert.equal((await cmd('HOME')).member.name,'Persona Tres');
+   await denied(()=>setCard(true),/SF_ADMIN_DENIED/);
+   await endTC();
+   await as(1);assert.deepEqual(await setCard(true),{shown:true});
+   for(const n of [3,4]){await attend(n);assert.deepEqual(await card(),{shown:true,visible:true});}
+   await endTC();
+  });
+  await check('home card tal cual recovery: restores the exact previous definition (off, a manager attending someone sees the card again); the switch and its history are kept',async()=>{
+   await as(1);await setCard(false);
+   const events=(await sys(`select count(*)::int v from sutifinanzas_private.events where action like 'HOME_CARD_%'`))[0].v;
+   await db.exec('reset role');await db.exec(homeTalCualRecovery);
+   assert.equal(await homeSrc(),HOME_SRC_0100);
+   assert.deepEqual(await sys('select shown from sutifinanzas_private.home_card'),[{shown:false}]);
+   assert.equal((await sys(`select count(*)::int v from sutifinanzas_private.events where action like 'HOME_CARD_%'`))[0].v,events);
+   await attend(3);assert.deepEqual(await card(),{shown:false,visible:true});await endTC();
+   await as(3);assert.deepEqual(await card(),{shown:false,visible:false});
+  });
   await check('home card recovery: removes only what it created; the module keeps working; history keeps the switch events',async()=>{
    await as(1);await setCard(false);
    await db.exec('reset role');await db.exec(homeRecovery);
    assert.deepEqual(await sys(`select to_regclass('sutifinanzas_private.home_card') is null t,to_regprocedure('public.sutifinanzas_home_card()') is null h,
-    to_regprocedure('public.sutifinanzas_set_home_card(boolean)') is null s,(select count(*)::int from sutifinanzas_private.events where action like 'HOME_CARD_%') e`),[{t:true,h:true,s:true,e:3}]);
+    to_regprocedure('public.sutifinanzas_set_home_card(boolean)') is null s,(select count(*)::int from sutifinanzas_private.events where action like 'HOME_CARD_%') e`),[{t:true,h:true,s:true,e:6}]);
    await as(4);assert.equal((await cmd('HOME')).member.name,'Persona Cuatro');
   });
   await check('workbook delete recovery: removes the trigger and its function and restores the exact previous snapshot; queued notices and requisitions are kept',async()=>{

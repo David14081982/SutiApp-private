@@ -22,7 +22,10 @@ correo de su cuenta de SutiApp (`requesters-rehearsal`/`requesters-apply` PASS: 
 1 sin cambio; miembros 3 → 28; permisos sin cambio). Séptima orden (2026-12-28): interruptor «Mostrar en
 Inicio» en Admin › SUTIFINANZAS › Permisos (oculta la tarjeta salvo para quien administra y Tomar control
 con «administrar»); migración 20261228000100 aplicada (ensayo revertido, aplicación y verificación PASS;
-prueba de base 33/33); queda encendido; frontend v2026122801.
+prueba de base 33/33); queda encendido; frontend v2026122801. Octava orden («Opción B»): con el interruptor
+apagado, Tomar control muestra lo mismo que ve la persona atendida; migración 20261228000200 aplicada
+(`tal-rehearsal`/`tal-apply`/`tal-verify` PASS; prueba de base 36/36); el interruptor conserva su valor
+(apagado por el propietario); texto de Permisos ajustado; frontend v2026122802.
 
 - Migraciones `20261227000100_sutifinanzas_requisiciones` y `20261227000200_sutifinanzas_admin_screens`
   con su recuperación; función `sutifinanzas-requisiciones`.

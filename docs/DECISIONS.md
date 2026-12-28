@@ -47,6 +47,9 @@ Séptima orden (2026-12-28): interruptor **«Mostrar en Inicio»** en Admin › 
 probar sin que todos vean la tarjeta. Oculta, la tarjeta sólo aparece a quien administra SUTIFINANZAS y, con
 Tomar control de alguien con «administrar», a la persona atendida; las requisiciones siguen funcionando
 igual. Lo cambia sólo «administrar». Migración `20261228000100`; versión v2026122801.
+Octava orden (2026-12-28, «Opción B»): con el interruptor apagado, **Tomar control muestra exactamente lo que
+ve la persona atendida** (si ella administra, ve la tarjeta; si no, no). Se quitó la excepción que la mostraba
+a quien administra al atender a cualquiera. Migración `20261228000200`; versión v2026122802.
 [Auditoría](audits/H-SUTIFINANZAS-REQUISICIONES-001.md).
 
 ## H-FINANCE-SERVICE-SUSPENSION-002 — Copos de nieve en el aviso de Finanzas, 2026-12-17 (ADR-132)

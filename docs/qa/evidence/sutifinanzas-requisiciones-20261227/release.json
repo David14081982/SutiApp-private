@@ -442,5 +442,49 @@
     "temporarySessionPersisted": false,
     "switchAfter": "on",
     "at": "2026-12-28T14:33:27.295Z"
+  },
+  "tal-rehearsal": {
+    "status": "PASS",
+    "rolledBack": true,
+    "m7Sha256": "2f25d6dde3c4cfb8dc73cb73efbec7fbcbc55078c3d4ebd5b8c40b53b3cc2b56",
+    "r7Sha256": "5020445b0281a93cfabad4dcfb3b303ccac105d88e9ad221f59ea661f809e3c2",
+    "offManagerSees": true,
+    "offAuthorizerHidden": true,
+    "offNonMemberHidden": true,
+    "offAttendingAuthorizerHidden": true,
+    "offAttendingManagerSees": true,
+    "onAttendingAuthorizerSees": true,
+    "moduleStillActsAsAttended": true,
+    "anonCannotRead": true,
+    "temporarySessionPersisted": false,
+    "switchKept": "off",
+    "at": "2026-12-28T17:01:10.244Z"
+  },
+  "tal-apply": {
+    "status": "PASS",
+    "m7Sha256": "2f25d6dde3c4cfb8dc73cb73efbec7fbcbc55078c3d4ebd5b8c40b53b3cc2b56",
+    "existingRowsUnchanged": true,
+    "moduleRowsUnchanged": true,
+    "switchAndGrantsUnchanged": true,
+    "recorded": "20261228000200",
+    "switchKept": "off",
+    "at": "2026-12-28T17:01:28.671Z"
+  },
+  "tal-verify": {
+    "status": "PASS",
+    "rolledBack": true,
+    "m7Sha256": "2f25d6dde3c4cfb8dc73cb73efbec7fbcbc55078c3d4ebd5b8c40b53b3cc2b56",
+    "r7Sha256": "5020445b0281a93cfabad4dcfb3b303ccac105d88e9ad221f59ea661f809e3c2",
+    "offManagerSees": true,
+    "offAuthorizerHidden": true,
+    "offNonMemberHidden": true,
+    "offAttendingAuthorizerHidden": true,
+    "offAttendingManagerSees": true,
+    "onAttendingAuthorizerSees": true,
+    "moduleStillActsAsAttended": true,
+    "anonCannotRead": true,
+    "temporarySessionPersisted": false,
+    "switchKept": "off",
+    "at": "2026-12-28T17:01:33.064Z"
   }
 }

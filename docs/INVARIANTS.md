@@ -643,3 +643,6 @@ Classify the obligation program before resolving a loan fund. Never blanket-igno
 - **INV-264:** una requisición guarda la clave y el nombre de la secretaría y de la clave presupuestal
   con que se capturó; editar o eliminar una entrada de las listas no cambia requisiciones enviadas.
   Las repeticiones no se bloquean: se señalan para corrección manual.
+- **INV-265:** con una sesión válida de Tomar control, SUTIFINANZAS actúa como la persona atendida
+  (identidad efectiva de SutiApp); el Admin muestra sólo lo que operador y persona atendida pueden ver;
+  cada evento conserva la persona atendida y la cuenta real. Sin Tomar control, cada quien es él mismo.

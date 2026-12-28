@@ -25,6 +25,12 @@ estas acciones. Una clave, nombre, correo o permiso repetido no se bloquea: se g
 nota visible para que el administrador lo corrija a mano. El libro se actualiza con cada alta, cambio
 o baja hecha desde SutiApp (las dos hojas de listas se ubican por clave y nombre). Las columnas de
 cálculo de esas hojas quedan para las pruebas manuales del propietario.
+
+Tercera orden (2026-12-27): con **Tomar control** el módulo se comporta tal cual para la persona atendida
+(ver, capturar, firmar y autorizar como ella; en el Admin, lo que ambos pueden ver, con los permisos de
+SUTIFINANZAS de la persona atendida), para que el propietario pruebe con las cuentas de otros. El
+historial conserva la cuenta real; con el módulo apagado, quien opera con «administrar» también puede
+probar. Migración `20261227000300`.
 [Auditoría](audits/H-SUTIFINANZAS-REQUISICIONES-001.md).
 
 ## H-FINANCE-SERVICE-SUSPENSION-002 — Copos de nieve en el aviso de Finanzas, 2026-12-17 (ADR-132)

@@ -1,11 +1,16 @@
 # Bitácora de agentes
 
-## H-SUTIFINANZAS-REQUISICIONES-001 — 2026-12-27 — MIGRACIONES APLICADAS, MÓDULO APAGADO, FUNCIÓN PENDIENTE
+## H-SUTIFINANZAS-REQUISICIONES-001 — 2026-12-27 — PUBLISHED (módulo apagado)
 
 Requisiciones de SUTIFINANZAS en SutiApp (ADR-133), rama `sutifinanzas`. Orden del propietario: «sí,
 aplica las migraciones y publica». Migraciones aplicadas y registradas (rehearsal revertido PASS, ninguna
 fila existente cambió), alta inicial de permisos (3 personas, 13 permisos) y foto de pantallas
-refrescada. La función no se desplegó: la credencial de la API de Supabase está vencida.
+refrescada. La función no se desplegó: la credencial de la API de Supabase está vencida. Commit f48f346
+en main; Pages run 52194648288 PASS; sutiapp.com sirve v2026122701 con el bundle idéntico al commit
+(SHA-256 9d42c914…); regresión de imágenes en vivo PASS. Con la credencial nueva del propietario, función
+`sutifinanzas-requisiciones` desplegada (v1, verify_jwt false) y verificada. Tercera orden: Tomar control
+actúa tal cual como la persona atendida (migración 20261227000300 aplicada; ensayo revertido, aplicación y
+verificación PASS; prueba de base 24/24); sin cambio de frontend.
 
 - Migraciones `20261227000100_sutifinanzas_requisiciones` y `20261227000200_sutifinanzas_admin_screens`
   con su recuperación; función `sutifinanzas-requisiciones`.

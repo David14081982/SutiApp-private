@@ -12,6 +12,8 @@ const moduleMigration=read('supabase/migrations/20261227000100_sutifinanzas_requ
 const moduleRecovery=read('supabase/recovery/20261227000100_sutifinanzas_requisiciones.sql');
 const screenMigration=read('supabase/migrations/20261227000200_sutifinanzas_admin_screens.sql');
 const screenRecovery=read('supabase/recovery/20261227000200_sutifinanzas_admin_screens.sql');
+const takeControlMigration=read('supabase/migrations/20261227000300_sutifinanzas_tomar_control.sql');
+const takeControlRecovery=read('supabase/recovery/20261227000300_sutifinanzas_tomar_control.sql');
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const SIG='data:image/png;base64,'+'iVBORw0KGgo'.repeat(20);
@@ -298,14 +300,6 @@ async function main(){
    const ops=(await sys("select payload from sutifinanzas_private.sheet_outbox where kind='catalog' order by id")).map(r=>r.payload.list+':'+r.payload.op+':'+(r.payload.after||r.payload.before).clave);
    assert.deepEqual(ops,['secretariats:add:32','secretariats:add:12','budget_items:add:39','secretariats:edit:4','budget_items:delete:18','secretariats:delete:4']);
   });
-  await check('support session (tomar control) blocks the module; history and signatures are immutable',async()=>{
-   await sys(`insert into impersonation_sessions(actor_real_auth_user_id,usuario_contexto_affiliate_id,reason,expires_at,actor_auth_session_id) values('${uid(1)}','${uid(4)}','Prueba aislada',now()+interval '15 minutes','isolated-session')`);
-   await sys(`insert into admin_role_permissions select id,'affiliates.impersonate' from admin_roles where code='principal_admin' on conflict do nothing`);
-   await as(1);assert.equal((await cmd('HOME')).member,null);await denied(()=>admin('ADMIN_STATE'),/SF_ADMIN_DENIED/);
-   await sys(`update impersonation_sessions set ended_at=now()`);
-   await denied(()=>sys(`update sutifinanzas_private.events set note='x'`),/SF_HISTORY_IMMUTABLE/);
-   await denied(()=>sys(`delete from sutifinanzas_private.signatures`),/SF_HISTORY_IMMUTABLE/);
-  });
   await check('push worker: service role claims leased jobs with the sutifinanzas kind, receipts finish them, removed members are suppressed',async()=>{
    await as(1);await sys(`set role service_role`);
    const jobs=(await q('select * from public.claim_sutifinanzas_push_batch()')).map(r=>Object.values(r)[0]);
@@ -339,6 +333,47 @@ async function main(){
    assert.deepEqual(jobs.map(j=>j.kind+':'+(j.payload&&j.payload.after.clave)),['catalog:12']);
    assert.equal((await sys('select has_function_privilege(\'authenticated\',\'public.finish_sutifinanzas_sheet_job(bigint,uuid,boolean,text)\',\'EXECUTE\') v'))[0].v,false);
    await sys('update sutifinanzas_private.settings set sheet_sync_enabled=false');
+  });
+  const tcBefore=(await sys(`select md5(pg_get_functiondef('sutifinanzas_private.me()'::regprocedure)) me,md5(pg_get_functiondef('sutifinanzas_private.admin_screen(text)'::regprocedure)) screen,md5(pg_get_functiondef('sutifinanzas_private.admin_member()'::regprocedure)) member`))[0];
+  const execFails=async sql=>{let error;try{await db.exec('reset role');await db.exec(sql);}catch(e){error=e;}try{await db.exec('rollback');}catch(_){}return error;};
+  await check('take-control migration: guarded by the exact installed definitions; adds only real_member, not executable by browser roles',async()=>{
+   assert.deepEqual(tcBefore,{me:'f7dacb2b623a6102f8b3fee5fae0ddf7',screen:'c6390e3dfeea3f76b4c665b15f59cfb3',member:'3110f9742600351b23f7dfd8682d0df6'});
+   await db.exec('reset role');await db.exec(takeControlMigration);
+   assert.equal((await sys("select has_function_privilege('authenticated','sutifinanzas_private.real_member()','EXECUTE') v"))[0].v,false);
+   assert.match((await execFails(takeControlMigration)).message,/SF_TAKE_CONTROL_BASELINE_CHANGED/);
+  });
+  await check('tomar control: the operator acts as the attended person (card, capture, signature, authorization); Admin shows only what both can see and acts with the attended permissions; history keeps the real operator; with the module off a manager operator can still test; history and signatures are immutable',async()=>{
+   await sys(`insert into admin_role_permissions select id,'affiliates.impersonate' from admin_roles where code='principal_admin' on conflict do nothing`);
+   const stop=()=>sys(`update impersonation_sessions set ended_at=now() where ended_at is null`);
+   const control=async n=>{await stop();await sys(`insert into impersonation_sessions(actor_real_auth_user_id,usuario_contexto_affiliate_id,reason,expires_at,actor_auth_session_id) values('${uid(1)}','${uid(n)}','Prueba aislada',now()+interval '15 minutes','isolated-session')`);await as(1);};
+   const m4=(await sys(`select id from sutifinanzas_private.members where affiliate_id='${uid(4)}'`))[0].id;
+   await control(4);assert.equal((await cmd('HOME')).member.name,'Persona Cuatro');
+   let d=await cmd('SAVE_DRAFT',{name:'Prueba con tomar control',needed_on:'2099-02-01',budget_item_id:35,locality:'Hermosillo',justification:'Prueba',beneficiaries:'3'});
+   d=await cmd('SAVE_CONCEPT',{requisition_id:d.id,description:'Engrapadora',quantity:'1',unit:'Pieza',unit_price:'100',vat_rate:'0'});
+   assert.match((await cmd('SUBMIT',{id:d.id,signature:'saved'})).folio,/^REQ-\d{4}-\d+$/);
+   await denied(()=>admin('ADMIN_STATE'),/SF_ADMIN_DENIED/);
+   await control(3);assert.equal((await cmd('GET',{id:d.id})).can.decide,true);
+   await cmd('DECIDE_REQUISITION',{id:d.id,decision:'approve',signature:'saved'});
+   const ev=await sys(`select action,actor_member_id,actor_auth_user_id from sutifinanzas_private.events where requisition_id='${d.id}' and action in('SUBMITTED','CONCEPT_APPROVED') order by created_at`);
+   assert.deepEqual(ev.map(e=>[e.action,e.actor_member_id,e.actor_auth_user_id]),[['SUBMITTED',m4,uid(1)],['CONCEPT_APPROVED',uid(203),uid(1)]]);
+   await denied(()=>admin('ADMIN_STATE'),/SF_ADMIN_DENIED/);
+   await sys(`delete from sutifinanzas_private.grants where member_id='${uid(202)}' and permission='manage'`);
+   await control(2);assert.equal((await admin('ADMIN_STATE')).can_manage,false);
+   await denied(()=>admin('ADMIN_SAVE_SECRETARIAT',{clave:77,name:'Prueba'}),/SF_MANAGE_DENIED/);
+   await sys(`insert into sutifinanzas_private.grants(member_id,permission) values('${uid(202)}','manage')`);
+   await as(1);assert.equal((await admin('ADMIN_STATE')).can_manage,true);
+   await sys('update sutifinanzas_private.settings set enabled=false');
+   await control(3);assert.equal((await cmd('HOME')).member.name,'Persona Tres');
+   await stop();await as(3);assert.equal((await cmd('HOME')).member,null);
+   await as(1);assert.equal((await cmd('HOME')).member.name,'Persona Uno');
+   await sys('update sutifinanzas_private.settings set enabled=true');
+   await denied(()=>sys(`update sutifinanzas_private.events set note='x'`),/SF_HISTORY_IMMUTABLE/);
+   await denied(()=>sys(`delete from sutifinanzas_private.signatures`),/SF_HISTORY_IMMUTABLE/);
+  });
+  await check('take-control recovery restores the exact previous definitions and removes real_member',async()=>{
+   await db.exec('reset role');await db.exec(takeControlRecovery);
+   assert.deepEqual((await sys(`select md5(pg_get_functiondef('sutifinanzas_private.me()'::regprocedure)) me,md5(pg_get_functiondef('sutifinanzas_private.admin_screen(text)'::regprocedure)) screen,md5(pg_get_functiondef('sutifinanzas_private.admin_member()'::regprocedure)) member`))[0],tcBefore);
+   assert.equal((await sys("select to_regprocedure('sutifinanzas_private.real_member()') is null v"))[0].v,true);
   });
   await check('module recovery: switches off, revokes entry points and keeps every row',async()=>{
    const counts=await sys("select (select count(*) from sutifinanzas_private.requisitions)::int r,(select count(*) from sutifinanzas_private.events)::int e");

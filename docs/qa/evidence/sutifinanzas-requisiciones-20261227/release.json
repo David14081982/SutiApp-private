@@ -127,5 +127,102 @@
       "non-admin admin state"
     ],
     "at": "2026-12-28T00:02:24.467Z"
+  },
+  "publish": {
+    "status": "PASS",
+    "commit": "f48f346",
+    "pagesRun": 52194648288,
+    "servedVersion": "2026122701",
+    "servedBundleSha256": "9d42c91477b9f1efeea0e503d9679dcfd1643805762a12a472dbf3ba778149d7",
+    "bundleEqualsCommit": true,
+    "liveImageRegression": {
+      "status": "PASS",
+      "browserErrors": 0,
+      "productionDataMutations": 0,
+      "cache": "sutiapp-v2026122701"
+    },
+    "edgeFunction": "DEPLOYED_V1_AFTER_NEW_ACCESS_TOKEN",
+    "at": "2026-12-28T00:30:38.009Z"
+  },
+  "edge-deploy": {
+    "status": "PASS",
+    "m1Sha256": "5fd77e824026f19a4572cd14b00f8b01c3d812e9edc86e85f1f7269b9c11f89f",
+    "m2Sha256": "0fe3e79a6b61ae2830b7d300bbf9b5dcc3d3d8b1e42c93ca2ef6bcc1bc21ee47",
+    "r1Sha256": "dd6a613764c81f7b9e3ccffdbf25254ee3ffb7fde39dc9bb7485ba229e8109bb",
+    "r2Sha256": "91426416d49dc7b19e4941bedef342aa8b9be875f3b7071254ce4349625c5686",
+    "edgeSha256": {
+      "index.ts": "660e2d0fbafd609b8610790dcd344b28f9a55e837e8049f8559fe2b64cc0e082",
+      "sheet.mjs": "0ed34ec74ee33a584ecc999dc279328b7eddbb118d6dea2eae73a1fb1fb361dd"
+    },
+    "version": 1,
+    "verifyJwt": false,
+    "at": "2026-12-28T00:48:35.165Z"
+  },
+  "edge-verify": {
+    "status": "PASS",
+    "refusalWithoutSession": 401,
+    "at": "2026-12-28T00:48:47.065Z"
+  },
+  "edge-verify-extra": {
+    "status": "PASS",
+    "corsAllowedOrigin": 204,
+    "corsOtherOrigin": 403,
+    "workerWrongKey": 401,
+    "fakeSession": 401,
+    "endToEndWithTestAccount": "SF_NOT_FOUND for a nonexistent requisition (no write)",
+    "at": "2026-12-28T00:50:01.641Z"
+  },
+  "tc-rehearsal": {
+    "status": "PASS",
+    "rolledBack": true,
+    "m3Sha256": "15fcc4f868609dd3216f962d50e4ecbeab52d75e3b9798088dcf7f9514e56065",
+    "r3Sha256": "839956323ccaf8378195d7370e5af90824072933202b862464b04bedf405f83c",
+    "attendedManager": {
+      "seesTheirCard": true,
+      "adminAsThem": true,
+      "adminScreens": 5
+    },
+    "attendedAuthorizer": {
+      "seesTheirCard": true,
+      "adminAsThem": true,
+      "adminScreens": 0
+    },
+    "operatorWithoutSession": {
+      "ownCard": true,
+      "adminScreens": 5
+    },
+    "moduleStillOff": true,
+    "temporarySessionPersisted": false,
+    "at": "2026-12-28T01:14:53.686Z"
+  },
+  "tc-apply": {
+    "status": "PASS",
+    "m3Sha256": "15fcc4f868609dd3216f962d50e4ecbeab52d75e3b9798088dcf7f9514e56065",
+    "existingRowsUnchanged": true,
+    "recorded": "20261227000300",
+    "at": "2026-12-28T01:15:12.468Z"
+  },
+  "tc-verify": {
+    "status": "PASS",
+    "rolledBack": true,
+    "m3Sha256": "15fcc4f868609dd3216f962d50e4ecbeab52d75e3b9798088dcf7f9514e56065",
+    "r3Sha256": "839956323ccaf8378195d7370e5af90824072933202b862464b04bedf405f83c",
+    "attendedManager": {
+      "seesTheirCard": true,
+      "adminAsThem": true,
+      "adminScreens": 5
+    },
+    "attendedAuthorizer": {
+      "seesTheirCard": true,
+      "adminAsThem": true,
+      "adminScreens": 0
+    },
+    "operatorWithoutSession": {
+      "ownCard": true,
+      "adminScreens": 5
+    },
+    "moduleStillOff": true,
+    "temporarySessionPersisted": false,
+    "at": "2026-12-28T01:15:36.784Z"
   }
 }

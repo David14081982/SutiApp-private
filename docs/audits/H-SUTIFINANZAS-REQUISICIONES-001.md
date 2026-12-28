@@ -1,7 +1,7 @@
 # H-SUTIFINANZAS-REQUISICIONES-001 — Requisiciones de SUTIFINANZAS dentro de SutiApp
 
-Fecha: 2026-12-27 · Rama: `sutifinanzas` (desde origin/main 4db56f7) · Estado: **migraciones aplicadas
-en producción y módulo APAGADO; función pendiente de desplegar** (ver «Publicación»).
+Fecha: 2026-12-27 · Rama: `sutifinanzas` (desde origin/main 4db56f7) · Estado: **PUBLICADO** (v2026122701,
+commit f48f346) **con el módulo APAGADO; función desplegada (v1)** (ver «Publicación»).
 
 > El repositorio es público: este documento y la evidencia guardan conteos y comprobaciones, nunca
 > correos, nombres, firmas, teléfonos ni importes reales. Las personas se nombran por su papel.
@@ -112,7 +112,8 @@ quirúrgica», con estas reglas:
 ## VERIFY (local, sin producción)
 
 - `scripts/test-sutifinanzas-requisiciones.js` (PGlite con el entorno capturado de producción en solo
-  lectura): **22/22 PASS** (incluye Secretarías y Claves presupuestales y la cola de la copia).
+  lectura): **24/24 PASS** (incluye Secretarías y Claves presupuestales, la cola de la copia y Tomar
+  control con su recuperación).
 - `scripts/test-sutifinanzas-requisiciones-edge.mjs` (sin red): **9/9 PASS** (incluye la copia de las
   dos listas a sus hojas: agregar, editar, eliminar, reintento sin duplicar).
 - Contrato de pantallas (`scripts/screen-permission-contract.js`): sólo marca las 5 pantallas nuevas
@@ -157,18 +158,61 @@ Con `scripts/release-sutifinanzas-requisiciones.js` (evidencia en
 - Foto de pantallas de producción refrescada (`audit-screen-permission-coverage.js`): contrato PASS;
   `build-pages-site.js` y `test-pages-deployment.js` PASS; las dos comprobaciones de compatibilidad que
   corre Pages PASS.
-- **Función `sutifinanzas-requisiciones` NO desplegada**: la credencial de la API de Supabase guardada
-  está vencida («Invalid access token») y la sesión de la línea de comandos pertenece a otra cuenta sin
-  acceso al proyecto. Mientras falte, en modo apagado no se pueden subir archivos ni salen avisos al
-  celular (quedan en cola y se envían al desplegarla); las pantallas del Admin sí funcionan. Se despliega
-  con `release-sutifinanzas-requisiciones.js edge-deploy` y `edge-verify` en cuanto haya credencial.
+- **Función `sutifinanzas-requisiciones`**: al publicar no se pudo desplegar (la credencial de la API de
+  Supabase estaba vencida y la sesión de la línea de comandos era de otra cuenta). El propietario creó
+  una credencial nueva y se desplegó con `edge-deploy`: **v1**, `verify_jwt` false (cada ruta valida a
+  su llamante), con los secretos que ya existían en el proyecto. `edge-verify` PASS: sin sesión, 401
+  propio; CORS acepta sutiapp.com y rechaza otro origen (403); el trabajador con clave falsa, 401; una
+  sesión falsa, 401. Llamada completa con la cuenta de prueba (es una de las tres personas del alta
+  inicial): la base respondió `SF_NOT_FOUND` para una requisición inexistente, sin escribir nada.
+- **Publicado**: commit `f48f346` en main; Pages run 52194648288 PASS (incluye las dos comprobaciones
+  de compatibilidad y la del despliegue); sutiapp.com sirve v2026122701 (página, `sw.js` y caché) con el
+  bundle idéntico al commit (SHA-256 `9d42c91477b9f1ef…`).
+- **Regresión de imágenes en vivo** (`test-global-image-regression-production-live.js`, obligatoria por
+  tocar `sw.js`) PASS contra el sitio publicado: bundle verificado, caché `sutiapp-v2026122701`, 0 errores
+  del navegador, 0 cambios en datos de producción.
+- Vuelta atrás: revertir el frontend a v2026121702 subiendo la versión, y después
+  `release-sutifinanzas-requisiciones.js db-recovery --confirm-recovery` (pantallas primero, luego módulo).
+  La función se retira desde el panel de Supabase o con la API (no guarda datos propios).
+
+## Tomar control (tercera orden, 2026-12-27) — APLICADO
+
+Orden del propietario: «quiero que al tomar el control se pueda ver, y se pueda firmar y autorizar eso me
+permitirá a mi hacer pruebas con sus cuentas … así mismo ver las pantallas a las q tiene acceso, usuarios,
+permisos. notificaciones, etc!! no me bloquees nada, debo de poder verlo tal cuál»; y después «sí,
+aplícalo en producción cuando termine».
+
+Antes, con Tomar control el módulo no mostraba nada (decisión del constructor, no del propietario). La
+migración `20261227000300_sutifinanzas_tomar_control` (con su recuperación) sólo reemplaza tres funciones
+propias del módulo y agrega `real_member()`; no toca nada de SutiApp ni el contrato de impersonación
+(INV-189: se consume, no se modifica):
+
+- Con una sesión válida de Tomar control, quien opera es la persona atendida: su tarjeta, sus
+  requisiciones; captura, firma y autoriza como ella (identidad efectiva de SutiApp,
+  `get_effective_affiliate_id`).
+- Admin: se ve lo que ambos pueden ver (regla vigente H-ADMIN-ASSISTED-CONTEXT-003) y se actúa con los
+  permisos de SUTIFINANZAS de la persona atendida.
+- Historial: cada evento ya guarda la persona atendida y la cuenta real (`actor_auth_user_id`); la
+  sesión y su motivo quedan en `impersonation_sessions` (INV-089).
+- Con el módulo apagado, quien opera con «administrar» también ve la tarjeta de la persona atendida,
+  para poder probar antes de encenderlo.
+- Sin Tomar control nada cambia.
+- Firma: si al firmar como otra persona se deja marcada «guardar mi firma», ese dibujo queda como su
+  firma guardada hasta que ella firme de nuevo y la guarde.
+
+Evidencia (`release.json`, sólo booleanos y conteos): prueba de base 24/24 y de función 9/9;
+`tc-rehearsal` PASS en producción dentro de una transacción revertida (sesión temporal desde la cuenta
+del operador: atendiendo a quien administra, su tarjeta, sus permisos y las 5 pantallas; atendiendo a
+quien autoriza, su tarjeta y 0 pantallas; sin sesión, el operador vuelve a ser él; el módulo sigue
+apagado). La sesión real abierta del operador sólo se apartó dentro de la transacción revertida y siguió
+abierta. `tc-apply` PASS (registrada en `schema_migrations`; ninguna fila existente cambió) y
+`tc-verify` PASS; ninguna sesión temporal persistió. Sin cambio de frontend: no requiere publicar.
+Vuelta atrás: `release-sutifinanzas-requisiciones.js tc-recovery --confirm-recovery`.
 
 ## Pendiente (requiere autorización del propietario)
 
-1. Credencial nueva de Supabase y desplegar la función (`edge-deploy`, `edge-verify`).
-2. Regresión de imágenes en vivo después de publicar (si no quedó registrada abajo).
-3. Dar de alta a quienes piden gastos (Admin › Usuarios: correo de acceso, secretaría, «Pide gastos»).
-4. Encender el módulo desde Admin › Permisos cuando el propietario lo decida.
-5. Copia al libro: dar a la cuenta de servicio permiso de edición del libro, confirmar el mapeo de
+1. Dar de alta a quienes piden gastos (Admin › Usuarios: correo de acceso, secretaría, «Pide gastos»).
+2. Encender el módulo desde Admin › Permisos cuando el propietario lo decida.
+3. Copia al libro: dar a la cuenta de servicio permiso de edición del libro, confirmar el mapeo de
    columnas y el valor «Eliminado», y encenderla (incluye los cambios acumulados de las dos listas).
-6. Migración histórica con las URL del propietario.
+4. Migración histórica con las URL del propietario.

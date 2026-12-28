@@ -19,9 +19,11 @@
     "added expense goes to the authorizer and reopens review; follow-up needs every approved concept classified",
     "templates: editable, placeholders validated, reset restores the original text, rendered in the next notice",
     "Secretarías and Claves presupuestales: manager adds, edits and deletes; repeats are saved and flagged; requisitions keep what was captured",
-    "support session (tomar control) blocks the module; history and signatures are immutable",
     "push worker: service role claims leased jobs with the sutifinanzas kind, receipts finish them, removed members are suppressed",
     "sheet copy: changes are queued while it is off and nothing is claimed; once on, requisitions and one list change at a time in order",
+    "take-control migration: guarded by the exact installed definitions; adds only real_member, not executable by browser roles",
+    "tomar control: the operator acts as the attended person (card, capture, signature, authorization); Admin shows only what both can see and acts with the attended permissions; history keeps the real operator; with the module off a manager operator can still test; history and signatures are immutable",
+    "take-control recovery restores the exact previous definitions and removes real_member",
     "module recovery: switches off, revokes entry points and keeps every row",
     "screen recovery restores the exact previous module_visible definition"
   ]

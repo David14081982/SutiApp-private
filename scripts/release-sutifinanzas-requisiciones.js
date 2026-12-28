@@ -12,11 +12,19 @@
 //   edge-deploy   write: deploys index.ts + sheet.mjs (verify_jwt false: every route validates its own caller).
 //   edge-verify   read only: the deployed function answers its own JSON refusal without a session.
 //   db-recovery   write, needs --confirm-recovery: supabase/recovery 200 then 100.
+// Take control (migration 20261227000300, owner order 2026-12-27). --people=<local grants file OUTSIDE the repo>:
+// the operator is the «manage, review» person; the attended are the «capture_other» and the «authorize» persons.
+//   tc-rehearsal  ONE rolled-back transaction: migration + checks with a temporary take-control session.
+//   tc-apply      write: migration + schema_migrations row; no existing SutiApp row may change.
+//   tc-verify     the same checks in a rolled-back transaction (the temporary session never persists).
+//   tc-recovery   write, needs --confirm-recovery: supabase/recovery/20261227000300.
 // Env: SUTIAPP_ENV_FILE / SUTIAPP_PG_DIR as in voting-consultas-db.js. Evidence keeps counts and hashes only.
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict');
 const {query,env}=require('./voting-consultas-db.js');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'docs/qa/evidence/sutifinanzas-requisiciones-20261227');
 const M1={version:'20261227000100',name:'sutifinanzas_requisiciones'},M2={version:'20261227000200',name:'sutifinanzas_admin_screens'};
+const M3={version:'20261227000300',name:'sutifinanzas_tomar_control'};
+const TC_BASE={me:'f7dacb2b623a6102f8b3fee5fae0ddf7',screen:'c6390e3dfeea3f76b4c665b15f59cfb3',member:'3110f9742600351b23f7dfd8682d0df6'};
 const file=m=>'supabase/migrations/'+m.version+'_'+m.name+'.sql',recovery=m=>'supabase/recovery/'+m.version+'_'+m.name+'.sql';
 const slug='sutifinanzas-requisiciones',edgeFiles=['index.ts','sheet.mjs'];
 const SECTIONS=['admin_sutifinanzas_usuarios','admin_sutifinanzas_permisos','admin_sutifinanzas_notificaciones','admin_sutifinanzas_secretarias','admin_sutifinanzas_claves'];
@@ -82,6 +90,44 @@ function compareFingerprints(a,b){
  assert.deepEqual([a.new_sections,a.new_bucket,a.new_cron],[0,0,0]);assert.deepEqual([b.new_sections,b.new_bucket,b.new_cron],[5,1,1]);
 }
 
+// Three people by their permission set in the local grants file (emails never leave this process).
+function tcPeople(){
+ const f=arg('people');assert(f&&fs.existsSync(f),'PEOPLE_REQUIRED');const rel=path.relative(root,path.resolve(f));
+ assert(rel.startsWith('..')||rel.startsWith('.tmp'+path.sep),'PEOPLE_MUST_STAY_OUT_OF_GIT');
+ const ppl=[...fs.readFileSync(f,'utf8').matchAll(/"email":"([^"]+)","perms":\[([^\]]*)\]/g)].map(m=>({email:m[1],perms:m[2].replace(/"/g,'').split(',')}));
+ const by=fn=>{const r=ppl.filter(fn);assert.equal(r.length,1,'PEOPLE_AMBIGUOUS');return r[0].email;};
+ return {operator:by(p=>p.perms.join(',')==='manage,review'),manager:by(p=>p.perms.includes('capture_other')),authorizer:by(p=>p.perms.includes('authorize'))};
+}
+const SCREENS=['sutifinanzas_usuarios','sutifinanzas_permisos','sutifinanzas_notificaciones','sutifinanzas_secretarias','sutifinanzas_claves'];
+const tcHash=`select md5(pg_get_functiondef('sutifinanzas_private.me()'::regprocedure)) me,md5(pg_get_functiondef('sutifinanzas_private.admin_screen(text)'::regprocedure)) screen,md5(pg_get_functiondef('sutifinanzas_private.admin_member()'::regprocedure)) member,to_regprocedure('sutifinanzas_private.real_member()') is not null real_member`;
+// As the operator: attend the manager, then the authorizer, then no session. Returns one row per case; the temporary
+// session lives only inside the caller's transaction, which is always rolled back.
+function tcChecks(p){
+ const user=e=>`(select u.id from auth.users u where lower(u.email)=lower(${lit(e)}))`,aff=e=>`(select a.id from public.affiliates a where a.auth_user_id=${user(e)} and not a.is_archived)`;
+ const member=e=>`(select m.id from sutifinanzas_private.members m where m.affiliate_id=${aff(e)})`;
+ const row=(who,expect)=>`select '${who}' who,(public.sutifinanzas_command('HOME','{}')->'member'->>'id')::uuid=${expect} sees_as_expected,
+  sutifinanzas_private.admin_member()=${expect} admin_as_expected,${SCREENS.map(s=>`sutifinanzas_private.admin_screen('${s}')`).join('::int+')}::int screens;`;
+ const open=e=>`insert into public.impersonation_sessions(actor_real_auth_user_id,usuario_contexto_affiliate_id,reason,expires_at,actor_auth_session_id)
+  values(${user(p.operator)},${aff(e)},'Ensayo de publicación SUTIFINANZAS',now()+interval '10 minutes','sf-release-check');`;
+ const close=`update public.impersonation_sessions set ended_at=now() where actor_auth_session_id='sf-release-check' and ended_at is null;`;
+ // SutiApp allows one open session per operator: a real open one is set aside only inside this rolled-back transaction.
+ return `select set_config('request.jwt.claims',jsonb_build_object('sub',${user(p.operator)},'role','authenticated','session_id','sf-release-check')::text,true),set_config('request.jwt.claim.sub',${user(p.operator)}::text,true);
+  update public.impersonation_sessions set ended_at=now() where actor_real_auth_user_id=${user(p.operator)} and ended_at is null;
+  ${open(p.manager)}${row('manager',member(p.manager))}${close}
+  ${open(p.authorizer)}${row('authorizer',member(p.authorizer))}${close}
+  ${row('operator',member(p.operator))}
+  select (select enabled from sutifinanzas_private.settings where singleton) module_enabled;`;
+}
+function tcExpect(rows){
+ const r=Object.fromEntries(rows.filter(x=>x.who).map(x=>[x.who,x]));
+ assert.equal(rows.find(x=>'module_enabled' in x).module_enabled,false,'MODULE_MUST_STAY_OFF');
+ assert.deepEqual([r.manager.sees_as_expected,r.manager.admin_as_expected,r.manager.screens],[true,true,5],'ATTENDED_MANAGER');
+ assert.deepEqual([r.authorizer.sees_as_expected,r.authorizer.admin_as_expected,r.authorizer.screens],[true,true,0],'ATTENDED_AUTHORIZER');
+ assert.deepEqual([r.operator.sees_as_expected,r.operator.admin_as_expected,r.operator.screens],[true,true,5],'OPERATOR_UNCHANGED');
+ return {attendedManager:{seesTheirCard:true,adminAsThem:true,adminScreens:5},attendedAuthorizer:{seesTheirCard:true,adminAsThem:true,adminScreens:0},
+  operatorWithoutSession:{ownCard:true,adminScreens:5},moduleStillOff:true};
+}
+
 async function main(){
  const mode=process.argv[2];
  if(mode==='preflight'){
@@ -145,6 +191,30 @@ async function main(){
   await query(raw(recovery(M2)).toString('utf8'),{write:true});await query(raw(recovery(M1)).toString('utf8'),{write:true});
   proof(mode,{status:'PASS',r1Sha256:sha(raw(recovery(M1))),r2Sha256:sha(raw(recovery(M2)))});return;
  }
- throw Error('MODE: preflight | rehearsal | db-apply | db-verify | grants | edge-deploy | edge-verify | db-recovery');
+ if(mode==='tc-rehearsal'||mode==='tc-verify'){
+  const p=tcPeople(),h=(await query(tcHash))[0];
+  if(mode==='tc-rehearsal')assert.deepEqual(h,{...TC_BASE,real_member:false},'TC_BASELINE_CHANGED_OR_APPLIED');else assert.equal(h.real_member,true,'TC_NOT_APPLIED');
+  const before=(await query(fingerprint))[0];
+  const rows=await query(`begin;${mode==='tc-rehearsal'?body(file(M3)):''}\n${tcChecks(p)}rollback;`,{write:true});
+  assert.deepEqual((await query(fingerprint))[0],before,'EXISTING_ROWS_CHANGED');
+  assert.equal((await query(`select count(*)::int n from public.impersonation_sessions where actor_auth_session_id='sf-release-check'`))[0].n,0,'TEMP_SESSION_PERSISTED');
+  proof(mode,{status:'PASS',rolledBack:true,m3Sha256:sha(raw(file(M3))),r3Sha256:sha(raw(recovery(M3))),...tcExpect(rows),temporarySessionPersisted:false});return;
+ }
+ if(mode==='tc-apply'){
+  assert.deepEqual((await query(tcHash))[0],{...TC_BASE,real_member:false},'TC_BASELINE_CHANGED_OR_APPLIED');
+  const rows=await query(`begin isolation level repeatable read;${fingerprint};${body(file(M3))}\n${record(M3)}\n${fingerprint};commit;`,{write:true});
+  const fp=rows.filter(r=>'cron_jobs' in r);assert.equal(fp.length,2);assert.deepEqual(fp[1],fp[0],'EXISTING_ROWS_CHANGED');
+  const h=(await query(tcHash))[0];assert.equal(h.real_member,true);assert.notEqual(h.me,TC_BASE.me);
+  assert.equal((await query(`select count(*)::int n from supabase_migrations.schema_migrations where version='${M3.version}'`))[0].n,1);
+  assert.equal((await query(`select has_function_privilege('authenticated','sutifinanzas_private.real_member()','execute') v`))[0].v,false);
+  proof(mode,{status:'PASS',m3Sha256:sha(raw(file(M3))),existingRowsUnchanged:true,recorded:M3.version});return;
+ }
+ if(mode==='tc-recovery'){
+  assert(process.argv.includes('--confirm-recovery'),'RECOVERY_NEEDS_--confirm-recovery');
+  await query(raw(recovery(M3)).toString('utf8'),{write:true});
+  assert.deepEqual((await query(tcHash))[0],{...TC_BASE,real_member:false});
+  proof(mode,{status:'PASS',r3Sha256:sha(raw(recovery(M3)))});return;
+ }
+ throw Error('MODE: preflight | rehearsal | db-apply | db-verify | grants | edge-deploy | edge-verify | db-recovery | tc-rehearsal | tc-apply | tc-verify | tc-recovery');
 }
 main().catch(x=>{console.error(x.message);process.exitCode=1;});

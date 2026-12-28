@@ -61,8 +61,14 @@
   }
   function Perms({st,run,manage}){
     const [mail,setMail]=useState({});const members=st.members||[];
+    // «Mostrar en Inicio»: interruptor propio, fuera del estado del Admin. Se vuelve a leer tras cada cambio.
+    const [card,setCard]=useState(null);
+    useEffect(()=>{let live=true;R().homeCard().then(x=>{if(live)setCard(x);}).catch(()=>{if(live)setCard(null);});return()=>{live=false;};},[st]);
+    const shown=!!(card&&card.shown);
     return <>{<section className="sfa-card"><h2>Requisiciones</h2><div style={{display:'flex',alignItems:'center',gap:14,flexWrap:'wrap'}}>{manage?<window.Toggle size="lg" on={!!st.enabled} onClick={()=>run('ADMIN_SET_ENABLED',{enabled:!st.enabled},st.enabled?'Requisiciones apagadas.':'Requisiciones encendidas.')} aria-label="Requisiciones encendidas"/>:null}<b>{st.enabled?'Encendidas':'Apagadas'}</b></div>
-      <p className="mut" style={{marginTop:8}}>{st.enabled?'Las personas dadas de alta ven la tarjeta en Inicio y los folios son REQ-AAAA-N.':'Sólo quien administra SUTIFINANZAS ve la tarjeta, para probar; los folios son PRUEBA-AAAA-N.'}</p></section>}
+      <p className="mut" style={{marginTop:8}}>{st.enabled?'Las personas dadas de alta ven la tarjeta en Inicio y los folios son REQ-AAAA-N.':'Sólo quien administra SUTIFINANZAS ve la tarjeta, para probar; los folios son PRUEBA-AAAA-N.'}</p>
+      {card&&<div style={{borderTop:'1px solid #E6EAF1',marginTop:14,paddingTop:14}}><div style={{display:'flex',alignItems:'center',gap:14,flexWrap:'wrap'}}>{manage?<window.Toggle size="lg" on={shown} onClick={()=>run(()=>R().setHomeCard(!shown),null,shown?'La tarjeta quedó oculta en Inicio.':'La tarjeta se muestra en Inicio.')} aria-label="Mostrar en Inicio"/>:null}<b>Mostrar en Inicio</b><span className="mut">{shown?'Se muestra':'Oculta'}</span></div>
+        <p className="mut" style={{marginTop:8}}>{shown?'La tarjeta aparece en Inicio a las personas dadas de alta.':'La tarjeta no aparece en Inicio. Sólo la ve quien administra SUTIFINANZAS y, con Tomar control, la persona atendida. Las requisiciones siguen funcionando igual.'}</p></div>}</section>}
       <div className="sfa-grid">{PERMS.map(([k,label,hint])=>{const holders=members.filter(m=>(m.permissions||[]).includes(k));return <section key={k} className="sfa-card"><h2>{label}</h2><p className="mut" style={{marginBottom:10}}>{hint}</p>
         <div>{holders.length?holders.map(m=><span key={m.id} className="sfa-chip">{m.name}{manage&&<button aria-label={'Quitar a '+m.name+' de '+label} onClick={()=>run('ADMIN_REVOKE',{member_id:m.id,permission:k},'Se quitó el permiso.')}>Quitar</button>}</span>):<p className="mut">Nadie todavía.</p>}</div>
         {manage&&<div className="sfa-form" style={{marginTop:10}}><input type="email" aria-label={'Correo para '+label} placeholder="correo@ejemplo.com" value={mail[k]||''} onChange={e=>setMail(x=>({...x,[k]:e.target.value}))}/><button className="sfa-btn pri" disabled={!(mail[k]||'').trim()} onClick={async()=>{if(await run('ADMIN_GRANT',{email:mail[k].trim(),permission:k},x=>x&&x.already?{warn:x.name+' ya tenía este permiso.'}:'Permiso agregado.'))setMail(x=>({...x,[k]:''}));}}><Ico name="plus" size={18}/>Agregar</button></div>}</section>;})}</div></>;
@@ -105,7 +111,7 @@
   }
   function SutifinanzasRequisicionesAdmin({app,screen,onBack,header}){
     const st=useAdmin(screen);const [busy,setBusy]=useState(false),[error,setError]=useState(null),[ok,setOk]=useState(''),[warn,setWarn]=useState('');
-    const run=async(action,data,message)=>{if(busy)return false;setBusy(true);setError(null);setOk('');setWarn('');try{const res=await R().admin(action,data);const m=typeof message==='function'?message(res):message;if(m&&m.warn)setWarn(m.warn);else setOk(m||'Listo.');await st.load();return res||true;}catch(e){setError(e);if(e.code==='SF_VERSION_CONFLICT')await st.load();return false;}finally{setBusy(false);}};
+    const run=async(action,data,message)=>{if(busy)return false;setBusy(true);setError(null);setOk('');setWarn('');try{const res=typeof action==='function'?await action():await R().admin(action,data);const m=typeof message==='function'?message(res):message;if(m&&m.warn)setWarn(m.warn);else setOk(m||'Listo.');await st.load();return res||true;}catch(e){setError(e);if(e.code==='SF_VERSION_CONFLICT')await st.load();return false;}finally{setBusy(false);}};
     const [title,sub]=TITLES[screen]||TITLES.sutifinanzas_usuarios;const data=st.data;const manage=!!(data&&data.can_manage);
     return <section className="sfa" data-sutifinanzas-admin={screen} aria-busy={st.loading||busy}><style>{CSS}</style>
       {header?header({title,sub:'SUTIFINANZAS · '+sub}):<button className="sfa-btn sec" onClick={onBack}>Volver al Admin</button>}

@@ -43,6 +43,10 @@ borra la fila de ese producto. Migración `20261227000500`, función v2. Módulo
 requisiciones … conectar todo esto al libro»).
 Sexta orden (2026-12-27): alta de los 27 solicitantes de Glide con la secretaría de su cargo, siempre con
 el correo de **su cuenta de SutiApp** (no el de la lista).
+Séptima orden (2026-12-28): interruptor **«Mostrar en Inicio»** en Admin › SUTIFINANZAS › Permisos, para
+probar sin que todos vean la tarjeta. Oculta, la tarjeta sólo aparece a quien administra SUTIFINANZAS y, con
+Tomar control de alguien con «administrar», a la persona atendida; las requisiciones siguen funcionando
+igual. Lo cambia sólo «administrar». Migración `20261228000100`; versión v2026122801.
 [Auditoría](audits/H-SUTIFINANZAS-REQUISICIONES-001.md).
 
 ## H-FINANCE-SERVICE-SUSPENSION-002 — Copos de nieve en el aviso de Finanzas, 2026-12-17 (ADR-132)

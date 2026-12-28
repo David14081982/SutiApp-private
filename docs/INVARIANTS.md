@@ -652,3 +652,7 @@ Classify the obligation program before resolving a loan fund. Never blanket-igno
 - **INV-266:** la sugerencia de partida devuelve al navegador sólo números de partida ordenados; los
   textos del historial y de los conceptos de otras personas no salen de la base. El historial de Glide se
   carga leyendo el libro, sin escribirlo; los conceptos de requisiciones de prueba no cuentan.
+- **INV-267:** «Mostrar en Inicio» sólo decide si aparece la tarjeta de Inicio: no cambia permisos,
+  requisiciones, folios, avisos, enlaces ni la copia al libro. Oculta, la ven sólo quien administra
+  SUTIFINANZAS y la persona atendida en Tomar control por alguien con «administrar»; si no se puede leer,
+  la tarjeta se muestra.

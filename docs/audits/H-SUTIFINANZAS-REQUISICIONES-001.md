@@ -311,6 +311,37 @@ de la lista; miembros 3 → 28; permisos sin cambio; ninguna fila existente de S
 en una transacción revertida: las 27 ven su tarjeta con «Nueva requisición» y su secretaría.
 Vuelta atrás: Admin › Usuarios (quitar a la persona o apagar «Pide gastos»).
 
+## Interruptor «Mostrar en Inicio» (séptima orden, 2026-12-28) — APLICADO
+
+Orden del propietario: «AGREGA SÓLO EL INTERRUPTOR «Mostrar en Inicio» en Admin › SUTIFINANZAS ›
+Permisos» (pidió «un botón para ocultar de Inicio la card» mientras hace pruebas; el botón grande «Nueva
+requisición» que se había propuesto quedó fuera por su indicación).
+
+Por qué hacía falta: «Pide gastos» sólo decide quién crea requisiciones; la tarjeta también aparece a
+quien autoriza, ve todas o da seguimiento. El interruptor «Requisiciones» sí la oculta, pero pone folios de
+prueba que no se copian al libro.
+
+- Admin › SUTIFINANZAS › Permisos, en la misma tarjeta «Requisiciones», debajo del interruptor de
+  encendido: «Mostrar en Inicio» (Se muestra / Oculta). Lo cambia sólo quien tiene «administrar», con las
+  mismas reglas que el de encendido; cada cambio queda en el historial (`HOME_CARD_SHOWN` /
+  `HOME_CARD_HIDDEN`, con la cuenta real).
+- Oculta: la tarjeta de Inicio sólo aparece a quien administra SUTIFINANZAS y, cuando alguien con
+  «administrar» usa Tomar control, a la persona atendida. Nada más cambia: requisiciones, folios, permisos,
+  avisos, enlaces y copia al libro siguen igual.
+- Quedó **encendido** al aplicar (todo se ve como antes). Si el navegador no puede leer el interruptor, la
+  tarjeta se muestra como siempre.
+- Migración `20261228000100_sutifinanzas_mostrar_en_inicio` (sólo objetos nuevos: tabla de una fila
+  `sutifinanzas_private.home_card` con RLS forzada, `public.sutifinanzas_home_card()` y
+  `public.sutifinanzas_set_home_card(boolean)` para personas con sesión). Versión v2026122801.
+
+Evidencia (`release.json`): prueba de base 33/33 (PGlite) y de la función 13/13; `home-rehearsal` PASS
+(revertido), `home-apply` PASS (ninguna fila existente ni del módulo cambió; registrada), `home-verify` PASS
+(revertido: apagado lo ven quien administra y quien opera Tomar control con «administrar»; no lo ven quien
+autoriza ni quien no es del módulo). QA visual local (PGlite + Chrome, personas sintéticas): Permisos en PC
+y celular, tarjeta oculta para solicitante y autorizador, visible para quien administra.
+Vuelta atrás: apagar/encender en Permisos; o `home-recovery --confirm-recovery` (quita sólo lo creado; la
+tarjeta vuelve a mostrarse).
+
 ## Pendiente (requiere autorización del propietario)
 
 1. Vigilar la primera copia real al libro (estado y último error del buzón).

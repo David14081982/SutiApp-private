@@ -18,6 +18,8 @@ const hintsMigration=read('supabase/migrations/20261227000400_sutifinanzas_busqu
 const hintsRecovery=read('supabase/recovery/20261227000400_sutifinanzas_busqueda_partidas.sql');
 const deleteMigration=read('supabase/migrations/20261227000500_sutifinanzas_borrado_en_libro.sql');
 const deleteRecovery=read('supabase/recovery/20261227000500_sutifinanzas_borrado_en_libro.sql');
+const homeMigration=read('supabase/migrations/20261228000100_sutifinanzas_mostrar_en_inicio.sql');
+const homeRecovery=read('supabase/recovery/20261228000100_sutifinanzas_mostrar_en_inicio.sql');
 const quote=s=>'"'+s.replaceAll('"','""')+'"';
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const SIG='data:image/png;base64,'+'iVBORw0KGgo'.repeat(20);
@@ -453,6 +455,47 @@ async function main(){
    assert.equal(await val('select public.finish_sutifinanzas_sheet($1,$2,true) v',[sent.id,mine[0].lease_token]),true);
    assert.equal((await sys(`select count(*)::int v from sutifinanzas_private.sheet_outbox where requisition_id='${sent.id}' and status<>'done'`))[0].v,0);
    await sys('update sutifinanzas_private.settings set sheet_sync_enabled=false');
+  });
+  const card=()=>val('select public.sutifinanzas_home_card() v');
+  const setCard=s=>val('select public.sutifinanzas_set_home_card($1) v',[s]);
+  await check('home card migration: only new objects (one-row table with forced RLS, two entry points for signed-in people); browser roles cannot read the table; a second run is refused',async()=>{
+   await db.exec('reset role');await db.exec(homeMigration);
+   assert.match((await execFails(homeMigration)).message,/SF_HOME_CARD_ALREADY_APPLIED/);
+   assert.deepEqual(await sys(`select (select count(*)::int from sutifinanzas_private.home_card) r,(select shown from sutifinanzas_private.home_card) s,
+    (select relforcerowsecurity from pg_class where oid='sutifinanzas_private.home_card'::regclass) f,has_table_privilege('authenticated','sutifinanzas_private.home_card','select') ts,
+    has_function_privilege('anon','public.sutifinanzas_home_card()','execute') ah,has_function_privilege('anon','public.sutifinanzas_set_home_card(boolean)','execute') aset,
+    has_function_privilege('authenticated','public.sutifinanzas_home_card()','execute') uh,has_function_privilege('authenticated','public.sutifinanzas_set_home_card(boolean)','execute') uset`),
+    [{r:1,s:true,f:true,ts:false,ah:false,aset:false,uh:true,uset:true}]);
+  });
+  await check('home card: on (as applied) everyone in the module sees it; off only managers see it and, under Tomar control by a manager, the attended person; only a manager on Permisos switches it, with history; the module keeps working',async()=>{
+   for(const n of [1,2,3,4,5]){await as(n);assert.deepEqual(await card(),{shown:true,visible:true});}
+   await as(6);assert.deepEqual(await card(),{shown:true,visible:false});
+   await as(null);await denied(()=>card(),/permission denied/);await denied(()=>setCard(false),/permission denied/);
+   for(const n of [3,4]){await as(n);await denied(()=>setCard(false),/SF_ADMIN_DENIED/);}
+   await as(1);await denied(()=>setCard(null),/SF_FIELD_REQUIRED:shown/);
+   assert.deepEqual(await setCard(false),{shown:false});
+   for(const [n,v] of [[1,true],[2,true],[3,false],[4,false],[5,false],[6,false]]){await as(n);assert.deepEqual(await card(),{shown:false,visible:v});}
+   await as(4);assert.equal((await cmd('HOME')).member.name,'Persona Cuatro');
+   await as(3);assert.equal((await cmd('HOME')).member.name,'Persona Tres');
+   const stop=()=>sys(`update impersonation_sessions set ended_at=now() where ended_at is null`);
+   const control=async n=>{await stop();await sys(`insert into impersonation_sessions(actor_real_auth_user_id,usuario_contexto_affiliate_id,reason,expires_at,actor_auth_session_id) values('${uid(1)}','${uid(n)}','Prueba aislada',now()+interval '15 minutes','isolated-session')`);await as(1);};
+   for(const n of [3,4]){await control(n);assert.deepEqual(await card(),{shown:false,visible:true});}
+   await denied(()=>setCard(true),/SF_ADMIN_DENIED/);
+   await sys(`delete from sutifinanzas_private.grants where member_id='${uid(201)}' and permission='manage'`);
+   await control(3);assert.deepEqual(await card(),{shown:false,visible:false});
+   await sys(`insert into sutifinanzas_private.grants(member_id,permission) values('${uid(201)}','manage')`);
+   await stop();
+   await as(2);assert.deepEqual(await setCard(true),{shown:true});
+   await as(3);assert.deepEqual(await card(),{shown:true,visible:true});
+   const ev=await sys(`select action,before_data b,after_data a,actor_auth_user_id u from sutifinanzas_private.events where action like 'HOME_CARD_%' order by created_at`);
+   assert.deepEqual(ev.map(e=>[e.action,e.b.shown,e.a.shown,e.u]),[['HOME_CARD_HIDDEN',true,false,uid(1)],['HOME_CARD_SHOWN',false,true,uid(2)]]);
+  });
+  await check('home card recovery: removes only what it created; the module keeps working; history keeps the switch events',async()=>{
+   await as(1);await setCard(false);
+   await db.exec('reset role');await db.exec(homeRecovery);
+   assert.deepEqual(await sys(`select to_regclass('sutifinanzas_private.home_card') is null t,to_regprocedure('public.sutifinanzas_home_card()') is null h,
+    to_regprocedure('public.sutifinanzas_set_home_card(boolean)') is null s,(select count(*)::int from sutifinanzas_private.events where action like 'HOME_CARD_%') e`),[{t:true,h:true,s:true,e:3}]);
+   await as(4);assert.equal((await cmd('HOME')).member.name,'Persona Cuatro');
   });
   await check('workbook delete recovery: removes the trigger and its function and restores the exact previous snapshot; queued notices and requisitions are kept',async()=>{
    const counts=await sys("select (select count(*) from sutifinanzas_private.sheet_outbox)::int o,(select count(*) from sutifinanzas_private.requisitions)::int r");

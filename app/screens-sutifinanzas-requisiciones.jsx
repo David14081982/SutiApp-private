@@ -175,11 +175,13 @@
 
   // ───────────── Inicio (01 · 08 · 32 y estados) ─────────────
   function SutifinanzasHome({app}){
-    const [h,setH]=useState(null);host.app=app;
+    const [h,setH]=useState(null);const [vis,setVis]=useState(null);host.app=app;
     useEffect(()=>{ensureRoot();readHash();let live=true;
       R().command('HOME').then(x=>{if(live)setH(x);}).catch(()=>{});
+      // «Mostrar en Inicio» (Admin › Permisos): si no se puede leer, la tarjeta se muestra como siempre.
+      R().homeCard().then(x=>{if(live)setVis(x||{visible:true});}).catch(()=>{if(live)setVis({visible:true});});
       const on=e=>setH(e.detail);window.addEventListener('sutifinanzas:home',on);return()=>{live=false;window.removeEventListener('sutifinanzas:home',on);};},[app&&app.user&&app.user.id]);
-    if(!h||!h.member)return null;
+    if(!h||!h.member||!vis||vis.visible===false)return null;
     const m=h.member,p=new Set(m.permissions||[]),c=h.counts||{},todo=(h.todo||[]).length;
     const sees=p.has('authorize')||p.has('view_all')||p.has('review');
     if(!sees&&!m.can_request)return null;

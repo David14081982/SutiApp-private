@@ -399,5 +399,48 @@
     "existingRowsUnchanged": true,
     "moduleEnabled": true,
     "at": "2026-12-28T05:24:54.603Z"
+  },
+  "home-rehearsal": {
+    "status": "PASS",
+    "rolledBack": true,
+    "m6Sha256": "fc3f93fd6e73b4519a24c8dddb74c1e1c8cc9649669a523a969a41eb58ef1b50",
+    "r6Sha256": "9b473933684fd36055d4309733980282adb33c207a4b7c6f822abb985ff21724",
+    "onEveryoneSees": true,
+    "offManagerSees": true,
+    "offAuthorizerHidden": true,
+    "offNonMemberHidden": true,
+    "offTomarControlByManagerSeesAttended": true,
+    "switchRecordedInHistory": true,
+    "browserCannotReadTable": true,
+    "anonCannotReadOrSwitch": true,
+    "temporarySessionPersisted": false,
+    "switchAfter": "on",
+    "at": "2026-12-28T14:32:40.444Z"
+  },
+  "home-apply": {
+    "status": "PASS",
+    "m6Sha256": "fc3f93fd6e73b4519a24c8dddb74c1e1c8cc9649669a523a969a41eb58ef1b50",
+    "existingRowsUnchanged": true,
+    "moduleRowsUnchanged": true,
+    "recorded": "20261228000100",
+    "switchAfter": "on",
+    "at": "2026-12-28T14:33:21.607Z"
+  },
+  "home-verify": {
+    "status": "PASS",
+    "rolledBack": true,
+    "m6Sha256": "fc3f93fd6e73b4519a24c8dddb74c1e1c8cc9649669a523a969a41eb58ef1b50",
+    "r6Sha256": "9b473933684fd36055d4309733980282adb33c207a4b7c6f822abb985ff21724",
+    "onEveryoneSees": true,
+    "offManagerSees": true,
+    "offAuthorizerHidden": true,
+    "offNonMemberHidden": true,
+    "offTomarControlByManagerSeesAttended": true,
+    "switchRecordedInHistory": true,
+    "browserCannotReadTable": true,
+    "anonCannotReadOrSwitch": true,
+    "temporarySessionPersisted": false,
+    "switchAfter": "on",
+    "at": "2026-12-28T14:33:27.295Z"
   }
 }

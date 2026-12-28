@@ -96,6 +96,17 @@
     if(r.error)throw wrap(r.error);
     return Array.isArray(r.data)?r.data:[];
   }
+  // Interruptor «Mostrar en Inicio»: el servidor dice si está encendido y si esta persona ve la tarjeta.
+  async function homeCard(){
+    const r=await db().rpc('sutifinanzas_home_card');
+    if(r.error)throw wrap(r.error);
+    return r.data;
+  }
+  async function setHomeCard(shown){
+    const r=await db().rpc('sutifinanzas_set_home_card',{p_shown:!!shown});
+    if(r.error)throw wrap(r.error);
+    return r.data;
+  }
   async function edge(body){
     const r=await db().functions.invoke('sutifinanzas-requisiciones',{body});
     if(r.error){let detail=r.data;try{if(!detail||!detail.error)detail=await r.error.context.clone().json();}catch(_){}throw wrap({message:(detail&&detail.error)||'SF_UNAVAILABLE'});}
@@ -125,5 +136,5 @@
   const uuid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^(crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4)).toString(16));
   const fmt=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',minimumFractionDigits:2,maximumFractionDigits:2});
   const money=v=>fmt.format(Number(v||0));
-  window.SutifinanzasRequisiciones=Object.freeze({command,admin,findItems,upload,open,message,uuid,money,mimeOf,SFError,MAX});
+  window.SutifinanzasRequisiciones=Object.freeze({command,admin,findItems,homeCard,setHomeCard,upload,open,message,uuid,money,mimeOf,SFError,MAX});
 })();

@@ -19,7 +19,10 @@ una requisición borra sólo sus filas en el libro y recuperarla las vuelve a po
 función 13/13); función v2; módulo y copia al libro encendidos (`switch-on` PASS, ninguna fila existente
 cambió); sin cambio de frontend. Sexta orden: alta de los 27 solicitantes de Glide con su secretaría y el
 correo de su cuenta de SutiApp (`requesters-rehearsal`/`requesters-apply` PASS: 25 nuevas, 1 actualizada,
-1 sin cambio; miembros 3 → 28; permisos sin cambio).
+1 sin cambio; miembros 3 → 28; permisos sin cambio). Séptima orden (2026-12-28): interruptor «Mostrar en
+Inicio» en Admin › SUTIFINANZAS › Permisos (oculta la tarjeta salvo para quien administra y Tomar control
+con «administrar»); migración 20261228000100 aplicada (ensayo revertido, aplicación y verificación PASS;
+prueba de base 33/33); queda encendido; frontend v2026122801.
 
 - Migraciones `20261227000100_sutifinanzas_requisiciones` y `20261227000200_sutifinanzas_admin_screens`
   con su recuperación; función `sutifinanzas-requisiciones`.

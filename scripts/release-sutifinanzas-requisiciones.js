@@ -41,6 +41,13 @@
 // «manage, review» person's account, all in ONE transaction: every person or none.
 //   requesters-rehearsal  the same transaction, ROLLED BACK.
 //   requesters-apply      write: committed; no existing SutiApp row and no permission may change.
+// «Mostrar en Inicio» (migration 20261228000100, owner order 2026-12-28 «AGREGA SÓLO EL INTERRUPTOR «Mostrar en Inicio» en
+// Admin › SUTIFINANZAS › Permisos»). --people as above. Only new objects; the switch starts ON (nothing changes on apply).
+//   home-rehearsal   ONE rolled-back transaction: migration + the switch turned off and read as manager, authorizer,
+//                    operator attending the authorizer (Tomar control) and a non-member.
+//   home-apply       write: migration + schema_migrations row; no existing row may change; the switch stays ON.
+//   home-verify      the same checks in a rolled-back transaction (nothing persists).
+//   home-recovery    write, needs --confirm-recovery: supabase/recovery/20261228000100.
 // Env: SUTIAPP_ENV_FILE / SUTIAPP_PG_DIR as in voting-consultas-db.js. Evidence keeps counts and hashes only.
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict');
 const {query,env}=require('./voting-consultas-db.js');
@@ -49,6 +56,7 @@ const M1={version:'20261227000100',name:'sutifinanzas_requisiciones'},M2={versio
 const M3={version:'20261227000300',name:'sutifinanzas_tomar_control'};
 const M4={version:'20261227000400',name:'sutifinanzas_busqueda_partidas'};
 const M5={version:'20261227000500',name:'sutifinanzas_borrado_en_libro'},SNAP_BASE='de296d44936d2cb1cf2c0db761c0ad00';
+const M6={version:'20261228000100',name:'sutifinanzas_mostrar_en_inicio'};
 const TC_BASE={me:'f7dacb2b623a6102f8b3fee5fae0ddf7',screen:'c6390e3dfeea3f76b4c665b15f59cfb3',member:'3110f9742600351b23f7dfd8682d0df6'};
 const file=m=>'supabase/migrations/'+m.version+'_'+m.name+'.sql',recovery=m=>'supabase/recovery/'+m.version+'_'+m.name+'.sql';
 const slug='sutifinanzas-requisiciones',edgeFiles=['index.ts','sheet.mjs'];
@@ -207,6 +215,41 @@ function delExpect(rows){
  assert.deepEqual({state:b.deleted_state,folio:b.deleted_folio,reasons:c.reasons,restored:c.restored_state!=='deleted'&&c.restored_state!==null,q:c.authenticated_can_queue,a:c.anon_can_queue,s:c.authenticated_can_snapshot},
   {state:'deleted',folio:'REQ-2099-999999',reasons:['deleted','restored'],restored:true,q:false,a:false,s:false},'DELETE_CHECKS');
  return {deletingQueuesDeleted:true,deletedSnapshotState:'deleted',recoveringQueuesRestored:true,browserCannotQueueOrRead:true,settingsDuringCheck:c.settings};
+}
+
+// «Mostrar en Inicio». The checks turn the switch off with the «manage, review» person's account and read the card as each
+// person, always inside a transaction that is rolled back (a real open Tomar control session is set aside only there).
+const homeState=`select to_regclass('sutifinanzas_private.home_card') is not null tbl,to_regprocedure('public.sutifinanzas_home_card()') is not null fn,
+ to_regprocedure('public.sutifinanzas_set_home_card(boolean)') is not null setfn,(select count(*) from supabase_migrations.schema_migrations where version='${M6.version}')::int recorded,
+ (select count(*) from sutifinanzas_private.events where action like 'HOME_CARD_%')::int events`;
+function homeChecks(p){
+ const user=e=>`(select u.id from auth.users u where lower(u.email)=lower(${lit(e)}))`,aff=e=>`(select a.id from public.affiliates a where a.auth_user_id=${user(e)} and not a.is_archived)`;
+ const as=(id,session)=>`select set_config('request.jwt.claims',jsonb_build_object('sub',${id},'role','authenticated','session_id','${session}')::text,true),set_config('request.jwt.claim.sub',(${id})::text,true);`;
+ const read=k=>`select '${k}' who,public.sutifinanzas_home_card() card;`;
+ return `${as(user(p.operator),'sf-release-check')}${read('operator_on')}
+  ${as(user(p.authorizer),'sf-release-check')}${read('authorizer_on')}
+  ${as(user(p.operator),'sf-release-check')}select public.sutifinanzas_set_home_card(false) set_off;${read('operator_off')}
+  ${as(user(p.manager),'sf-release-check')}${read('manager_off')}
+  ${as(user(p.authorizer),'sf-release-check')}${read('authorizer_off')}
+  ${as(`'${NOBODY}'::uuid`,'sf-release-check')}${read('nobody_off')}
+  ${as(user(p.operator),'sf-release-check')}
+  update public.impersonation_sessions set ended_at=now() where actor_real_auth_user_id=${user(p.operator)} and ended_at is null;
+  insert into public.impersonation_sessions(actor_real_auth_user_id,usuario_contexto_affiliate_id,reason,expires_at,actor_auth_session_id)
+   values(${user(p.operator)},${aff(p.authorizer)},'Ensayo de publicación SUTIFINANZAS',now()+interval '10 minutes','sf-release-check');
+  ${read('operator_attending_authorizer_off')}
+  select has_table_privilege('authenticated','sutifinanzas_private.home_card','select') authenticated_reads_table,
+   has_function_privilege('anon','public.sutifinanzas_home_card()','execute') anon_reads,has_function_privilege('anon','public.sutifinanzas_set_home_card(boolean)','execute') anon_switches,
+   (select count(*) from sutifinanzas_private.events where action='HOME_CARD_HIDDEN')::int hidden_events;`;
+}
+const hiddenCount=`select count(*)::int n from sutifinanzas_private.events where action='HOME_CARD_HIDDEN'`;
+function homeExpect(rows,hiddenBefore){
+ const c=Object.fromEntries(rows.filter(x=>x.who).map(x=>[x.who,x.card])),s=rows.find(x=>'set_off' in x),g=rows.find(x=>'authenticated_reads_table' in x);assert(s&&g,'NO_CHECK_ROW');
+ assert.deepEqual(c,{operator_on:{shown:true,visible:true},authorizer_on:{shown:true,visible:true},operator_off:{shown:false,visible:true},manager_off:{shown:false,visible:true},
+  authorizer_off:{shown:false,visible:false},nobody_off:{shown:false,visible:false},operator_attending_authorizer_off:{shown:false,visible:true}},'HOME_CARD_CHECKS');
+ assert.deepEqual(s.set_off,{shown:false});assert.deepEqual([g.authenticated_reads_table,g.anon_reads,g.anon_switches],[false,false,false],'HOME_CARD_GRANTS');
+ assert.equal(g.hidden_events,hiddenBefore+1,'HOME_CARD_EVENT');
+ return {onEveryoneSees:true,offManagerSees:true,offAuthorizerHidden:true,offNonMemberHidden:true,offTomarControlByManagerSeesAttended:true,switchRecordedInHistory:true,
+  browserCannotReadTable:true,anonCannotReadOrSwitch:true};
 }
 
 function requestersData(){
@@ -445,6 +488,33 @@ async function main(){
   proof(mode,{status:'PASS',rolledBack:!apply,requesters:r.requesters,added:r.added,updated:r.updated,unchanged:r.unchanged,allCanRequest:true,allSecretariatAsListed:true,
    allActive:true,membersBefore:before.members,membersAfter:a.members_after,canRequestAfter:a.can_request_after,grantsUnchanged:true,existingRowsUnchanged:true,moduleEnabled:before.enabled});return;
  }
- throw Error('MODE: preflight | rehearsal | db-apply | db-verify | grants | edge-deploy | edge-verify | db-recovery | tc-rehearsal | tc-apply | tc-verify | tc-recovery | hints-rehearsal | hints-apply | hints-verify | hints-recovery | del-rehearsal | del-apply | del-verify | del-recovery | edge-update | switch-on | switch-off | requesters-rehearsal | requesters-apply');
+ if(mode==='home-rehearsal'||mode==='home-verify'){
+  const p=tcPeople(),st=(await query(homeState))[0];
+  if(mode==='home-rehearsal')assert.deepEqual({tbl:st.tbl,fn:st.fn,setfn:st.setfn,recorded:st.recorded},{tbl:false,fn:false,setfn:false,recorded:0},'HOME_CARD_ALREADY_APPLIED');
+  else assert.deepEqual({tbl:st.tbl,fn:st.fn,setfn:st.setfn,recorded:st.recorded},{tbl:true,fn:true,setfn:true,recorded:1},'HOME_CARD_NOT_APPLIED');
+  const shownBefore=mode==='home-verify'?(await query(`select shown from sutifinanzas_private.home_card where singleton`))[0].shown:true;
+  assert.equal(shownBefore,true,'HOME_CARD_MUST_BE_ON_TO_CHECK');
+  const hidden=(await query(hiddenCount))[0].n;
+  const rows=await query(`begin;${mode==='home-rehearsal'?body(file(M6)):''}\n${homeChecks(p)}rollback;`,{write:true});
+  assert.deepEqual((await query(homeState))[0],st,'ROLLBACK_FAILED');
+  assert.equal((await query(`select count(*)::int n from public.impersonation_sessions where actor_auth_session_id='sf-release-check'`))[0].n,0,'TEMP_SESSION_PERSISTED');
+  proof(mode,{status:'PASS',rolledBack:true,m6Sha256:sha(raw(file(M6))),r6Sha256:sha(raw(recovery(M6))),...homeExpect(rows,hidden),temporarySessionPersisted:false,switchAfter:'on'});return;
+ }
+ if(mode==='home-apply'){
+  const st=(await query(homeState))[0];assert.deepEqual({tbl:st.tbl,fn:st.fn,setfn:st.setfn,recorded:st.recorded},{tbl:false,fn:false,setfn:false,recorded:0},'HOME_CARD_ALREADY_APPLIED');
+  const rows=await query(`begin isolation level repeatable read;${fingerprint};${hintsFp};${body(file(M6))}\n${record(M6)}\n${fingerprint};${hintsFp};commit;`,{write:true});
+  const fp=rows.filter(r=>'cron_jobs' in r),mf=rows.filter(r=>'module_catalogs' in r);assert.equal(fp.length,2);assert.equal(mf.length,2);
+  assert.deepEqual(fp[1],fp[0],'EXISTING_ROWS_CHANGED');assert.deepEqual(mf[1],mf[0],'MODULE_ROWS_CHANGED');
+  const s2=(await query(homeState))[0];assert.deepEqual(s2,{tbl:true,fn:true,setfn:true,recorded:1,events:st.events});
+  assert.deepEqual((await query(`select shown,version from sutifinanzas_private.home_card where singleton`))[0],{shown:true,version:1},'SWITCH_NOT_ON');
+  proof(mode,{status:'PASS',m6Sha256:sha(raw(file(M6))),existingRowsUnchanged:true,moduleRowsUnchanged:true,recorded:M6.version,switchAfter:'on'});return;
+ }
+ if(mode==='home-recovery'){
+  assert(process.argv.includes('--confirm-recovery'),'RECOVERY_NEEDS_--confirm-recovery');
+  await query(raw(recovery(M6)).toString('utf8'),{write:true});
+  const st=(await query(homeState))[0];assert.deepEqual({tbl:st.tbl,fn:st.fn,setfn:st.setfn},{tbl:false,fn:false,setfn:false});
+  proof(mode,{status:'PASS',r6Sha256:sha(raw(recovery(M6)))});return;
+ }
+ throw Error('MODE: preflight | rehearsal | db-apply | db-verify | grants | edge-deploy | edge-verify | db-recovery | tc-rehearsal | tc-apply | tc-verify | tc-recovery | hints-rehearsal | hints-apply | hints-verify | hints-recovery | del-rehearsal | del-apply | del-verify | del-recovery | edge-update | switch-on | switch-off | requesters-rehearsal | requesters-apply | home-rehearsal | home-apply | home-verify | home-recovery');
 }
 main().catch(x=>{console.error(x.message);process.exitCode=1;});

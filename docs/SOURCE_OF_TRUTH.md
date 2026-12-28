@@ -16,6 +16,8 @@ Secretarías y claves presupuestales: `sutifinanzas_private.secretariats` / `bud
 Admin › SUTIFINANZAS › Secretarías / Claves presupuestales. Las hojas «Clave Secretarias» y «Claves
 Presupuestales» fueron sólo la semilla y desde ahí reciben copia (ubicada por clave y nombre). Cada
 requisición guarda la clave y el nombre con que se capturó; eso es lo que leen sus informes.
+Si la tarjeta se muestra en Inicio: `sutifinanzas_private.home_card` (una fila), cambiada sólo en Admin ›
+SUTIFINANZAS › Permisos («Mostrar en Inicio»).
 
 ## Eliminar de Ahorro — H-SAVINGS-SAVER-REMOVAL-001
 

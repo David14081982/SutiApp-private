@@ -3096,6 +3096,17 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     if(r.error)throw wrap(r.error);
     return Array.isArray(r.data)?r.data:[];
   }
+  // Interruptor «Mostrar en Inicio»: el servidor dice si está encendido y si esta persona ve la tarjeta.
+  async function homeCard(){
+    const r=await db().rpc('sutifinanzas_home_card');
+    if(r.error)throw wrap(r.error);
+    return r.data;
+  }
+  async function setHomeCard(shown){
+    const r=await db().rpc('sutifinanzas_set_home_card',{p_shown:!!shown});
+    if(r.error)throw wrap(r.error);
+    return r.data;
+  }
   async function edge(body){
     const r=await db().functions.invoke('sutifinanzas-requisiciones',{body});
     if(r.error){let detail=r.data;try{if(!detail||!detail.error)detail=await r.error.context.clone().json();}catch(_){}throw wrap({message:(detail&&detail.error)||'SF_UNAVAILABLE'});}
@@ -3125,7 +3136,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
   const uuid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^(crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4)).toString(16));
   const fmt=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',minimumFractionDigits:2,maximumFractionDigits:2});
   const money=v=>fmt.format(Number(v||0));
-  window.SutifinanzasRequisiciones=Object.freeze({command,admin,findItems,upload,open,message,uuid,money,mimeOf,SFError,MAX});
+  window.SutifinanzasRequisiciones=Object.freeze({command,admin,findItems,homeCard,setHomeCard,upload,open,message,uuid,money,mimeOf,SFError,MAX});
 })();
 })();
 /* @@file screens-sutifinanzas-requisiciones.jsx */
@@ -3941,6 +3952,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     app
   }) {
     const [h, setH] = useState(null);
+    const [vis, setVis] = useState(null);
     host.app = app;
     useEffect(() => {
       ensureRoot();
@@ -3949,6 +3961,16 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       R().command('HOME').then(x => {
         if (live) setH(x);
       }).catch(() => {});
+      // «Mostrar en Inicio» (Admin › Permisos): si no se puede leer, la tarjeta se muestra como siempre.
+      R().homeCard().then(x => {
+        if (live) setVis(x || {
+          visible: true
+        });
+      }).catch(() => {
+        if (live) setVis({
+          visible: true
+        });
+      });
       const on = e => setH(e.detail);
       window.addEventListener('sutifinanzas:home', on);
       return () => {
@@ -3956,7 +3978,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         window.removeEventListener('sutifinanzas:home', on);
       };
     }, [app && app.user && app.user.id]);
-    if (!h || !h.member) return null;
+    if (!h || !h.member || !vis || vis.visible === false) return null;
     const m = h.member,
       p = new Set(m.permissions || []),
       c = h.counts || {},
@@ -8756,6 +8778,20 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
   }) {
     const [mail, setMail] = useState({});
     const members = st.members || [];
+    // «Mostrar en Inicio»: interruptor propio, fuera del estado del Admin. Se vuelve a leer tras cada cambio.
+    const [card, setCard] = useState(null);
+    useEffect(() => {
+      let live = true;
+      R().homeCard().then(x => {
+        if (live) setCard(x);
+      }).catch(() => {
+        if (live) setCard(null);
+      });
+      return () => {
+        live = false;
+      };
+    }, [st]);
+    const shown = !!(card && card.shown);
     return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("section", {
       className: "sfa-card"
     }, /*#__PURE__*/React.createElement("h2", null, "Requisiciones"), /*#__PURE__*/React.createElement("div", {
@@ -8777,7 +8813,32 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       style: {
         marginTop: 8
       }
-    }, st.enabled ? 'Las personas dadas de alta ven la tarjeta en Inicio y los folios son REQ-AAAA-N.' : 'Sólo quien administra SUTIFINANZAS ve la tarjeta, para probar; los folios son PRUEBA-AAAA-N.')), /*#__PURE__*/React.createElement("div", {
+    }, st.enabled ? 'Las personas dadas de alta ven la tarjeta en Inicio y los folios son REQ-AAAA-N.' : 'Sólo quien administra SUTIFINANZAS ve la tarjeta, para probar; los folios son PRUEBA-AAAA-N.'), card && /*#__PURE__*/React.createElement("div", {
+      style: {
+        borderTop: '1px solid #E6EAF1',
+        marginTop: 14,
+        paddingTop: 14
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 14,
+        flexWrap: 'wrap'
+      }
+    }, manage ? /*#__PURE__*/React.createElement(window.Toggle, {
+      size: "lg",
+      on: shown,
+      onClick: () => run(() => R().setHomeCard(!shown), null, shown ? 'La tarjeta quedó oculta en Inicio.' : 'La tarjeta se muestra en Inicio.'),
+      "aria-label": "Mostrar en Inicio"
+    }) : null, /*#__PURE__*/React.createElement("b", null, "Mostrar en Inicio"), /*#__PURE__*/React.createElement("span", {
+      className: "mut"
+    }, shown ? 'Se muestra' : 'Oculta')), /*#__PURE__*/React.createElement("p", {
+      className: "mut",
+      style: {
+        marginTop: 8
+      }
+    }, shown ? 'La tarjeta aparece en Inicio a las personas dadas de alta.' : 'La tarjeta no aparece en Inicio. Sólo la ve quien administra SUTIFINANZAS y, con Tomar control, la persona atendida. Las requisiciones siguen funcionando igual.'))), /*#__PURE__*/React.createElement("div", {
       className: "sfa-grid"
     }, PERMS.map(([k, label, hint]) => {
       const holders = members.filter(m => (m.permissions || []).includes(k));
@@ -9157,7 +9218,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       setOk('');
       setWarn('');
       try {
-        const res = await R().admin(action, data);
+        const res = typeof action === 'function' ? await action() : await R().admin(action, data);
         const m = typeof message === 'function' ? message(res) : message;
         if (m && m.warn) setWarn(m.warn);else setOk(m || 'Listo.');
         await st.load();

@@ -1,0 +1,174 @@
+# H-SUTIFINANZAS-REQUISICIONES-001 — Requisiciones de SUTIFINANZAS dentro de SutiApp
+
+Fecha: 2026-12-27 · Rama: `sutifinanzas` (desde origin/main 4db56f7) · Estado: **migraciones aplicadas
+en producción y módulo APAGADO; función pendiente de desplegar** (ver «Publicación»).
+
+> El repositorio es público: este documento y la evidencia guardan conteos y comprobaciones, nunca
+> correos, nombres, firmas, teléfonos ni importes reales. Las personas se nombran por su papel.
+
+## Orden del propietario (2026-12-27)
+
+Construir el módulo de requisiciones que sustituye la app de Glide (que se deja de pagar), «de forma
+quirúrgica», con estas reglas:
+
+- Registrar las 3 pantallas del Admin (Usuarios, Permisos, Notificaciones) debajo de SUTIFINANZAS.
+- Folio propio `REQ-AAAA-N`: el 1 de enero el contador vuelve a 1; `REQ-2026-745` y `REQ-2027-745`
+  nunca chocan porque el año es parte del folio. Una requisición duplicada recibe el siguiente número.
+- No agregar columnas a «Gasto por secretaría» ni a «Requisición». Los informes por secretaría salen
+  de la secretaría del gasto (H/I de «Requisición»); los de «quién captura», de la secretaría de quien
+  captura (H de «Gasto por secretaría»).
+- Paso 1: quien tenga el permiso ve «¿Para qué secretaría es?»; los demás, su secretaría fija.
+- Autoriza una sola persona (dada de alta por correo en Permisos, ampliable). La revisión de
+  comprobantes también se da de alta por correo.
+- Cambiar o quitar un concepto ya autorizado lo decide cualquiera de las dos personas con ese permiso;
+  ambas reciben aviso y el aviso abre ese concepto.
+- La carga histórica (años anteriores y 2026, con los 771 conceptos aprobados con comprobante como
+  aceptados) queda para después, cuando el sistema funcione y el propietario entregue las URL.
+
+### Segunda orden (2026-12-27): Secretarías y Claves presupuestales
+
+- Dos pantallas más en Admin › SUTIFINANZAS: **Secretarías** («Clave Secretarias») y **Claves
+  presupuestales** («Claves Presupuestales»). Valores iniciales: los de esas hojas (31 y 38, idénticos
+  a la hoja al 2026-12-27). De ahí se toman los valores del paso 1, Usuarios, Finanzas e informes.
+- Quien tiene el permiso «Administra SUTIFINANZAS» agrega, edita y elimina. **Eliminar es eliminar**
+  (sin reglas añadidas); sin historial para estas acciones.
+- Clave, nombre o correo repetidos **no se bloquean**: se guardan y una nota visible lo señala para que
+  el administrador lo corrija a mano (filas marcadas «Clave repetida» / «Nombre repetido»; en Usuarios
+  y Permisos, un correo o permiso ya dado de alta no cambia nada y lo avisa).
+- El correo de cada persona es el de la cuenta con la que entra a SutiApp.
+- El libro se actualiza con cada cambio hecho desde SutiApp: los cambios de las dos listas van a sus
+  hojas (misma clave y nombre) cuando el propietario encienda la copia.
+- Registrar las 5 pantallas en la misma excepción (un solo reemplazo de `module_visible`).
+
+## AUDIT / AUTHORITY
+
+- **Fuente única: Supabase** (`sutifinanzas_private`, 22 tablas con RLS forzada, sin acceso directo del
+  navegador). El libro recibe una **copia** que nunca toca filas de Glide; la copia queda **apagada**.
+- Archivos en el bucket privado nuevo `sutifinanzas-requisiciones` (20 MB; PDF, imagen, XML); subida y
+  lectura sólo con URL firmada emitida por la función de servidor después de que la base autoriza.
+- Avisos: el sistema de avisos existente (suscripciones de `request_push_subscriptions`, claves VAPID
+  y clave del trabajador ya configuradas); el trabajador nuevo corre cada minuto y no toca la cola de
+  avisos existente.
+- Acceso: sólo afiliados activos dados de alta en Usuarios. Todo detrás de un interruptor **apagado**:
+  apagado, sólo quien administra ve la tarjeta y los folios son `PRUEBA-AAAA-N`.
+- Única modificación de algo existente en Supabase: el reemplazo de
+  `admin_support_private.module_visible` para las 5 pantallas, con guardas de huella (md5 de la
+  definición y de la restricción) y tabla de recuperación con la definición anterior exacta.
+
+## CAMBIOS
+
+- Migración `20261227000100_sutifinanzas_requisiciones.sql` (módulo) y
+  `20261227000200_sutifinanzas_admin_screens.sql` (5 pantallas del Admin, orden 102–106; generada con
+  `scripts/register-admin-screen.js` y verificada byte por byte contra su salida).
+  Recuperación: `supabase/recovery/20261227000100_…` (apaga el módulo y la copia, revoca los puntos de
+  entrada, quita el cron; **conserva todas las filas**) y `supabase/recovery/20261227000200_…`
+  (restaura la definición anterior exacta de `module_visible` y quita las 5 secciones).
+- Función de servidor nueva `sutifinanzas-requisiciones` (`index.ts` + `sheet.mjs`; desplegar con
+  `--no-verify-jwt`; la sesión se valida dentro). Secretos: reutiliza `REQUEST_PUSH_VAPID_*`,
+  `REQUEST_PUSH_WORKER_KEY` y `ALLOWED_APP_ORIGINS`; la copia al libro usará
+  `SUTIFINANZAS_GOOGLE_SERVICE_ACCOUNT_JSON` cuando el propietario la habilite.
+- Frontend nuevo: `app/sutifinanzas-requisiciones-repository.js`,
+  `app/screens-sutifinanzas-requisiciones.jsx`, `app/sutifinanzas-requisiciones-admin.jsx`.
+- Puntos de conexión: `app/screens-admin.jsx` (5 módulos, permiso de menú, grupo SUTIFINANZAS y el
+  selector de vista), `app/screens-home-r2.jsx` (tarjeta en Inicio antes de Votaciones),
+  `scripts/build-bundle.js` (3 archivos en el orden del bundle), `sw.js` (aviso `kind:'sutifinanzas'`
+  abre `#/sutifinanzas?req=…&concept=…`). Versión 2026122701 en los 4 lugares.
+
+## Secretarías y Claves presupuestales (cómo quedó)
+
+- Cada fila guarda su **clave** (número de la hoja) y su **nombre**; ambos se pueden editar y repetir.
+  El número interno de la fila no se muestra.
+- Cada requisición guarda la clave y el nombre de su secretaría, de la secretaría de quien captura y de
+  su partida **tal como se capturaron** (al guardar, corregir, enviar o duplicar). Editar o eliminar
+  después una secretaría o partida no cambia lo ya pedido; un borrador debe elegir otra si la suya ya
+  no existe. Una persona cuya secretaría se eliminó queda «Sin secretaría» en Usuarios.
+- La copia al libro escribe la **clave** (no el número interno) en las columnas de clave.
+- Cola de la copia: se llena siempre (requisiciones y cambios de las listas) y sólo se escribe cuando el
+  propietario la encienda; los cambios de las listas se aplican uno a la vez y en orden. Agregar añade
+  una fila al final; editar cambia clave y nombre de la fila con la clave y nombre anteriores; eliminar
+  borra esa fila. Las fórmulas de los informes del libro leen «Gasto por secretaría» y
+  «Presupuesto Autorizado 2026», no estas dos hojas (revisado en solo lectura).
+- Se corrigió además que el trabajador sólo despertaba cuando había avisos por enviar: ahora también
+  despierta si la copia está encendida y hay cambios pendientes.
+
+## Correcciones encontradas en la QA visual local (antes de cerrar)
+
+- El servidor ignoraba «Guardar mi firma para las siguientes» al **enviar** (sí la guardaba al
+  autorizar). Corregido en la migración; la prueba de base lo cubre.
+- «Comprobantes por revisar» mostraba el comprobante de un **gasto agregado aún sin autorizar** (y al
+  abrirlo no aparecía). Ahora Finanzas sólo lista, cuenta y revisa comprobantes de conceptos
+  autorizados (`SF_RECEIPT_NOT_READY` si se intenta antes) y recibe el aviso «comprobante subido»
+  cuando quien autoriza aprueba ese gasto. El solicitante sigue viendo su gasto agregado con
+  «Espera que se autorice».
+- Borrar una requisición desde su detalle hacía caer la pantalla (la acción devuelve un resumen, no el
+  detalle completo). Ahora recarga el detalle.
+- Al abrir «Pedir un gasto» antes de que llegara el inicio del módulo, el selector «¿Para qué
+  secretaría es?» mostraba la primera secretaría en lugar de la propia.
+- Detalles: monto aprobado visible cuando no se aprobó todo; el aviso «Toda la requisición» usa el
+  mismo monto que el servidor (sin conceptos rechazados ni quitados); la petición de cambio ya no se
+  repite en la vista del solicitante; tabla de Usuarios legible en celular y confirmación de «Quitar»
+  como ventana flotante.
+
+## VERIFY (local, sin producción)
+
+- `scripts/test-sutifinanzas-requisiciones.js` (PGlite con el entorno capturado de producción en solo
+  lectura): **22/22 PASS** (incluye Secretarías y Claves presupuestales y la cola de la copia).
+- `scripts/test-sutifinanzas-requisiciones-edge.mjs` (sin red): **9/9 PASS** (incluye la copia de las
+  dos listas a sus hojas: agregar, editar, eliminar, reintento sin duplicar).
+- Contrato de pantallas (`scripts/screen-permission-contract.js`): sólo marca las 5 pantallas nuevas
+  como «falta registro» porque la foto de producción es anterior a la migración; simulando la foto
+  con la migración aplicada (definición real resultante de `module_visible` y las 5 secciones):
+  **0 errores**. Como `build-pages-site.js` corre este contrato, la publicación **falla** hasta
+  refrescar la foto después de aplicar la migración (`scripts/audit-screen-permission-coverage.js`,
+  sólo lectura, mismo procedimiento que publicaciones anteriores). `test-pages-deployment.js` falla hoy
+  por esa misma razón.
+- QA visual en Chrome con un banco local (PGlite + migraciones + personas sintéticas + capa de
+  Supabase simulada): asistente de 3 pasos con cotización y firma, autorización por concepto y
+  completa, comentario, pedir información y respuesta, conversación, comprobante, devolver,
+  clasificar, aviso con vista previa, pedir cambio de algo autorizado y su decisión desde el enlace
+  del aviso, gasto agregado, duplicar (siguiente folio), borrar y recuperar, autoaprobación registrada
+  en el historial, las 5 pantallas del Admin en PC y celular, letra grande; en Secretarías y Claves
+  presupuestales: clave sugerida, clave y nombre repetidos marcados, editar, eliminar con ventana; correo
+  y permiso repetidos avisados. 0 errores de consola.
+- Bundle regenerado (`scripts/build-bundle.js`): `node --check` OK; comparado por secciones contra el
+  bundle anterior sólo cambian los 3 archivos nuevos, `screens-admin.jsx` y `screens-home-r2.jsx`.
+- Registro de arquitectura regenerado: `generate-architecture-registry.py check` = **FRESH**.
+- `scripts/test-global-image-regression-production-live.js` (obligatoria por tocar `sw.js`) prueba el
+  sitio publicado: se corre después de publicar.
+
+## Publicación (2026-12-27, autorizada por el propietario: «sí, aplica las migraciones y publica»)
+
+Con `scripts/release-sutifinanzas-requisiciones.js` (evidencia en
+`docs/qa/evidence/sutifinanzas-requisiciones-20261227/release.json`, sólo conteos y hashes):
+
+- **preflight** PASS: nada instalado, versiones libres, `module_visible` y la regla de permisos en la
+  base que protege la migración de pantallas; avisos, cron, pg_net y secretos de la bóveda presentes.
+- **Contrato de pantallas con foto fresca**: tal cual, 10 errores esperados (las 5 pantallas sin
+  registrar); con las dos migraciones en una transacción revertida, 0 errores.
+- **rehearsal** PASS (revertida): ninguna fila existente cambió; sólo 5 secciones, 1 bucket privado y
+  1 tarea programada nuevos; 31 secretarías y 38 claves; apagado; rechaza sin sesión, a quien no es
+  miembro (sin tarjeta) y a quien no es administrador.
+- **db-apply** PASS: ambas migraciones y sus filas de `schema_migrations` en una sola transacción;
+  ninguna fila existente cambió. **db-verify** PASS.
+- **grants** PASS con el script local fuera del repositorio: 3 personas y 13 permisos (los decididos
+  por el propietario); nadie con secretaría ni «Pide gastos» todavía. Comprobado desde cada cuenta: las
+  dos personas con «administrar» ven la tarjeta (apagado) y las 5 pantallas; quien autoriza no ve nada
+  mientras el módulo esté apagado, como se diseñó.
+- Foto de pantallas de producción refrescada (`audit-screen-permission-coverage.js`): contrato PASS;
+  `build-pages-site.js` y `test-pages-deployment.js` PASS; las dos comprobaciones de compatibilidad que
+  corre Pages PASS.
+- **Función `sutifinanzas-requisiciones` NO desplegada**: la credencial de la API de Supabase guardada
+  está vencida («Invalid access token») y la sesión de la línea de comandos pertenece a otra cuenta sin
+  acceso al proyecto. Mientras falte, en modo apagado no se pueden subir archivos ni salen avisos al
+  celular (quedan en cola y se envían al desplegarla); las pantallas del Admin sí funcionan. Se despliega
+  con `release-sutifinanzas-requisiciones.js edge-deploy` y `edge-verify` en cuanto haya credencial.
+
+## Pendiente (requiere autorización del propietario)
+
+1. Credencial nueva de Supabase y desplegar la función (`edge-deploy`, `edge-verify`).
+2. Regresión de imágenes en vivo después de publicar (si no quedó registrada abajo).
+3. Dar de alta a quienes piden gastos (Admin › Usuarios: correo de acceso, secretaría, «Pide gastos»).
+4. Encender el módulo desde Admin › Permisos cuando el propietario lo decida.
+5. Copia al libro: dar a la cuenta de servicio permiso de edición del libro, confirmar el mapeo de
+   columnas y el valor «Eliminado», y encenderla (incluye los cambios acumulados de las dos listas).
+6. Migración histórica con las URL del propietario.

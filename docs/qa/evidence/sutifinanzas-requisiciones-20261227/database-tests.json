@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "environment": "isolated PostgreSQL (PGlite) · synthetic people and amounts · no network",
+  "checks": [
+    "baseline: captured live module_visible reproduces the production hash used by the guard",
+    "module migration: 22 private tables with forced RLS, browser roles denied, bucket private, no storage policies added",
+    "screen registration: only the 5 entries are added, assignments untouched, principal admin sees them, affiliates-only module admin does not",
+    "admin: affiliates-only module admin and plain affiliates are denied; manager adds a requester by email; Baja and unknown emails refused",
+    "disabled module: only managers see it; ordinary requester gets no member; test folio PRUEBA-AAAA-N",
+    "enabling: manager switch; Permisos by email; manage cannot be left without a holder",
+    "folio: REQ-AAAA-N starts at 1 per year, never collides with other years or migrated numbers",
+    "notices: authorizer gets one notice and one push per device; requester cannot decide or capture for other secretariats",
+    "authorizer: per-concept decision with saved signature, partial result notice, ready to classify notice",
+    "whole requisition: ask for information, requester reply closes it, approve all with saved signature, self-approval recorded",
+    "capture for another secretariat: gasto secretariat differs from the captor secretariat",
+    "delete only without authorized concepts, with reason and undo; duplicate gets the next folio when sent",
+    "receipts: upload through prepared private file, reviewer returns, requester corrects, reviewer accepts and the requisition closes",
+    "authorized concept: requester asks to change and to remove; either holder of the decide permission decides; both get the notice",
+    "added expense goes to the authorizer and reopens review; follow-up needs every approved concept classified",
+    "templates: editable, placeholders validated, reset restores the original text, rendered in the next notice",
+    "Secretarías and Claves presupuestales: manager adds, edits and deletes; repeats are saved and flagged; requisitions keep what was captured",
+    "support session (tomar control) blocks the module; history and signatures are immutable",
+    "push worker: service role claims leased jobs with the sutifinanzas kind, receipts finish them, removed members are suppressed",
+    "sheet copy: changes are queued while it is off and nothing is claimed; once on, requisitions and one list change at a time in order",
+    "module recovery: switches off, revokes entry points and keeps every row",
+    "screen recovery restores the exact previous module_visible definition"
+  ]
+}

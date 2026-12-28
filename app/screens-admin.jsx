@@ -32,6 +32,11 @@
     {id:'reportes_jc',label:'Reportes JC',icon:'receipt',desc:'Informes mensuales y anuales de la Secretaría de Finanzas',ready:true,registration:{version:'20261027000300',totalOnly:false,boundary:'Read-only Google loan/request and canonical savings case counts; authenticated template export',readPermissions:['program_requests.read','savings.read','savings.reports'],writePermissions:[],sections:[],backendEvidence:'supabase/migrations/20261027000300_reports_jc_screen.sql',isolatedTest:'scripts/test-reports-jc-rules.mjs'}},
     {id:'inversores',accessModule:'finanzas',label:'Inversores',icon:'trending',desc:'Inversionistas, contratos, movimientos y obligaciones',ready:true},
     {id:'sutifinanzas',label:'SUTIFINANZAS',icon:'finance',desc:'Gasto por Secretaría · consulta de Google Sheets',ready:true,registration:{version:'20261004000200',totalOnly:false,boundary:'Google Sheets direct read-only Gasto por secretaría; no financial persistence',readPermissions:['program_requests.read'],writePermissions:[],sections:[],backendEvidence:'supabase/functions/sutifinanzas/report.mjs',isolatedTest:'scripts/test-sutifinanzas.js'}},
+    {id:'sutifinanzas_usuarios',label:'Usuarios',icon:'users',desc:'SUTIFINANZAS · quién pide gastos',ready:true,registration:{version:'20261227000200',totalOnly:false,boundary:'SUTIFINANZAS requisiciones: personas dadas de alta y secretaría; escritura sólo con permiso manage del módulo',readPermissions:['program_requests.read'],writePermissions:[],sections:[],backendEvidence:'supabase/migrations/20261227000100_sutifinanzas_requisiciones.sql',isolatedTest:'scripts/test-sutifinanzas-requisiciones.js'}},
+    {id:'sutifinanzas_permisos',label:'Permisos',icon:'lock',desc:'SUTIFINANZAS · quién autoriza y quién revisa',ready:true,registration:{version:'20261227000200',totalOnly:false,boundary:'SUTIFINANZAS requisiciones: permisos por correo y encendido del módulo; escritura sólo con permiso manage del módulo',readPermissions:['program_requests.read'],writePermissions:[],sections:[],backendEvidence:'supabase/migrations/20261227000100_sutifinanzas_requisiciones.sql',isolatedTest:'scripts/test-sutifinanzas-requisiciones.js'}},
+    {id:'sutifinanzas_notificaciones',label:'Notificaciones',icon:'bell',desc:'SUTIFINANZAS · textos de los avisos',ready:true,registration:{version:'20261227000200',totalOnly:false,boundary:'SUTIFINANZAS requisiciones: textos editables de avisos; escritura sólo con permiso manage del módulo',readPermissions:['program_requests.read'],writePermissions:[],sections:[],backendEvidence:'supabase/migrations/20261227000100_sutifinanzas_requisiciones.sql',isolatedTest:'scripts/test-sutifinanzas-requisiciones.js'}},
+    {id:'sutifinanzas_secretarias',label:'Secretarías',icon:'folder',desc:'SUTIFINANZAS · Clave Secretarias',ready:true,registration:{version:'20261227000200',totalOnly:false,boundary:'SUTIFINANZAS requisiciones: catálogo Clave Secretarias; escritura sólo con permiso manage del módulo',readPermissions:['program_requests.read'],writePermissions:[],sections:[],backendEvidence:'supabase/migrations/20261227000100_sutifinanzas_requisiciones.sql',isolatedTest:'scripts/test-sutifinanzas-requisiciones.js'}},
+    {id:'sutifinanzas_claves',label:'Claves presupuestales',icon:'receipt',desc:'SUTIFINANZAS · Claves Presupuestales',ready:true,registration:{version:'20261227000200',totalOnly:false,boundary:'SUTIFINANZAS requisiciones: catálogo Claves Presupuestales; escritura sólo con permiso manage del módulo',readPermissions:['program_requests.read'],writePermissions:[],sections:[],backendEvidence:'supabase/migrations/20261227000100_sutifinanzas_requisiciones.sql',isolatedTest:'scripts/test-sutifinanzas-requisiciones.js'}},
     { id:'document_generation',label:'Documentos y Firmas',icon:'doc',desc:'Plantillas, firmantes y documentos autorizados',ready:true },
     { id: 'login_history', label: 'Historial de accesos', icon: 'clock', desc: 'Inicios de sesión y teléfonos', ready: true },
     { id: 'votaciones', label: 'Votaciones y consultas', icon: 'checkCircle', desc: 'Consultas, preguntas y resultados', ready: true },
@@ -82,6 +87,7 @@
     reportes_jc:'savings.reports',
     finance_blocks:'program_requests.read',
     sutifinanzas:'program_requests.read',
+    sutifinanzas_usuarios:'program_requests.read',sutifinanzas_permisos:'program_requests.read',sutifinanzas_notificaciones:'program_requests.read',sutifinanzas_secretarias:'program_requests.read',sutifinanzas_claves:'program_requests.read',
     sicof:'savings.read',
     farma:'program_catalog.read',document_generation:'document_generation.config.read',login_history:'authorization.read',
     votaciones:'votaciones.read',votaciones_nominal:'votaciones.export_identified_votes',
@@ -92,7 +98,7 @@
   const ADMIN_DESKTOP_GROUPS = Object.freeze([
     {id:'reportes_jc',label:'Reportes JC',icon:'receipt',modules:['reportes_jc']},
     {id:'inversores',label:'Inversores',icon:'trending',modules:['inversores']},
-    {id:'sutifinanzas',label:'SUTIFINANZAS',icon:'finance',modules:['sutifinanzas']},
+    {id:'sutifinanzas',label:'SUTIFINANZAS',icon:'finance',modules:['sutifinanzas','sutifinanzas_usuarios','sutifinanzas_permisos','sutifinanzas_notificaciones','sutifinanzas_secretarias','sutifinanzas_claves']},
     { id:'access_control', label:'Acceso y control', icon:'shield', modules:['administrators','screen_permissions','impersonation','login_history'] },
     { id:'people', label:'Personas y operación', icon:'users', modules:['affiliates','requests','documents_admin','document_generation'] },
     { id:'finance', label:'Finanzas', icon:'finance', modules:['finanzas','finance_blocks','sicof','fondos','flujos','inversion'] },
@@ -551,6 +557,7 @@
     else if(view==='reportes_jc')body=React.createElement(window.ReportsJcAdminModule,{app,onBack:()=>setView('menu'),header:headerFn});
     else if(view==='inversores')body=React.createElement(window.InvestorsAdminModule,{app,onBack:()=>setView('menu'),header:headerFn});
     else if(view==='sutifinanzas')body=React.createElement(window.SutifinanzasAdminModule,{app,onBack:()=>setView('menu'),header:headerFn});
+    else if(view==='sutifinanzas_usuarios'||view==='sutifinanzas_permisos'||view==='sutifinanzas_notificaciones'||view==='sutifinanzas_secretarias'||view==='sutifinanzas_claves')body=React.createElement(window.SutifinanzasRequisicionesAdmin,{app,screen:view,onBack:()=>setView('menu'),header:headerFn});
     else if(view==='finance_blocks')body=React.createElement(window.FinanceBlocksModule,{app,onBack:()=>setView('menu'),header:headerFn});
     else if(view==='sicof')body=React.createElement(window.SicofAdminModule,{app,onBack:()=>setView('menu'),header:headerFn});
     else if(view==='fondos')body=React.createElement(window.FondosModule,{app,onBack:()=>setView('menu'),header:headerFn});

@@ -1,0 +1,131 @@
+{
+  "preflight": {
+    "status": "PASS",
+    "m1Sha256": "5fd77e824026f19a4572cd14b00f8b01c3d812e9edc86e85f1f7269b9c11f89f",
+    "m2Sha256": "0fe3e79a6b61ae2830b7d300bbf9b5dcc3d3d8b1e42c93ca2ef6bcc1bc21ee47",
+    "r1Sha256": "dd6a613764c81f7b9e3ccffdbf25254ee3ffb7fde39dc9bb7485ba229e8109bb",
+    "r2Sha256": "91426416d49dc7b19e4941bedef342aa8b9be875f3b7071254ce4349625c5686",
+    "edgeSha256": {
+      "index.ts": "660e2d0fbafd609b8610790dcd344b28f9a55e837e8049f8559fe2b64cc0e082",
+      "sheet.mjs": "0ed34ec74ee33a584ecc999dc279328b7eddbb118d6dea2eae73a1fb1fb361dd"
+    },
+    "fingerprint": {
+      "sections": "81f6fb38471ac669341bf5226914f32a",
+      "new_sections": 0,
+      "responsibilities": "e68ac8ab5038353282388f76db4ae163",
+      "assignments": "6113594d931cc3f4c52603bae7848299",
+      "roles": "3781956d156435ffbc8d08e171776569",
+      "role_permissions": "7b0bf09a19af2be8c084e87c47512951",
+      "push_config": "cabdc77efeff4ac45a1d724a0940b281",
+      "push_subscriptions": 445,
+      "affiliates": 1186,
+      "buckets": "0469908a37240c9910f3f3e66c58bac3",
+      "new_bucket": 0,
+      "cron_jobs": "fe6ea0aed56ec318a97a8a5c08ad42af",
+      "new_cron": 0
+    },
+    "at": "2026-12-28T00:01:28.706Z"
+  },
+  "rehearsal": {
+    "status": "PASS",
+    "rolledBack": true,
+    "m1Sha256": "5fd77e824026f19a4572cd14b00f8b01c3d812e9edc86e85f1f7269b9c11f89f",
+    "m2Sha256": "0fe3e79a6b61ae2830b7d300bbf9b5dcc3d3d8b1e42c93ca2ef6bcc1bc21ee47",
+    "r1Sha256": "dd6a613764c81f7b9e3ccffdbf25254ee3ffb7fde39dc9bb7485ba229e8109bb",
+    "r2Sha256": "91426416d49dc7b19e4941bedef342aa8b9be875f3b7071254ce4349625c5686",
+    "edgeSha256": {
+      "index.ts": "660e2d0fbafd609b8610790dcd344b28f9a55e837e8049f8559fe2b64cc0e082",
+      "sheet.mjs": "0ed34ec74ee33a584ecc999dc279328b7eddbb118d6dea2eae73a1fb1fb361dd"
+    },
+    "existingRowsUnchanged": true,
+    "newRows": {
+      "sections": 5,
+      "bucket": 1,
+      "cronJob": 1
+    },
+    "catalogs": {
+      "secretariats": 31,
+      "budgetItems": 38
+    },
+    "switchedOff": true,
+    "bucketPrivate": true,
+    "refusals": [
+      "no session",
+      "non-member home",
+      "non-admin admin state"
+    ],
+    "at": "2026-12-28T00:01:43.274Z"
+  },
+  "db-apply": {
+    "status": "PASS",
+    "m1Sha256": "5fd77e824026f19a4572cd14b00f8b01c3d812e9edc86e85f1f7269b9c11f89f",
+    "m2Sha256": "0fe3e79a6b61ae2830b7d300bbf9b5dcc3d3d8b1e42c93ca2ef6bcc1bc21ee47",
+    "r1Sha256": "dd6a613764c81f7b9e3ccffdbf25254ee3ffb7fde39dc9bb7485ba229e8109bb",
+    "r2Sha256": "91426416d49dc7b19e4941bedef342aa8b9be875f3b7071254ce4349625c5686",
+    "edgeSha256": {
+      "index.ts": "660e2d0fbafd609b8610790dcd344b28f9a55e837e8049f8559fe2b64cc0e082",
+      "sheet.mjs": "0ed34ec74ee33a584ecc999dc279328b7eddbb118d6dea2eae73a1fb1fb361dd"
+    },
+    "existingRowsUnchanged": true,
+    "recorded": [
+      "20261227000100",
+      "20261227000200"
+    ],
+    "at": "2026-12-28T00:01:57.212Z"
+  },
+  "db-verify": {
+    "status": "PASS",
+    "switchedOff": true,
+    "catalogs": {
+      "secretariats": 31,
+      "budgetItems": 38
+    },
+    "members": 0,
+    "grants": 0,
+    "grantsByPermission": {},
+    "bucketPrivate": true,
+    "anonExecute": false,
+    "refusals": [
+      "no session",
+      "non-member home",
+      "non-admin admin state"
+    ],
+    "at": "2026-12-28T00:02:08.849Z"
+  },
+  "grants": {
+    "status": "PASS",
+    "members": 3,
+    "grants": 13,
+    "with_request": 0,
+    "existingRowsUnchanged": true,
+    "at": "2026-12-28T00:02:21.090Z"
+  },
+  "db-verify-after-grants": {
+    "status": "PASS",
+    "switchedOff": true,
+    "catalogs": {
+      "secretariats": 31,
+      "budgetItems": 38
+    },
+    "members": 3,
+    "grants": 13,
+    "grantsByPermission": {
+      "authorize": 1,
+      "capture_other": 1,
+      "delete_authorized": 2,
+      "edit_authorized": 2,
+      "manage": 2,
+      "receipts": 1,
+      "review": 2,
+      "view_all": 2
+    },
+    "bucketPrivate": true,
+    "anonExecute": false,
+    "refusals": [
+      "no session",
+      "non-member home",
+      "non-admin admin state"
+    ],
+    "at": "2026-12-28T00:02:24.467Z"
+  }
+}

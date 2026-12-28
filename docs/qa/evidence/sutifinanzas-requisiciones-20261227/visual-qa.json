@@ -1,0 +1,61 @@
+{
+  "capturedAt": "2026-12-27T20:17:59.516Z",
+  "productionWrites": 0,
+  "network": "localhost only",
+  "bench": "PGlite with the captured read-only production admin layer + migrations 20261227000100/20261227000200 (5 admin screens); synthetic personas (requester x2, authorizer, follow-up/receipts, manager, Baja); Supabase client simulated against the local database; Chrome headless 390x844 and 1366x900",
+  "scenarios": [
+    [
+      "home cards per permission set (requester, follow-up, authorizer, manager, Baja sees nothing)",
+      "PASS"
+    ],
+    [
+      "Admin Usuarios / Permisos / Notificaciones on PC and phone; non-manager gets the no-access notice",
+      "PASS"
+    ],
+    [
+      "3-step wizard: validation messages, budget item search, quote upload, VAT, signature, sent screen with REQ-YYYY-1",
+      "PASS"
+    ],
+    [
+      "authorizer: by requisition and by concept, comment, approve with signature, reject with reason",
+      "PASS"
+    ],
+    [
+      "requester: receipt upload with validation, request change of an authorized concept, duplicate (next folio on submit: REQ-YYYY-5)",
+      "PASS"
+    ],
+    [
+      "follow-up via notice deep link (#/sutifinanzas?req=&concept=): decide change, accept receipt, classify with suggestions, notice preview",
+      "PASS"
+    ],
+    [
+      "capture for another secretariat preselects the own secretariat",
+      "PASS"
+    ],
+    [
+      "info request + chat reply, delete with confirmation, recover, self-approval recorded in history, PC and largest text size",
+      "PASS"
+    ],
+    [
+      "added expense hidden from receipts review until authorized; returned receipt shows «Corrige tu comprobante»",
+      "PASS"
+    ],
+    [
+      "notice templates: save, invalid placeholder rejected, restore original; Baja email refused; remove-person dialog; module off view",
+      "PASS"
+    ],
+    [
+      "Admin Secretarías / Claves presupuestales on PC: suggested next clave, add, repeated clave and repeated name saved with visible notes and tags, inline edit, delete dialog; affiliate wizard lists the new clave; sheet outbox ops queued in order",
+      "PASS"
+    ],
+    [
+      "repeated email in Usuarios and repeated permission in Permisos: nothing changes, visible note for manual correction",
+      "PASS"
+    ],
+    [
+      "Secretarías and Claves presupuestales on phone (390x844)",
+      "PASS"
+    ]
+  ],
+  "consoleErrors": 0
+}

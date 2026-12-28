@@ -1,5 +1,18 @@
 # Fuentes de verdad
 
+## Requisiciones de SUTIFINANZAS — H-SUTIFINANZAS-REQUISICIONES-001 (candidato local)
+
+Fuente única: `sutifinanzas_private` en Supabase (requisiciones, conceptos, comprobantes, archivos,
+mensajes, firmas, avisos e historial; contador de folios por año). Archivos: bucket privado
+`sutifinanzas-requisiciones`, sólo con URL firmada de la función `sutifinanzas-requisiciones`. El libro
+«Finanzas» («Requisición» y «Gasto por secretaría») es **copia**: se identifica por UUID propio
+(PATROCI / A-B) y nunca lee ni reescribe filas de Glide; no es fuente ni fallback. El presupuesto sigue
+viviendo en el libro. Los datos de Glide siguen en el libro hasta la migración histórica.
+Secretarías y claves presupuestales: `sutifinanzas_private.secretariats` / `budget_items`, editadas en
+Admin › SUTIFINANZAS › Secretarías / Claves presupuestales. Las hojas «Clave Secretarias» y «Claves
+Presupuestales» fueron sólo la semilla y desde ahí reciben copia (ubicada por clave y nombre). Cada
+requisición guarda la clave y el nombre con que se capturó; eso es lo que leen sus informes.
+
 ## Eliminar de Ahorro — H-SAVINGS-SAVER-REMOVAL-001
 
 Sin fuente nueva. Quien no está en `savings_participants` no es ahorrador: al eliminarlo desaparece de

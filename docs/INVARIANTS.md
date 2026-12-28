@@ -622,3 +622,24 @@ Classify the obligation program before resolving a loan fund. Never blanket-igno
 - **INV-257:** todo ZIP del expediente (completo, base, programa, solicitud, selección y «Exportar expediente» de la ficha) se llama «número de agremiado + espacio + nombre completo» (por ejemplo `11355 LOPEZ DIAZ DANIEL OCTAVIO.zip`, H-AFFILIATE-ZIP-NAME-001) y contiene una sola carpeta principal con ese mismo nombre; las subcarpetas y los nombres de los archivos internos no cambian.
 
 - **INV-258:** J («Fecha solicitud») de `Historial de solicitudes` se escribe con el día calendario de `America/Hermosillo` del instante de creación (H-REQUEST-DATE-SONORA-001); un timestamp sin zona explícita se rechaza. El día UTC anterior sólo se acepta para reconocer filas ya escritas, nunca se escribe.
+
+## Requisiciones de SUTIFINANZAS — ADR-133
+
+- **INV-259:** el navegador no tiene acceso directo a `sutifinanzas_private` ni al bucket
+  `sutifinanzas-requisiciones`: todo pasa por `sutifinanzas_command` / `sutifinanzas_admin_command`
+  (que validan sesión, afiliado activo dado de alta y permiso) y por URL firmadas que emite la
+  función de servidor después de que la base autoriza (subida a una ruta única por archivo; lectura de
+  300 s); la clave de servicio sólo vive ahí.
+- **INV-260:** el folio es `REQ-AAAA-N` (o `PRUEBA-AAAA-N` con el módulo apagado), asignado al enviar
+  con un contador por año; nunca se reutiliza ni se reescribe.
+- **INV-261:** firmas, historial y decisiones son inmutables; algo autorizado sólo cambia por una
+  petición con motivo decidida por quien tenga el permiso, y queda en el historial.
+- **INV-262:** Finanzas sólo lista, cuenta y revisa comprobantes de conceptos autorizados.
+- **INV-263:** en «Requisición» y «Gasto por secretaría» la copia al libro sólo actualiza filas cuyo
+  identificador es un UUID propio y agrega filas nuevas en RAW; nunca modifica, borra ni reordena filas
+  de Glide, encabezados ni columnas. Única excepción, por decisión del propietario (2026-12-27): en
+  «Clave Secretarias» y «Claves Presupuestales» la copia repite lo que el administrador hace en SutiApp
+  (agrega, cambia o quita la fila con esa clave y nombre), sin tocar encabezados ni otras columnas.
+- **INV-264:** una requisición guarda la clave y el nombre de la secretaría y de la clave presupuestal
+  con que se capturó; editar o eliminar una entrada de las listas no cambia requisiciones enviadas.
+  Las repeticiones no se bloquean: se señalan para corrección manual.

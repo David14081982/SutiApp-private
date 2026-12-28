@@ -1,0 +1,150 @@
+'use strict';
+// H-SUTIFINANZAS-REQUISICIONES-001 release (ADR-133): migrations 20261227000100 (module, switched OFF) and
+// 20261227000200 (5 Admin screens), Edge sutifinanzas-requisiciones. Run only with the owner's approval.
+//   preflight     read only: nothing installed yet, versions free, module_visible / permission check at the
+//                 baseline the screen migration guards, push + cron + vault dependencies present.
+//   rehearsal     ONE transaction that is ROLLED BACK: both migrations, then the checks of db-verify plus the
+//                 proof that no existing row changed (except the 5 new Admin sections, 1 bucket, 1 cron job).
+//   db-apply      write: both migrations + their schema_migrations rows in one REPEATABLE READ transaction.
+//   db-verify     read only: installed and switched off, 31/38 catalog rows, 5 sections, private bucket, the
+//                 command refuses no session, a non-member sees no card, the Admin command denies a non-admin.
+//   grants        write, needs --confirm-grants --sql=<local file OUTSIDE the repo>: the owner's initial grants.
+//   edge-deploy   write: deploys index.ts + sheet.mjs (verify_jwt false: every route validates its own caller).
+//   edge-verify   read only: the deployed function answers its own JSON refusal without a session.
+//   db-recovery   write, needs --confirm-recovery: supabase/recovery 200 then 100.
+// Env: SUTIAPP_ENV_FILE / SUTIAPP_PG_DIR as in voting-consultas-db.js. Evidence keeps counts and hashes only.
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict');
+const {query,env}=require('./voting-consultas-db.js');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'docs/qa/evidence/sutifinanzas-requisiciones-20261227');
+const M1={version:'20261227000100',name:'sutifinanzas_requisiciones'},M2={version:'20261227000200',name:'sutifinanzas_admin_screens'};
+const file=m=>'supabase/migrations/'+m.version+'_'+m.name+'.sql',recovery=m=>'supabase/recovery/'+m.version+'_'+m.name+'.sql';
+const slug='sutifinanzas-requisiciones',edgeFiles=['index.ts','sheet.mjs'];
+const SECTIONS=['admin_sutifinanzas_usuarios','admin_sutifinanzas_permisos','admin_sutifinanzas_notificaciones','admin_sutifinanzas_secretarias','admin_sutifinanzas_claves'];
+const raw=f=>fs.readFileSync(path.join(root,f)),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+const e=env(),api='https://api.supabase.com/v1/projects/'+new URL(e.SUPABASE_URL).hostname.split('.')[0];
+const lit=s=>"'"+String(s).replace(/'/g,"''")+"'";
+const arg=k=>{const a=process.argv.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):null;};
+// The migration's own begin;/commit; lines are removed: the release wraps everything in one transaction.
+const body=f=>raw(f).toString('utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace(/^begin;[ \t]*$/m,'').replace(/^commit;[ \t]*$(?![\s\S]*^commit;)/m,'');
+const record=m=>{const sql=body(file(m));assert(!sql.includes('$sfrelease$'));
+ return `insert into supabase_migrations.schema_migrations(version,name,statements) values('${m.version}','${m.name}',array[$sfrelease$${sql}$sfrelease$]);`;};
+const digest=(t,where='true')=>`md5(coalesce((select jsonb_agg(to_jsonb(x) order by to_jsonb(x)::text)::text from ${t} x where ${where}),'[]'))`;
+const keys=SECTIONS.map(lit).join(',');
+// Existing rows that must not change (new rows of this release are excluded by key).
+const fingerprint=`select ${digest('public.admin_section_definitions',`x.section_key not in (${keys})`)} sections,
+ (select count(*) from public.admin_section_definitions where section_key in (${keys}))::int new_sections,
+ ${digest('public.admin_section_responsibilities')} responsibilities,${digest('public.admin_assignments')} assignments,
+ ${digest('public.admin_roles')} roles,${digest('public.admin_role_permissions')} role_permissions,${digest('public.request_push_config')} push_config,
+ (select count(*) from public.request_push_subscriptions)::int push_subscriptions,(select count(*) from public.affiliates)::int affiliates,
+ ${digest('storage.buckets',`x.id<>'sutifinanzas-requisiciones'`)} buckets,(select count(*) from storage.buckets where id='sutifinanzas-requisiciones')::int new_bucket,
+ md5(coalesce((select string_agg(jobname||':'||schedule||':'||command,'|' order by jobid) from cron.job where jobname<>'sutifinanzas-web-push'),'')) cron_jobs,
+ (select count(*) from cron.job where jobname='sutifinanzas-web-push')::int new_cron`;
+const state=`select to_regnamespace('sutifinanzas_private') is not null schema_exists,
+ to_regprocedure('public.sutifinanzas_command(text,jsonb)') is not null command_exists,
+ (select count(*) from supabase_migrations.schema_migrations where version in ('${M1.version}','${M2.version}'))::int recorded,
+ (select count(*) from public.admin_section_definitions where section_key in (${keys}))::int sections,
+ md5(pg_get_functiondef('admin_support_private.module_visible(uuid,text)'::regprocedure)) module_visible_md5`;
+const BASE={module_visible_md5:'e424706e689b02c32e76334041ba61cb',permission_check_md5:'0d01cf823d0232a4d4cefbebfa4bce18'};
+const NOBODY='00000000-0000-0000-0000-00000000f001';
+// Checks run inside the transaction (rehearsal) or in a read-only one (db-verify). Each refusal is caught in SQL.
+const checks=`select (select to_jsonb(s) from (select enabled,sheet_sync_enabled from sutifinanzas_private.settings where singleton) s) settings,
+ (select count(*) from sutifinanzas_private.secretariats)::int secretariats,(select count(*) from sutifinanzas_private.budget_items)::int budget_items,
+ (select count(*) from sutifinanzas_private.members)::int members,(select count(*) from sutifinanzas_private.grants)::int grants,
+ (select count(*) from sutifinanzas_private.requisitions)::int requisitions,
+ (select public from storage.buckets where id='sutifinanzas-requisiciones') bucket_public,
+ (select count(*) from public.admin_section_definitions where section_key in (${keys}))::int sections,
+ (select count(*) from supabase_migrations.schema_migrations where version in ('${M1.version}','${M2.version}'))::int recorded,
+ has_function_privilege('anon','public.sutifinanzas_command(text,jsonb)','execute') anon_can_execute,
+ has_schema_privilege('authenticated','sutifinanzas_private','usage') authenticated_schema_usage;
+ do $sfcheck$ declare r jsonb; begin
+  begin perform public.sutifinanzas_command('HOME','{}'); raise exception 'NO_SESSION_ALLOWED'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims','{"sub":"${NOBODY}","role":"authenticated"}',true);perform set_config('request.jwt.claim.sub','${NOBODY}',true);
+  r:=public.sutifinanzas_command('HOME','{}'); if r->'member'<>'null'::jsonb then raise exception 'NON_MEMBER_SEES_CARD'; end if;
+  begin perform public.sutifinanzas_admin_command('ADMIN_STATE','{"screen":"sutifinanzas_usuarios"}'); raise exception 'NON_ADMIN_ALLOWED'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims','',true);perform set_config('request.jwt.claim.sub','',true);
+ end $sfcheck$;
+ select true refusals_ok;`;
+function expectInstalled(c,{members=0,grants=0}={}){
+ assert.deepEqual(c.settings,{enabled:false,sheet_sync_enabled:false},'MUST_START_SWITCHED_OFF');
+ assert.equal(c.secretariats,31);assert.equal(c.budget_items,38);assert.equal(c.requisitions,0);
+ assert.equal(c.members,members);assert.equal(c.grants,grants);
+ assert.equal(c.bucket_public,false,'BUCKET_MUST_BE_PRIVATE');assert.equal(c.sections,5);
+ assert.equal(c.anon_can_execute,false);assert.equal(c.authenticated_schema_usage,false);
+}
+function proof(key,data){fs.mkdirSync(out,{recursive:true});const f=path.join(out,'release.json');const all=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{};
+ all[key]={...data,at:new Date().toISOString()};fs.writeFileSync(f,JSON.stringify(all,null,2)+'\n');console.log(JSON.stringify({[key]:all[key]},null,1));}
+const hashes=()=>({m1Sha256:sha(raw(file(M1))),m2Sha256:sha(raw(file(M2))),r1Sha256:sha(raw(recovery(M1))),r2Sha256:sha(raw(recovery(M2))),
+ edgeSha256:Object.fromEntries(edgeFiles.map(f=>[f,sha(raw('supabase/functions/'+slug+'/'+f))]))});
+async function management(url,init={}){assert(e.SUPABASE_ACCESS_TOKEN,'ACCESS_TOKEN_REQUIRED');
+ const r=await fetch(api+url,{...init,headers:{Authorization:'Bearer '+e.SUPABASE_ACCESS_TOKEN,...init.headers}});return {status:r.status,json:await r.json().catch(()=>null)};}
+function compareFingerprints(a,b){
+ for(const k of ['sections','responsibilities','assignments','roles','role_permissions','push_config','push_subscriptions','affiliates','buckets','cron_jobs'])assert.equal(b[k],a[k],'EXISTING_ROWS_CHANGED:'+k);
+ assert.deepEqual([a.new_sections,a.new_bucket,a.new_cron],[0,0,0]);assert.deepEqual([b.new_sections,b.new_bucket,b.new_cron],[5,1,1]);
+}
+
+async function main(){
+ const mode=process.argv[2];
+ if(mode==='preflight'){
+  const s=(await query(state))[0];
+  assert.deepEqual(s,{schema_exists:false,command_exists:false,recorded:0,sections:0,module_visible_md5:BASE.module_visible_md5},'ALREADY_INSTALLED_OR_BASELINE_CHANGED');
+  const d=(await query(`select (select md5(pg_get_constraintdef(oid)) from pg_constraint where conrelid='public.admin_assignments'::regclass and conname='admin_assignments_permissions_check') permission_check_md5,
+   to_regclass('public.request_push_config') is not null push_config,(select count(*) from vault.decrypted_secrets where name in ('request_push_edge_url','request_push_worker_key'))::int vault,
+   (select count(*) from pg_extension where extname in ('pg_cron','pg_net'))::int extensions,(select count(*) from storage.buckets where id='sutifinanzas-requisiciones')::int bucket`))[0];
+  assert.deepEqual(d,{permission_check_md5:BASE.permission_check_md5,push_config:true,vault:2,extensions:2,bucket:0},'DEPENDENCIES');
+  proof(mode,{status:'PASS',...hashes(),fingerprint:(await query(fingerprint))[0]});return;
+ }
+ if(mode==='rehearsal'){
+  const rows=await query(`begin isolation level repeatable read;${fingerprint};${body(file(M1))}\n${body(file(M2))}\n${fingerprint};${checks}rollback;`,{write:true});
+  const fp=rows.filter(r=>'cron_jobs' in r);assert.equal(fp.length,2);compareFingerprints(fp[0],fp[1]);
+  const c=rows.find(r=>'secretariats' in r);expectInstalled({...c,recorded:0});assert(rows.some(r=>r.refusals_ok));
+  assert.equal((await query(state))[0].schema_exists,false,'ROLLBACK_FAILED');
+  proof(mode,{status:'PASS',rolledBack:true,...hashes(),existingRowsUnchanged:true,newRows:{sections:5,bucket:1,cronJob:1},
+   catalogs:{secretariats:c.secretariats,budgetItems:c.budget_items},switchedOff:true,bucketPrivate:true,refusals:['no session','non-member home','non-admin admin state']});return;
+ }
+ if(mode==='db-apply'){
+  const s=(await query(state))[0];assert.equal(s.schema_exists,false,'ALREADY_INSTALLED');assert.equal(s.recorded,0);
+  const rows=await query(`begin isolation level repeatable read;${fingerprint};${body(file(M1))}\n${record(M1)}\n${body(file(M2))}\n${record(M2)}\n${fingerprint};commit;`,{write:true});
+  const fp=rows.filter(r=>'cron_jobs' in r);assert.equal(fp.length,2);compareFingerprints(fp[0],fp[1]);
+  const s2=(await query(state))[0];assert.equal(s2.schema_exists,true);assert.equal(s2.recorded,2);assert.equal(s2.sections,5);
+  proof(mode,{status:'PASS',...hashes(),existingRowsUnchanged:true,recorded:[M1.version,M2.version]});return;
+ }
+ if(mode==='db-verify'){
+  const rows=await query(`begin read only;${checks}rollback;`);
+  const c=rows.find(r=>'secretariats' in r);const g=Number(arg('grants')||0),m=Number(arg('members')||0);
+  expectInstalled(c,{members:m,grants:g});assert.equal(c.recorded,2);assert(rows.some(r=>r.refusals_ok));
+  const perms=await query(`select permission,count(*)::int n from sutifinanzas_private.grants group by permission order by permission`);
+  proof(mode+(g?'-after-grants':''),{status:'PASS',switchedOff:true,catalogs:{secretariats:c.secretariats,budgetItems:c.budget_items},members:c.members,grants:c.grants,
+   grantsByPermission:Object.fromEntries(perms.map(p=>[p.permission,p.n])),bucketPrivate:true,anonExecute:false,refusals:['no session','non-member home','non-admin admin state']});return;
+ }
+ if(mode==='grants'){
+  assert(process.argv.includes('--confirm-grants'),'GRANTS_NEED_--confirm-grants');
+  const f=arg('sql');assert(f&&fs.existsSync(f),'SQL_REQUIRED');const rel=path.relative(root,path.resolve(f));
+  assert(rel.startsWith('..')||rel.startsWith('.tmp'+path.sep),'SQL_MUST_STAY_OUT_OF_GIT');
+  const before=(await query(fingerprint))[0];
+  await query(fs.readFileSync(f,'utf8'),{write:true});
+  const after=(await query(fingerprint))[0];for(const k of Object.keys(before))assert.equal(after[k],before[k],'EXISTING_ROWS_CHANGED:'+k);
+  const n=(await query(`select (select count(*) from sutifinanzas_private.members where active)::int members,(select count(*) from sutifinanzas_private.grants)::int grants,
+   (select count(*) from sutifinanzas_private.members where secretariat_id is not null or can_request)::int with_request`))[0];
+  proof(mode,{status:'PASS',...n,existingRowsUnchanged:true});return;
+ }
+ if(mode==='edge-deploy'){
+  const before=await management('/functions/'+slug);assert(before.status===404,'FUNCTION_ALREADY_EXISTS_OR_TOKEN_INVALID:'+before.status);
+  const form=new FormData();form.append('metadata',JSON.stringify({name:slug,slug,entrypoint_path:'index.ts',verify_jwt:false}));
+  for(const f of edgeFiles)form.append('file',new Blob([raw('supabase/functions/'+slug+'/'+f).toString('utf8').replace(/\r\n/g,'\n')],{type:'application/typescript'}),f);
+  const r=await management('/functions/deploy?slug='+slug,{method:'POST',body:form});
+  assert(r.status>=200&&r.status<300,'DEPLOY_HTTP_'+r.status);assert.equal(r.json.status,'ACTIVE');assert.equal(r.json.verify_jwt,false);
+  proof(mode,{status:'PASS',...hashes(),version:r.json.version,verifyJwt:r.json.verify_jwt});return;
+ }
+ if(mode==='edge-verify'){
+  const r=await fetch(e.SUPABASE_URL+'/functions/v1/'+slug,{method:'POST',headers:{'Content-Type':'application/json',apikey:e.SUPABASE_PUBLISHABLE_KEY},body:'{"action":"UPLOAD_URL"}'});
+  const j=await r.json().catch(()=>null);assert(r.status===401||r.status===403,'EXPECTED_REFUSAL_GOT_'+r.status);assert(j&&typeof j.error==='string','OWN_JSON_REFUSAL');
+  proof(mode,{status:'PASS',refusalWithoutSession:r.status});return;
+ }
+ if(mode==='db-recovery'){
+  assert(process.argv.includes('--confirm-recovery'),'RECOVERY_NEEDS_--confirm-recovery');
+  await query(raw(recovery(M2)).toString('utf8'),{write:true});await query(raw(recovery(M1)).toString('utf8'),{write:true});
+  proof(mode,{status:'PASS',r1Sha256:sha(raw(recovery(M1))),r2Sha256:sha(raw(recovery(M2)))});return;
+ }
+ throw Error('MODE: preflight | rehearsal | db-apply | db-verify | grants | edge-deploy | edge-verify | db-recovery');
+}
+main().catch(x=>{console.error(x.message);process.exitCode=1;});

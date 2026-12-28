@@ -1,5 +1,22 @@
 # Bitácora de agentes
 
+## H-SUTIFINANZAS-REQUISICIONES-001 — 2026-12-27 — MIGRACIONES APLICADAS, MÓDULO APAGADO, FUNCIÓN PENDIENTE
+
+Requisiciones de SUTIFINANZAS en SutiApp (ADR-133), rama `sutifinanzas`. Orden del propietario: «sí,
+aplica las migraciones y publica». Migraciones aplicadas y registradas (rehearsal revertido PASS, ninguna
+fila existente cambió), alta inicial de permisos (3 personas, 13 permisos) y foto de pantallas
+refrescada. La función no se desplegó: la credencial de la API de Supabase está vencida.
+
+- Migraciones `20261227000100_sutifinanzas_requisiciones` y `20261227000200_sutifinanzas_admin_screens`
+  con su recuperación; función `sutifinanzas-requisiciones`.
+- Frontend nuevo (repositorio, pantallas y Admin) y puntos de conexión en `screens-admin.jsx`,
+  `screens-home-r2.jsx`, `build-bundle.js` y `sw.js`. Versión 2026122701.
+- Segunda orden: pantallas Secretarías y Claves presupuestales (cinco pantallas registradas), alta
+  por el correo de acceso a SutiApp, notas visibles de clave, nombre, correo o permiso repetido.
+- Evidencia: prueba de base 22/22, función 9/9, contrato de pantallas 0 errores con la migración
+  simulada, QA visual local en Chrome sin errores. Detalle en la
+  [auditoría](audits/H-SUTIFINANZAS-REQUISICIONES-001.md).
+
 ## H-FINANCE-SERVICE-SUSPENSION-002 — 2026-12-17 — PUBLISHED
 
 Copos de nieve en el aviso de Finanzas y el interruptor «Copos de nieve en el aviso» en el panel

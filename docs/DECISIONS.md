@@ -1,5 +1,32 @@
 # Registro de decisiones arquitectónicas
 
+## H-SUTIFINANZAS-REQUISICIONES-001 — Requisiciones de SUTIFINANZAS dentro de SutiApp, 2026-12-27 (ADR-133)
+
+El propietario decidió (2026-12-27) dejar de pagar Glide y llevar las requisiciones de SUTIFINANZAS a
+SutiApp. **Supabase es la fuente única** (`sutifinanzas_private`); el libro «Finanzas» recibe sólo una
+copia que nunca toca filas de Glide y que queda apagada hasta que el propietario la habilite. Folio
+propio `REQ-AAAA-N` con contador por año (el 1 de enero vuelve a 1; el año evita choques; una copia
+duplicada recibe el siguiente número). No se agregan columnas a las hojas: los informes por secretaría
+usan la secretaría del gasto y los de «quién captura», la de quien captura. La aprobación es **por
+concepto** y con firma (quien autoriza puede autoaprobarse y queda registrado); cambiar o quitar algo
+autorizado se pide con motivo y lo decide cualquiera de quienes tengan ese permiso, con historial. Los
+permisos se dan por correo en Admin › Permisos (Usuarios, Permisos y Notificaciones van debajo de
+SUTIFINANZAS); sólo afiliados activos dados de alta. Avisos por el sistema existente, con textos
+editables sólo para requisiciones. Todo detrás de un interruptor apagado (apagado: sólo quien
+administra lo ve y los folios son de prueba). La carga histórica queda para después.
+
+Segunda orden del propietario (2026-12-27): las personas se dan de alta con el correo con el que
+entran a SutiApp, y debajo de SUTIFINANZAS van dos pantallas más, **Secretarías** y **Claves
+presupuestales** (cinco en total). Sus valores viven en Supabase; las hojas «Clave Secretarias» y
+«Claves Presupuestales» del libro sólo dieron los valores iniciales. Quien administra agrega, edita y
+elimina. Eliminar es una acción humana: se borra y deja de aparecer, sin reglas extra; las
+requisiciones ya hechas conservan la clave y el nombre con que se capturaron. No hay historial para
+estas acciones. Una clave, nombre, correo o permiso repetido no se bloquea: se guarda y se muestra una
+nota visible para que el administrador lo corrija a mano. El libro se actualiza con cada alta, cambio
+o baja hecha desde SutiApp (las dos hojas de listas se ubican por clave y nombre). Las columnas de
+cálculo de esas hojas quedan para las pruebas manuales del propietario.
+[Auditoría](audits/H-SUTIFINANZAS-REQUISICIONES-001.md).
+
 ## H-FINANCE-SERVICE-SUSPENSION-002 — Copos de nieve en el aviso de Finanzas, 2026-12-17 (ADR-132)
 
 El propietario pidió (2026-12-17) copos de nieve cayendo dentro del aviso de servicios suspendidos.

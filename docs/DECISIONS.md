@@ -41,6 +41,8 @@ todos sus productos), sin tocar columnas; recuperarla las vuelve a poner; quitar
 borra la fila de ese producto. Migración `20261227000500`, función v2. Módulo y copia al libro
 **encendidos** por orden del propietario («activa ya que se puedan registrar y visualizar las nuevas
 requisiciones … conectar todo esto al libro»).
+Sexta orden (2026-12-27): alta de los 27 solicitantes de Glide con la secretaría de su cargo, siempre con
+el correo de **su cuenta de SutiApp** (no el de la lista).
 [Auditoría](audits/H-SUTIFINANZAS-REQUISICIONES-001.md).
 
 ## H-FINANCE-SERVICE-SUSPENSION-002 — Copos de nieve en el aviso de Finanzas, 2026-12-17 (ADR-132)

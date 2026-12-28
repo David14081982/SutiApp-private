@@ -17,7 +17,9 @@ PASS; prueba de base 27/27); frontend v2026122702. Quinta orden: columna «ID» 
 una requisición borra sólo sus filas en el libro y recuperarla las vuelve a poner (migración
 20261227000500 aplicada: ensayo revertido, aplicación y verificación PASS; prueba de base 30/30, de la
 función 13/13); función v2; módulo y copia al libro encendidos (`switch-on` PASS, ninguna fila existente
-cambió); sin cambio de frontend.
+cambió); sin cambio de frontend. Sexta orden: alta de los 27 solicitantes de Glide con su secretaría y el
+correo de su cuenta de SutiApp (`requesters-rehearsal`/`requesters-apply` PASS: 25 nuevas, 1 actualizada,
+1 sin cambio; miembros 3 → 28; permisos sin cambio).
 
 - Migraciones `20261227000100_sutifinanzas_requisiciones` y `20261227000200_sutifinanzas_admin_screens`
   con su recuperación; función `sutifinanzas-requisiciones`.

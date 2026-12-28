@@ -290,10 +290,29 @@ módulo y copia, con sus eventos); `del-recovery --confirm-recovery` (quita el t
 exacta anterior); función: `edge-update` con el `sheet.mjs` de bfb7cd5. Las filas que SutiApp ya haya
 escrito en el libro se quedan (Supabase es la fuente; se ubican por su id).
 
+## Alta de quienes piden gastos (sexta orden, 2026-12-27) — APLICADO
+
+Orden del propietario: «sí, da de alta a los 27 solicitantes de Glide con su secretaría, adjunto imagen
+con su cargo y correo, pero revisa cuál es el que tienen en la SutiApp porque ese correo es el correcto».
+
+- Cada persona de la lista se ubicó por nombre en SutiApp y se usó el correo de **su** cuenta. En 12 de
+  27 el correo de la lista no era ése (cuentas compartidas, correo con errores o cuenta de otra persona).
+- La secretaría es la del cargo de la lista, del catálogo de Secretarías. Dos nombres no eran idénticos y
+  se tomaron como equivalentes: «Secretaría de Acuerdos» = «Secretaría de Actas y Acuerdos» y «Secretario
+  del Exterior» = «Secretaría de Exterior».
+- La persona con cargo «Programador» no es una secretaría del catálogo: se dejó como estaba.
+- Se hizo con los mismos comandos de Admin › Usuarios (`ADMIN_ADD_MEMBER` / `ADMIN_UPDATE_MEMBER`), con la
+  cuenta del propietario que tiene «administrar», en una sola transacción (todas o ninguna). La lista con
+  correos vive fuera del repositorio (`.tmp/sutifinanzas/`).
+
+Evidencia (`release.json`): `requesters-rehearsal` PASS (revertido) y `requesters-apply` PASS: 27
+personas (25 nuevas, 1 actualizada, 1 ya estaba igual), todas activas, con «Pide gastos» y la secretaría
+de la lista; miembros 3 → 28; permisos sin cambio; ninguna fila existente de SutiApp cambió. Comprobación
+en una transacción revertida: las 27 ven su tarjeta con «Nueva requisición» y su secretaría.
+Vuelta atrás: Admin › Usuarios (quitar a la persona o apagar «Pide gastos»).
+
 ## Pendiente (requiere autorización del propietario)
 
-1. Dar de alta a quienes piden gastos (Admin › Usuarios: correo de acceso, secretaría, «Pide gastos»).
-   Al encender, ninguna de las personas dadas de alta tenía «Pide gastos» ni secretaría.
-2. Vigilar la primera copia real al libro (estado y último error del buzón).
-3. Migración histórica con las URL del propietario.
-4. Pregunta abierta: hoy se exige secretaría propia aunque la persona tenga «captura para otras».
+1. Vigilar la primera copia real al libro (estado y último error del buzón).
+2. Migración histórica con las URL del propietario.
+3. Pregunta abierta: hoy se exige secretaría propia aunque la persona tenga «captura para otras».

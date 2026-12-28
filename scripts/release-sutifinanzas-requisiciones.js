@@ -35,6 +35,12 @@
 //   switch-on        write: Admin command ADMIN_SET_ENABLED {enabled:true} (event MODULE_ENABLED) + workbook copy on
 //                    (event SHEET_SYNC_ENABLED); the Google secret must exist (name only); no existing SutiApp row changes.
 //   switch-off       write, needs --confirm-switch-off: the same two switches back off (events MODULE_DISABLED / SHEET_SYNC_DISABLED).
+// Requesters (owner order 2026-12-27 «da de alta a los 27 solicitantes de Glide con su secretaría … el correo de SutiApp es el
+// correcto»). --file=<local list OUTSIDE the repo: [{email (SutiApp login), secretariat_id}]>, --people as above. Admin commands
+// ADMIN_ADD_MEMBER (new) / ADMIN_UPDATE_MEMBER (already a member with another secretaría or without «Pide gastos») with the
+// «manage, review» person's account, all in ONE transaction: every person or none.
+//   requesters-rehearsal  the same transaction, ROLLED BACK.
+//   requesters-apply      write: committed; no existing SutiApp row and no permission may change.
 // Env: SUTIAPP_ENV_FILE / SUTIAPP_PG_DIR as in voting-consultas-db.js. Evidence keeps counts and hashes only.
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict');
 const {query,env}=require('./voting-consultas-db.js');
@@ -201,6 +207,40 @@ function delExpect(rows){
  assert.deepEqual({state:b.deleted_state,folio:b.deleted_folio,reasons:c.reasons,restored:c.restored_state!=='deleted'&&c.restored_state!==null,q:c.authenticated_can_queue,a:c.anon_can_queue,s:c.authenticated_can_snapshot},
   {state:'deleted',folio:'REQ-2099-999999',reasons:['deleted','restored'],restored:true,q:false,a:false,s:false},'DELETE_CHECKS');
  return {deletingQueuesDeleted:true,deletedSnapshotState:'deleted',recoveringQueuesRestored:true,browserCannotQueueOrRead:true,settingsDuringCheck:c.settings};
+}
+
+function requestersData(){
+ const f=arg('file');assert(f&&fs.existsSync(f),'FILE_REQUIRED');const rel=path.relative(root,path.resolve(f));
+ assert(rel.startsWith('..')||rel.startsWith('.tmp'+path.sep),'FILE_MUST_STAY_OUT_OF_GIT');
+ const people=JSON.parse(fs.readFileSync(f,'utf8')).people;assert(Array.isArray(people)&&people.length>0,'FILE_EMPTY');
+ for(const p of people)assert(typeof p.email==='string'&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)&&Number.isInteger(p.secretariat_id),'FILE_INVALID');
+ assert.equal(new Set(people.map(p=>p.email.toLowerCase())).size,people.length,'FILE_REPEATS_EMAIL');
+ const json=JSON.stringify(people.map(p=>({email:p.email,secretariat_id:p.secretariat_id})));assert(!json.includes('$sfreq$'));
+ return {json,count:people.length};
+}
+function requestersSql(p,d,end){
+ const user=`(select u.id from auth.users u where lower(u.email)=lower(${lit(p.operator)}))`;
+ return `begin isolation level repeatable read;${fingerprint};
+  select set_config('request.jwt.claims',jsonb_build_object('sub',${user},'role','authenticated','session_id','sf-release-requesters')::text,true),set_config('request.jwt.claim.sub',${user}::text,true);
+  create temp table sf_requesters(email text,sec integer,result jsonb) on commit drop;
+  do $sfreqdo$ declare x jsonb;r jsonb; begin
+   for x in select * from jsonb_array_elements($sfreq$${d.json}$sfreq$::jsonb) loop
+    r:=public.sutifinanzas_admin_command('ADMIN_ADD_MEMBER',jsonb_build_object('email',x->>'email','secretariat_id',(x->>'secretariat_id')::integer,'can_request',true));
+    if r ? 'already' and ((r->'secretariat'->>'id')::integer is distinct from (x->>'secretariat_id')::integer or not (r->>'can_request')::boolean) then
+     r:=public.sutifinanzas_admin_command('ADMIN_UPDATE_MEMBER',jsonb_build_object('member_id',r->>'id','secretariat_id',(x->>'secretariat_id')::integer,'can_request',true))||'{"already":true,"updated":true}'::jsonb;
+    end if;
+    insert into sf_requesters values(x->>'email',(x->>'secretariat_id')::integer,r);
+   end loop;
+  end $sfreqdo$;
+  select count(*)::int requesters,count(*) filter(where not result ? 'already')::int added,count(*) filter(where result ? 'updated')::int updated,
+   count(*) filter(where result ? 'already' and not result ? 'updated')::int unchanged,
+   bool_and((result->>'can_request')::boolean) all_can_request,bool_and((result->'secretariat'->>'id')::integer=sec) all_secretariat_ok,
+   bool_and((result->>'eligible')::boolean and (result->>'active')::boolean) all_active,count(distinct result->>'id')::int distinct_members from sf_requesters;
+  select set_config('request.jwt.claims','',true),set_config('request.jwt.claim.sub','',true);
+  ${fingerprint};
+  select (select count(*) from sutifinanzas_private.members where active)::int members_after,
+   (select count(*) from sutifinanzas_private.members where active and can_request and secretariat_id is not null)::int can_request_after,(select count(*) from sutifinanzas_private.grants)::int grants_after;
+  ${end};`;
 }
 
 async function main(){
@@ -390,6 +430,21 @@ async function main(){
   proof(mode,{status:'PASS',settingsBefore:st.settings,settingsAfter:after.settings,eventsAdded:2,existingRowsUnchanged:true,outboxPending:after.outbox_pending,
    managerCardVisible:card,nonMemberSeesNoCard:nobody,...(on?{googleSecretPresent:true,edgeVersionAtLeast:2}:{})});return;
  }
- throw Error('MODE: preflight | rehearsal | db-apply | db-verify | grants | edge-deploy | edge-verify | db-recovery | tc-rehearsal | tc-apply | tc-verify | tc-recovery | hints-rehearsal | hints-apply | hints-verify | hints-recovery | del-rehearsal | del-apply | del-verify | del-recovery | edge-update | switch-on | switch-off');
+ if(mode==='requesters-rehearsal'||mode==='requesters-apply'){
+  const p=tcPeople(),d=requestersData(),apply=mode==='requesters-apply';
+  const count=`select (select count(*) from sutifinanzas_private.members where active)::int members,(select count(*) from sutifinanzas_private.grants)::int grants,(select enabled from sutifinanzas_private.settings where singleton) enabled`;
+  const before=(await query(count))[0];
+  const rows=await query(requestersSql(p,d,apply?'commit':'rollback'),{write:true});
+  const fp=rows.filter(r=>'cron_jobs' in r);assert.equal(fp.length,2);assert.deepEqual(fp[1],fp[0],'EXISTING_ROWS_CHANGED');
+  const r=rows.find(x=>'requesters' in x),a=rows.find(x=>'members_after' in x);assert(r&&a,'NO_CHECK_ROW');
+  assert.equal(r.requesters,d.count);assert.equal(r.distinct_members,d.count,'TWO_ROWS_SAME_PERSON');
+  assert.deepEqual([r.all_can_request,r.all_secretariat_ok,r.all_active],[true,true,true],'REQUESTERS_STATE');
+  assert.equal(a.members_after,before.members+r.added);assert.equal(a.grants_after,before.grants,'GRANTS_CHANGED');
+  const after=(await query(count))[0];
+  assert.equal(after.members,apply?before.members+r.added:before.members,apply?'NOT_COMMITTED':'ROLLBACK_FAILED');
+  proof(mode,{status:'PASS',rolledBack:!apply,requesters:r.requesters,added:r.added,updated:r.updated,unchanged:r.unchanged,allCanRequest:true,allSecretariatAsListed:true,
+   allActive:true,membersBefore:before.members,membersAfter:a.members_after,canRequestAfter:a.can_request_after,grantsUnchanged:true,existingRowsUnchanged:true,moduleEnabled:before.enabled});return;
+ }
+ throw Error('MODE: preflight | rehearsal | db-apply | db-verify | grants | edge-deploy | edge-verify | db-recovery | tc-rehearsal | tc-apply | tc-verify | tc-recovery | hints-rehearsal | hints-apply | hints-verify | hints-recovery | del-rehearsal | del-apply | del-verify | del-recovery | edge-update | switch-on | switch-off | requesters-rehearsal | requesters-apply');
 }
 main().catch(x=>{console.error(x.message);process.exitCode=1;});

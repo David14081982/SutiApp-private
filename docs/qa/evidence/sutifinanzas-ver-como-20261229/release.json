@@ -1,0 +1,128 @@
+{
+  "preflight": {
+    "status": "PASS",
+    "guards": {
+      "public.sutifinanzas_command(text,jsonb)": true,
+      "sutifinanzas_private.me()": true,
+      "sutifinanzas_private.can_see(uuid,uuid)": true,
+      "sutifinanzas_private.state(uuid)": true,
+      "sutifinanzas_private.notify(text,uuid,uuid,uuid[],jsonb,uuid)": true,
+      "sutifinanzas_private.signature_for(uuid,jsonb)": true,
+      "sutifinanzas_private.enabled()": true
+    },
+    "presence": {
+      "recorded": 0,
+      "copies": 0,
+      "helpers": 0,
+      "new_tables": 0
+    },
+    "counts": {
+      "members": 28,
+      "requisitions": 0,
+      "test_requisitions": 0,
+      "events": 93
+    },
+    "settings": {
+      "shortcuts": 2,
+      "labels": 2,
+      "ok": true,
+      "owner_found": 1,
+      "shortcuts_found": [
+        1,
+        1
+      ]
+    },
+    "files": {
+      "20261229000100.sql": "df54a15336fafd9c7521a4e8e7ecb1beb342cbd8906826c98c66136b2b451f84",
+      "20261229000100.recovery.sql": "1e29a8c587b5e77b915356e608ec7a5e5363208059cc6d74832e2c62b57e9494"
+    },
+    "at": "2026-12-29T21:41:56.972Z"
+  },
+  "rehearsal": {
+    "status": "PASS",
+    "checks": {
+      "recorded": 1,
+      "exact_copies": 7,
+      "replaced": 7,
+      "helpers": 9,
+      "new_tables_forced_rls": 4,
+      "browser_table_grants": 0,
+      "browser_function_grants": 0,
+      "anon_can_execute": false,
+      "authenticated_can_execute": true,
+      "owner_set": true,
+      "shortcuts": 2,
+      "owner_member_found": true,
+      "sessions": 0,
+      "owner_tests": 0,
+      "refusals_ok": true
+    },
+    "existing_tables_compared": 35,
+    "existing_rows_changed": 0,
+    "after_rollback": {
+      "recorded": 0,
+      "copies": 0,
+      "helpers": 0,
+      "new_tables": 0
+    },
+    "files": {
+      "20261229000100.sql": "df54a15336fafd9c7521a4e8e7ecb1beb342cbd8906826c98c66136b2b451f84",
+      "20261229000100.recovery.sql": "1e29a8c587b5e77b915356e608ec7a5e5363208059cc6d74832e2c62b57e9494"
+    },
+    "at": "2026-12-29T21:42:16.355Z"
+  },
+  "apply": {
+    "status": "PASS",
+    "checks": {
+      "recorded": 1,
+      "exact_copies": 7,
+      "replaced": 7,
+      "helpers": 9,
+      "new_tables_forced_rls": 4,
+      "browser_table_grants": 0,
+      "browser_function_grants": 0,
+      "anon_can_execute": false,
+      "authenticated_can_execute": true,
+      "owner_set": true,
+      "shortcuts": 2,
+      "owner_member_found": true,
+      "sessions": 0,
+      "owner_tests": 0,
+      "refusals_ok": true
+    },
+    "existing_tables_compared": 35,
+    "existing_rows_changed": 0,
+    "files": {
+      "20261229000100.sql": "df54a15336fafd9c7521a4e8e7ecb1beb342cbd8906826c98c66136b2b451f84",
+      "20261229000100.recovery.sql": "1e29a8c587b5e77b915356e608ec7a5e5363208059cc6d74832e2c62b57e9494"
+    },
+    "at": "2026-12-29T21:48:48.415Z"
+  },
+  "verify": {
+    "status": "PASS",
+    "checks": {
+      "recorded": 1,
+      "exact_copies": 7,
+      "replaced": 7,
+      "helpers": 9,
+      "new_tables_forced_rls": 4,
+      "browser_table_grants": 0,
+      "browser_function_grants": 0,
+      "anon_can_execute": false,
+      "authenticated_can_execute": true,
+      "owner_set": true,
+      "shortcuts": 2,
+      "owner_member_found": true,
+      "sessions": 0,
+      "owner_tests": 0,
+      "refusals_ok": true
+    },
+    "counts": {
+      "members": 28,
+      "requisitions": 0,
+      "test_requisitions": 0,
+      "events": 93
+    },
+    "at": "2026-12-29T21:48:52.187Z"
+  }
+}

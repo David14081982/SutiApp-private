@@ -1,5 +1,32 @@
 # Registro de decisiones arquitectónicas
 
+## H-SUTIFINANZAS-VER-COMO — «Ver Requisiciones como», 2026-12-29 (ADR-135)
+
+El propietario pidió un modo de prueba sólo para su cuenta y aprobó el plan (2026-12-29). Decisiones:
+- Sólo la cuenta del propietario, **reconocida por su correo** (nunca por el nombre), ve el bloque «Ver
+  Requisiciones como» al final del acordeón de Inicio. El correo no va en el código (repositorio público): se
+  guarda en `sutifinanzas_private.view_as_settings` al publicar, desde un archivo privado fuera del repositorio.
+  Cualquier otra cuenta que lo intente recibe `SF_VIEW_AS_DENIED` y nada cambia.
+- Tres botones: «Usuario normal» (abre la lista de las personas dadas de alta, sin el propietario, y se elige
+  una) y dos accesos directos (quien revisa y quien autoriza) que identifican a cada persona por su correo y
+  llevan su nombre de pila; el texto del botón se guarda junto al correo, porque el nombre para mostrar de una de
+  las fichas no es el que usa el propietario. Tocar el botón marcado, o «Salir» en el aviso «Viendo como …» de las demás
+  pantallas, regresa a la vista propia. El resto de la app y el Admin siguen con la cuenta real.
+- Con requisiciones reales **actúa de verdad en nombre de esa persona**: sus permisos, su firma guardada, los
+  avisos a las personas reales y la copia al libro. El historial guarda la cuenta real (como ya hacía) y dice
+  «Lo hizo … en nombre de …».
+- **«Es de prueba»**: interruptor que sólo aparece en este modo, apagado de inicio, al crear la requisición y
+  mientras es borrador. Folio PRUEBA; sólo el propietario la ve (listas, detalle, historial, Inicio y números de
+  Finanzas), ni siquiera la persona a cuyo nombre se hizo; sus avisos sólo le llegan a él, con «[Prueba]»; no va
+  al libro ni cuenta en partidas ni reportes. Las acciones son las del tipo de persona elegido. El historial
+  dice «Lo hizo … en modo de prueba».
+- **Firma obligatoria la primera vez** (todas las personas, sólo Requisiciones): quien aún no tiene firma
+  guardada, la guarda al firmar; cambiarla después sigue igual («Firmar de nuevo»). Si el propietario actúa
+  como alguien que nunca ha firmado, la firma que dibuja queda guardada como de esa persona.
+- Con Tomar control el bloque no aparece y se ve tal cual la persona atendida. Los permisos de nadie cambian.
+- Se reemplazan 7 funciones del módulo copiándolas byte a byte y envolviéndolas (mismo patrón que ADR-134);
+  vuelta atrás: `supabase/recovery/20261229000100_sutifinanzas_ver_como.sql`, **antes** de la de la etapa 6.
+
 ## H-SUTIFINANZAS-REDISENO — Rediseño de Requisiciones de SUTIFINANZAS, 2026-12-28 / 2026-12-29 (ADR-134)
 
 El propietario aprobó el plan (2026-12-28) y cada etapa. Se cambian las pantallas y se agregan reglas sólo

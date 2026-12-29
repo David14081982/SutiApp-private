@@ -1,5 +1,22 @@
 # Bitácora de agentes
 
+## H-SUTIFINANZAS-VER-COMO-001 — 2026-12-29 — PUBLISHED (v2026122903)
+
+«Ver Requisiciones como» (ADR-135), por pedido del propietario: modo de prueba sólo para su cuenta, reconocida
+por su correo (guardado en la base al publicar, nunca en el repositorio). Al final del acordeón de Inicio, el
+bloque con «Usuario normal» (lista de las personas dadas de alta) y dos accesos directos; toda la sección de
+Requisiciones se ve y funciona como la persona elegida, con las pantallas que ya existen; en las demás pantallas,
+«Viendo como …» con «Salir». Con requisiciones reales se actúa de verdad en su nombre; «Es de prueba» (interruptor
+sólo en este modo, en el borrador) hace una requisición que sólo ve el propietario, con folio PRUEBA, avisos sólo
+para él y sin copia al libro. El historial dice quién lo hizo de verdad. Regla nueva para todos: la primera firma
+en Requisiciones siempre se guarda. El Admin, los permisos de todos y el resto de SutiApp no cambian.
+Base: migración `20261229000100_sutifinanzas_ver_como` (7 funciones del módulo copiadas byte a byte y
+envueltas; 4 tablas nuevas con RLS forzado), guion `scripts/release-sutifinanzas-ver-como.js`.
+Pruebas: base local 60/60 PASS; banco local con la app (todas las vistas, accesibilidad sin fallas); en
+producción, ensayo revertido de la migración y de la vuelta atrás.
+Publicado: `apply` PASS (35 tablas existentes comparadas, 0 filas cambiadas), `verify` PASS.
+[Auditoría](audits/H-SUTIFINANZAS-VER-COMO.md).
+
 ## H-SUTIFINANZAS-REDISENO-010 — 2026-12-29 — PUBLISHED (v2026122902)
 
 Inicio, por orden del propietario («quiero que se vea como la 9 y quede estático» y el brillo del icono de

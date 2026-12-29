@@ -3011,6 +3011,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
   const TEXT={
     SF_AUTH_REQUIRED:'Vuelve a iniciar sesión para continuar.',
     SF_ACCESS_DENIED:'No tienes acceso a las requisiciones. Pide que te den de alta en SUTIFINANZAS.',
+    SF_VIEW_AS_DENIED:'Esta opción no está disponible para tu cuenta.',
     SF_REQUEST_DENIED:'Tu cuenta todavía no puede pedir gastos. Pide que te den de alta con tu secretaría.',
     SF_SECRETARIAT_REQUIRED:'Te falta una secretaría. Pide que la asignen en SUTIFINANZAS · Usuarios.',
     SF_SECRETARIAT_INVALID:'Esa secretaría ya no está disponible.',
@@ -3467,6 +3468,20 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
 @media (prefers-reduced-motion:reduce){.sfr-shim i{animation:none}}
 .sfr-acc-t{display:block;font-size:16px;font-weight:800;line-height:1.3}.sfr-acc-s{display:block;margin-top:1px;font-size:14px;font-weight:600;line-height:1.35;color:#4F586C}
 .sfr-acc-p{padding:4px 16px 12px}.sfr-acc-p[hidden]{display:none}
+.sfr-va-box{margin-top:14px;padding-top:12px;border-top:1px solid #E6EAF1}
+.sfr-va-h{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;color:#14213D}
+.sfr-va-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-top:10px}
+.sfr .sfr-va-opts button{min-height:48px;padding:6px 8px;border:1.5px solid #C9CFDB;border-radius:14px;background:#fff;color:#14213D;font-size:15px;font-weight:800;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;min-width:0}
+.sfr .sfr-va-opts button[aria-pressed="true"]{border-color:#910022;background:#FBEEF1;color:#910022}
+.sfr-va-opts small{display:block;max-width:100%;margin-top:2px;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sfr-va-list{margin-top:8px;max-height:300px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #E6EAF1;border-radius:14px;padding:0 12px}
+.sfr-va-list small{display:block;font-size:14px;font-weight:600;color:#4F586C}
+.sfr-va-note{margin:10px 0 0;font-size:14px;font-weight:600;color:#4F586C}
+.sfr-va-bar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px 8px 16px;padding-top:max(8px,env(safe-area-inset-top));background:#FBEEF1;color:#910022;border-bottom:1px solid #F1D2DA;font-size:15px;font-weight:800}
+.sfr-va-bar .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sfr .sfr-va-bar button{min-height:44px;padding:0 16px;border:1.5px solid #910022;border-radius:12px;background:#fff;color:#910022;font-size:15px;font-weight:800;cursor:pointer}
+.sfr-stage{position:relative;flex:1 1 0;min-height:0}.sfr-stage .sfr-head{padding-top:8px}
+.sfr .sfr-test{width:100%;display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 16px;border:none;text-align:left;color:#14213D;font:inherit;cursor:pointer}.sfr-test b{flex:1;font-size:16px}
 .sfr-pop{position:absolute;background:#fff;border-radius:20px;padding:14px 16px 12px;overflow-y:auto;overscroll-behavior:contain;outline:none;box-shadow:0 22px 44px -14px rgba(20,33,61,.42),0 6px 16px -6px rgba(20,33,61,.18)}
 .sfr .sfr-new{width:100%;min-height:48px;margin:0 0 10px;padding:0 14px;border:none;border-radius:14px;background:#FBEEF1;color:#910022;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:800;cursor:pointer}
 .sfr-seg{display:grid;gap:4px;background:#EEF1F6;border-radius:18px;padding:4px;margin:4px 0 12px}
@@ -3977,7 +3992,9 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }, /*#__PURE__*/React.createElement(Ico, {
       name: "checkCircle",
       size: 22
-    }), "Se usar\xE1 tu firma guardada")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    }), "Se usar\xE1 tu firma guardada"))
+    // La primera vez la firma se guarda siempre (orden del propietario, 2026-12-29); quien ya tiene una puede firmar distinto sin cambiarla.
+    : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       className: "l"
     }, "Tu firma"), /*#__PURE__*/React.createElement("div", {
       className: "sfr-sigpad"
@@ -3985,13 +4002,15 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       value: sig && sig !== 'saved' ? sig : '',
       onChange: setSig,
       label: "Firma aqu\xED con el dedo"
-    })), /*#__PURE__*/React.createElement("label", {
+    })), member && member.has_signature ? /*#__PURE__*/React.createElement("label", {
       className: "sfr-check"
     }, /*#__PURE__*/React.createElement("input", {
       type: "checkbox",
       checked: save,
       onChange: e => setSave(e.target.checked)
-    }), "Guardar mi firma para las siguientes"), member && member.has_signature && /*#__PURE__*/React.createElement("button", {
+    }), "Guardar mi firma para las siguientes") : /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, "Tu firma se guardar\xE1 para las siguientes."), member && member.has_signature && /*#__PURE__*/React.createElement("button", {
       className: "sfr-link",
       onClick: () => setSig('saved')
     }, "Usar mi firma guardada")));
@@ -4010,7 +4029,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         signature: 'saved'
       } : {
         signature: sig,
-        save_signature: save
+        save_signature: save || !(member && member.has_signature)
       }
     };
   }
@@ -4429,19 +4448,45 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     const top = stack[stack.length - 1];
     const S = SFR.screens[top.name] || SFR.screens.mine;
     const size = host.app && host.app.textPreference ? host.app.textPreference.value : 'normal';
+    // «Ver como» activo: arriba de cada pantalla, a quién se está viendo y «Salir» (regresa a Inicio con la cuenta propia).
+    const va = home && home.view_as && home.view_as.target ? home.view_as : null;
+    const screen = /*#__PURE__*/React.createElement("div", {
+      className: "sfr-screen",
+      key: stack.length + ':' + top.name
+    }, /*#__PURE__*/React.createElement(S, {
+      nav: nav,
+      route: top
+    }));
+    const exitVa = async () => {
+      try {
+        const h = await R().command('VIEW_AS_END');
+        setHome(h);
+        window.dispatchEvent(new CustomEvent('sutifinanzas:home', {
+          detail: h
+        }));
+      } catch (_) {}
+      setStack([]);
+    };
     return /*#__PURE__*/React.createElement("div", {
       className: "sfr",
       "data-text-size": size,
       "data-notext": "true"
     }, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement("div", {
       className: "sfr-col"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-screen",
-      key: stack.length + ':' + top.name
-    }, /*#__PURE__*/React.createElement(S, {
-      nav: nav,
-      route: top
-    })), toast && /*#__PURE__*/React.createElement("div", {
+    }, va ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-va-bar",
+      role: "status"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "eye",
+      size: 20
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "t"
+    }, "Viendo como ", viewAsLabel(va.target, va.shortcuts)), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      onClick: exitVa
+    }, "Salir")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-stage"
+    }, screen)) : screen, toast && /*#__PURE__*/React.createElement("div", {
       key: toast.k,
       className: "sfr-toast",
       role: "status"
@@ -4759,6 +4804,124 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       size: size
     }));
   }
+  // «Ver Requisiciones como» (orden del propietario, 2026-12-29): sólo la cuenta del propietario lo recibe del servidor,
+  // que además vuelve a validar cada paso. Los accesos directos llevan el nombre de cada persona; «Usuario normal»
+  // despliega la lista de las personas dadas de alta. Tocar el botón marcado regresa a la vista propia.
+  const capWord = s => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
+  function firstName(n, all) {
+    const w = String(n || '').trim().split(/\s+/).filter(Boolean);
+    const one = capWord(w[0] || '');
+    const same = (all || []).filter(x => capWord(String(x || '').trim().split(/\s+/)[0] || '') === one).length > 1;
+    return same ? w.slice(0, 2).map(capWord).join(' ') : one;
+  }
+  function viewAsLabel(t, sc) {
+    if (!t) return '';
+    const s = (sc || []).find(x => x.id === t.id);
+    return s ? firstName(s.name, (sc || []).map(x => x.name)) : t.name;
+  }
+  function ViewAsBlock({
+    va,
+    onHome
+  }) {
+    const [list, setList] = useState(null),
+      [pick, setPick] = useState(false),
+      [busy, setBusy] = useState(false),
+      [err, setErr] = useState(null);
+    const t = va.target,
+      sc = va.shortcuts || [],
+      names = sc.map(s => s.name),
+      cur = t && sc.find(s => s.id === t.id),
+      user = !!t && !cur;
+    const run = async (action, data) => {
+      setBusy(true);
+      setErr(null);
+      try {
+        const h = await R().command(action, data || {});
+        setPick(false);
+        onHome(h);
+      } catch (e) {
+        setErr(e);
+      } finally {
+        setBusy(false);
+      }
+    };
+    const tapUser = async () => {
+      if (user) {
+        run('VIEW_AS_END');
+        return;
+      }
+      if (pick) {
+        setPick(false);
+        return;
+      }
+      setPick(true);
+      setErr(null);
+      if (!list) {
+        try {
+          setList(await R().command('VIEW_AS_PEOPLE'));
+        } catch (e) {
+          setErr(e);
+        }
+      }
+    };
+    return /*#__PURE__*/React.createElement("div", {
+      className: "sfr-va-box",
+      "aria-busy": busy || undefined
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-va-h"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "eye",
+      size: 20
+    }), "Ver Requisiciones como"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-va-opts"
+    }, /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      "aria-pressed": user,
+      "aria-expanded": user ? undefined : pick,
+      disabled: busy,
+      onClick: tapUser
+    }, /*#__PURE__*/React.createElement("span", null, "Usuario normal"), user && /*#__PURE__*/React.createElement("small", null, t.name)), sc.map(s => {
+      const on = !!cur && cur.id === s.id;
+      return /*#__PURE__*/React.createElement("button", {
+        key: s.id,
+        type: "button",
+        "aria-pressed": on,
+        disabled: busy,
+        onClick: () => run(on ? 'VIEW_AS_END' : 'VIEW_AS_START', on ? {} : {
+          member_id: s.id
+        })
+      }, firstName(s.name, names));
+    })), pick && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-va-list",
+      role: "group",
+      "aria-label": "Elige a la persona"
+    }, !list ? err ? null : /*#__PURE__*/React.createElement(Loading, null) : list.length === 0 ? /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2",
+      style: {
+        padding: '10px 0'
+      }
+    }, "No hay m\xE1s personas dadas de alta.") : list.map(p => /*#__PURE__*/React.createElement("button", {
+      key: p.id,
+      type: "button",
+      className: "sfr-rowlink",
+      disabled: busy,
+      onClick: () => run('VIEW_AS_START', {
+        member_id: p.id
+      })
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, /*#__PURE__*/React.createElement("b", null, p.full_name || p.name), p.secretariat && /*#__PURE__*/React.createElement("small", null, p.secretariat)), /*#__PURE__*/React.createElement(Ico, {
+      name: "chevR",
+      size: 17
+    })))), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: err
+    }), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-va-note"
+    }, "Modo de prueba. Solo t\xFA ves estas opciones."));
+  }
   // placement 'lip' (orden del propietario, 2026-12-29): la tarjeta va en el lugar de la franja curva del encabezado
   // de Inicio, montada a media altura sobre su borde rojo, y se queda fija con él; al abrirla, su contenido flota encima de los anuncios, justo debajo de la barra, y se cierra
   // con la flecha, tocando fuera o con Esc. Sin tarjeta que mostrar, la franja queda como siempre (fallback).
@@ -4915,8 +5078,10 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         fill: 'none'
       });
     }, [open, lip && !!pos]);
-    if (!h || !m || !vis || vis.visible === false) return fallback || null;
-    if (role === 'requester' && !m.can_request) return fallback || null;
+    // Con «Ver como» la tarjeta siempre se muestra: es el único lugar para volver a la vista propia desde Inicio.
+    const va = h && h.view_as;
+    if (!h || !m || !va && (!vis || vis.visible === false)) return fallback || null;
+    if (!va && role === 'requester' && !m.can_request) return fallback || null;
     const go = r => openModule(r);
     const todo = (h.todo || []).length;
     const M = window.MOTION,
@@ -5081,7 +5246,15 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       style: {
         marginTop: 10
       }
-    }, "M\xF3dulo apagado: s\xF3lo quien administra lo ve y los folios son de prueba."));
+    }, "M\xF3dulo apagado: s\xF3lo quien administra lo ve y los folios son de prueba."), va && /*#__PURE__*/React.createElement(ViewAsBlock, {
+      va: va,
+      onHome: x => {
+        setTab(null);
+        window.dispatchEvent(new CustomEvent('sutifinanzas:home', {
+          detail: x
+        }));
+      }
+    }));
     // En lugar de la franja curva (imagen 9 del propietario): la barra va montada sobre el borde del encabezado, con
     // la mitad de arriba sobre el rojo y la de abajo sobre el fondo, a todo lo ancho y sin borde. El contenido abierto
     // va en una capa propia sobre la app (debajo de la del módulo), porque el encabezado recorta lo que sale de él.
@@ -5904,7 +6077,9 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       style: {
         fontWeight: 800
       }
-    }, e.actor && e.actor.name || 'Sistema', " \xB7 ", evLabel(e), e.concept ? ' «' + e.concept + '»' : '', e.after && e.after.self ? ' (se autoaprobó)' : ''), e.note && /*#__PURE__*/React.createElement("div", {
+    }, e.actor && e.actor.name || 'Sistema', " \xB7 ", evLabel(e), e.concept ? ' «' + e.concept + '»' : '', e.after && e.after.self ? ' (se autoaprobó)' : ''), e.via && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, e.via.test ? 'Lo hizo ' + (e.via.name || 'el administrador') + ' en modo de prueba' : 'Lo hizo ' + (e.via.name || 'el administrador') + ' en nombre de ' + (e.actor && e.actor.name || 'esta persona')), e.note && /*#__PURE__*/React.createElement("div", {
       className: "sfr-mut2"
     }, "\xAB", e.note, "\xBB"), e.action === 'DUPLICATED' && /*#__PURE__*/React.createElement("div", {
       className: "sfr-mut"
@@ -6406,6 +6581,9 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       [errs, setErrs] = useState({}),
       [busy, setBusy] = useState(false),
       [error, setError] = useState(null);
+    // «Es de prueba»: sólo con «Ver como» (el servidor lo ignora para cualquier otra persona) y mientras es borrador.
+    const va = !!(nav.home && nav.home.view_as && nav.home.view_as.target),
+      [test, setTest] = useState(() => !!(req && req.is_test));
     const set = (k, v) => {
       setF(x => ({
         ...x,
@@ -6493,7 +6671,10 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
           beneficiaries: f.beneficiaries === '' ? null : Number(f.beneficiaries),
           secretariat_id: f.secretariat_id,
           step: nextStep,
-          action_id: req ? undefined : R().uuid()
+          action_id: req ? undefined : R().uuid(),
+          ...(va ? {
+            is_test: test
+          } : {})
         });
         setReq(d.replayed ? await R().command('GET', {
           id: d.id
@@ -6538,6 +6719,19 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }, /*#__PURE__*/React.createElement(Person, {
       p: m,
       sub: m.secretariat && m.secretariat.name
+    })), va && (!req || req.status === 'draft') && /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "sfr-card sfr-test",
+      role: "switch",
+      "aria-checked": test,
+      onClick: () => {
+        setTest(x => !x);
+        setSaved(false);
+      }
+    }, /*#__PURE__*/React.createElement("b", null, "Es de prueba"), /*#__PURE__*/React.createElement(window.Toggle, {
+      size: "lg",
+      on: test,
+      "aria-hidden": "true"
     })), /*#__PURE__*/React.createElement("div", {
       className: "sfr-group"
     }, cats && cats.can_capture_other && /*#__PURE__*/React.createElement(Field, {

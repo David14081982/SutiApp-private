@@ -11,6 +11,7 @@
   const TEXT={
     SF_AUTH_REQUIRED:'Vuelve a iniciar sesión para continuar.',
     SF_ACCESS_DENIED:'No tienes acceso a las requisiciones. Pide que te den de alta en SUTIFINANZAS.',
+    SF_VIEW_AS_DENIED:'Esta opción no está disponible para tu cuenta.',
     SF_REQUEST_DENIED:'Tu cuenta todavía no puede pedir gastos. Pide que te den de alta con tu secretaría.',
     SF_SECRETARIAT_REQUIRED:'Te falta una secretaría. Pide que la asignen en SUTIFINANZAS · Usuarios.',
     SF_SECRETARIAT_INVALID:'Esa secretaría ya no está disponible.',

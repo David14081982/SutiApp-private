@@ -27,6 +27,10 @@ y correcciones de Finanzas (`finance_reviews`, `correction_requests`), fecha lí
 (`settlements`, `settlement_files`) y las requisiciones que ya estaban cerradas antes del rediseño
 (`closed_before_followup`). El valor final no se guarda: lo calcula `sutifinanzas_private.final_value` cada vez.
 El libro sólo recibe copia («Gran total Proyectado», reembolso y «Valor final»).
+«Ver Requisiciones como» (ADR-135, publicado el 2026-12-29): la cuenta que puede usarlo y los accesos directos
+(correo y texto del botón) viven sólo en `sutifinanzas_private.view_as_settings` (se llenan al publicar desde un
+archivo privado; nunca en el repositorio); el modo activo de cada sesión en `view_as_sessions`; las requisiciones
+de prueba del propietario en `owner_tests`; la bitácora en `view_as_actions`.
 
 ## Eliminar de Ahorro — H-SAVINGS-SAVER-REMOVAL-001
 

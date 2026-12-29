@@ -67,6 +67,8 @@
     const cats=nav.cats,m=nav.home&&nav.home.member;
     const [f,setF]=useState(()=>({name:req?req.name:'',planned:req&&req.planned_total!=null?String(Number(req.planned_total)):'',needed_on:req?req.needed_on||'':'',budget_item_id:req&&req.budget_item?req.budget_item.id:null,locality:req?req.locality:null,justification:req?req.justification:'',beneficiaries:req&&req.beneficiaries!=null?String(req.beneficiaries):'',secretariat_id:req&&req.secretariat?req.secretariat.id:(m&&m.secretariat?m.secretariat.id:null)}));
     const [q,setQ]=useState(''),[pickItem,setPickItem]=useState(false),[errs,setErrs]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(null);
+    // «Es de prueba»: sólo con «Ver como» (el servidor lo ignora para cualquier otra persona) y mientras es borrador.
+    const va=!!(nav.home&&nav.home.view_as&&nav.home.view_as.target),[test,setTest]=useState(()=>!!(req&&req.is_test));
     const set=(k,v)=>{setF(x=>({...x,[k]:v}));setErrs(e=>({...e,[k]:null}));};
     useEffect(()=>{if(!req&&f.secretariat_id==null&&m&&m.secretariat)setF(x=>x.secretariat_id==null?{...x,secretariat_id:m.secretariat.id}:x);},[m&&m.secretariat&&m.secretariat.id]);// Inicio puede abrir el paso 1 antes de que llegue HOME
     const items=(cats&&cats.budget_items)||[];const item=items.find(i=>i.id===f.budget_item_id);
@@ -82,13 +84,14 @@
       if(validate){if(!f.name.trim())e.name='Escribe el nombre.';if(!pl)e.planned='Escribe el monto programado.';else if(!MONEY_RE.test(pl)||!(Number(pl)>0)||Number(pl)>100000000)e.planned='Revisa el monto: solo números, con hasta 2 decimales.';if(!f.needed_on)e.needed_on='Elige el día.';else if(f.needed_on<today())e.needed_on='Elige un día de hoy en adelante.';if(!f.budget_item_id)e.budget_item_id='Elige la partida.';if(!f.locality)e.locality='Elige la localidad.';if(f.justification.trim().length<15)e.justification='Agrega un poco más: di para qué es y a quién ayuda.';if(f.beneficiaries&&!(Number.isInteger(Number(f.beneficiaries))&&Number(f.beneficiaries)>=0))e.beneficiaries='Escribe un número.';}
       setErrs(e);if(Object.keys(e).length)return false;
       setBusy(true);setError(null);
-      try{const d=await R().command('SAVE_DRAFT',{id:req?req.id:undefined,version:req?req.version:undefined,name:f.name,planned_total:pl||null,needed_on:f.needed_on||null,budget_item_id:f.budget_item_id,locality:f.locality,justification:f.justification,beneficiaries:f.beneficiaries===''?null:Number(f.beneficiaries),secretariat_id:f.secretariat_id,step:nextStep,action_id:req?undefined:R().uuid()});
+      try{const d=await R().command('SAVE_DRAFT',{id:req?req.id:undefined,version:req?req.version:undefined,name:f.name,planned_total:pl||null,needed_on:f.needed_on||null,budget_item_id:f.budget_item_id,locality:f.locality,justification:f.justification,beneficiaries:f.beneficiaries===''?null:Number(f.beneficiaries),secretariat_id:f.secretariat_id,step:nextStep,action_id:req?undefined:R().uuid(),...(va?{is_test:test}:{})});
         setReq(d.replayed?await R().command('GET',{id:d.id}):d);setSaved(true);return true;}catch(x){setError(x);return false;}finally{setBusy(false);}
     };
     const later=async()=>{if(!f.name.trim()&&!req){nav.back();return;}if(await save(1,false)){nav.toast('Tu borrador quedó guardado.');nav.back();}};
     const missing=Object.values(errs).filter(Boolean).length;
     return <><StepHead n={1} nav={nav} onLater={later} saved={saved}/><main className="sfr-main"><h2 style={{fontSize:24,margin:0}}>¿Qué necesitas?</h2>
       {m&&<div className="sfr-card" style={{padding:'12px 16px'}}><Person p={m} sub={m.secretariat&&m.secretariat.name}/></div>}
+      {va&&(!req||req.status==='draft')&&<button type="button" className="sfr-card sfr-test" role="switch" aria-checked={test} onClick={()=>{setTest(x=>!x);setSaved(false);}}><b>Es de prueba</b><window.Toggle size="lg" on={test} aria-hidden="true"/></button>}
       <div className="sfr-group">
         {cats&&cats.can_capture_other&&<Field label="¿Para qué secretaría es?" id="sf-sec"><Select id="sf-sec" value={f.secretariat_id} onChange={v=>set('secretariat_id',Number(v))} items={(cats.secretariats||[]).map(s=>({id:s.id,label:s.name}))}/></Field>}
         <Field label="Nombre del proyecto" id="sf-name" error={errs.name}><input id="sf-name" className="sfr-input" maxLength={160} value={f.name} onChange={e=>set('name',e.target.value)}/></Field>

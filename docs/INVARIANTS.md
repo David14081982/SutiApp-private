@@ -671,3 +671,15 @@ Classify the obligation program before resolving a loan fund. Never blanket-igno
   aparece antes de la primera devolución (o, en el libro, del fin del seguimiento).
 - **INV-273:** la copia al libro escribe una celda sólo si su encabezado existe; las columnas nuevas se agregan a
   la derecha de la última que ya existe, sin mover ninguna.
+- **INV-274 (ADR-135):** «Ver Requisiciones como» sólo existe para la cuenta cuyo correo está guardado en
+  `view_as_settings`; la base lo vuelve a validar en cada llamada y rechaza a cualquier otra cuenta
+  (`SF_VIEW_AS_DENIED`). El modo vive en la sesión que lo activó, no cambia permisos de nadie, no se usa con
+  Tomar control y no toca el Admin ni el resto de SutiApp.
+- **INV-275:** una requisición marcada «Es de prueba» desde «Ver como» no existe para nadie más que el
+  propietario: no sale en listas, detalle, historial, Inicio ni números de Finanzas de otra persona; sus avisos
+  sólo le llegan a él; no va al libro ni cuenta en partidas o reportes. La marca sólo se pone o quita en un
+  borrador; para cualquier otra cuenta `is_test` se ignora.
+- **INV-276:** cada cambio hecho desde «Ver como» conserva en el historial la persona elegida y la cuenta real, y
+  se anota en `view_as_actions` (de prueba o real).
+- **INV-277:** en Requisiciones, la primera firma de una persona siempre se guarda; con firma guardada, sólo se
+  reemplaza si se pide.

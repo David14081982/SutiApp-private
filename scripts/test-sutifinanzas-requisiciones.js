@@ -1115,6 +1115,205 @@ async function main(){
     for(const c of g.concepts.filter(c=>c.status==='approved'))for(const k of c.receipts.filter(k=>k.status==='in_review'))await cmd('REVIEW_RECEIPT',{receipt_id:k.id,decision:'accept'});
     assert.equal((await cmd('GET',{id:x.id})).state,'closed');await as(o);assert.equal((await cmd('GET',{id:x.id})).state,'closed');}
   });
+  // ── Ver Requisiciones como (H-SUTIFINANZAS-VER-COMO): sólo la cuenta del propietario, por su correo ──
+  const VC_FNS=[['public.sutifinanzas_command(text,jsonb)','public.sutifinanzas_command(','sutifinanzas_private.command_avisos(','cd8da78e353de59fa36e605ef61c3337'],
+   ['sutifinanzas_private.me()','sutifinanzas_private.me(','sutifinanzas_private.me_control(','40498aa13d337676b40256946c4fbfa4'],
+   ['sutifinanzas_private.can_see(uuid,uuid)','sutifinanzas_private.can_see(','sutifinanzas_private.can_see_base(','61720eadc0889547be08e0eec6ef5f33'],
+   ['sutifinanzas_private.state(uuid)','sutifinanzas_private.state(','sutifinanzas_private.state_seguimiento(','c730e5d344d962e5d6b3d25d92ff91d2'],
+   ['sutifinanzas_private.notify(text,uuid,uuid,uuid[],jsonb,uuid)','sutifinanzas_private.notify(','sutifinanzas_private.notify_base(','5c048246c19e09f91b796a7b3f8359be'],
+   ['sutifinanzas_private.signature_for(uuid,jsonb)','sutifinanzas_private.signature_for(','sutifinanzas_private.signature_for_base(','863d585bfeae7652f0fdd7ebb9693ed1'],
+   ['sutifinanzas_private.enabled()','sutifinanzas_private.enabled(','sutifinanzas_private.enabled_base(','1fb7a6295617614a3e60c180dcf813c5']];
+  const VC_HASH=VC_FNS.map(x=>x[3]);
+  const VC_HELPERS=['sutifinanzas_private.view_as_owner()','sutifinanzas_private.view_as_owner_member()','sutifinanzas_private.view_as_session()','sutifinanzas_private.view_as_target()',
+   'sutifinanzas_private.owner_test(uuid)','sutifinanzas_private.view_as_info()','sutifinanzas_private.view_as_command(text,jsonb)','sutifinanzas_private.view_as_hide(text,jsonb)','sutifinanzas_private.view_as_annotate(jsonb)'];
+  const VC_TABLES=['view_as_settings','view_as_sessions','owner_tests','view_as_actions'];
+  const vcMigration=read('supabase/migrations/20261229000100_sutifinanzas_ver_como.sql');
+  const vcRecovery=read('supabase/recovery/20261229000100_sutifinanzas_ver_como.sql');
+  // Huella de cada función instalada (o de su copia, con el nombre de vuelta) y sus permisos y opciones.
+  const vcMd5=async(copy=false)=>{const out=[];for(const [sig,o,n] of VC_FNS)
+   out.push((await sys('select md5(replace(pg_get_functiondef($1::regprocedure),$2,$3)) v',[copy?sig.replace(o,n):sig,copy?n:o,o]))[0].v);return out;};
+  const vcMeta=async()=>{const out=[];for(const [sig] of VC_FNS)out.push((await sys('select proacl::text a,prosecdef s,proconfig::text c from pg_proc where oid=$1::regprocedure',[sig]))[0]);return out;};
+  const mid=async n=>(await sys('select id from sutifinanzas_private.members where affiliate_id=$1',[uid(n)]))[0]?.id;
+  const vcPeople=async()=>(await sys(`select jsonb_build_object('m',(select jsonb_agg(jsonb_build_object('id',id,'a',active,'s',secretariat_id,'r',can_request) order by id) from sutifinanzas_private.members),
+   'g',(select jsonb_agg(member_id||':'||permission order by member_id,permission) from sutifinanzas_private.grants)) v`))[0].v;
+  const vcLog=async()=>(await sys(`select action,count(*)::int n from sutifinanzas_private.view_as_actions group by 1 order by 1`)).reduce((o,x)=>(o[x.action]=x.n,o),{});
+  const upFileVc=async(reqId,kind,name)=>{const f=await cmd('FILE_PREPARE',{requisition_id:reqId,kind,name,mime:'application/pdf',size:100});
+   await sys(`insert into storage.objects values('sutifinanzas-requisiciones','${f.path}','{"size":100}')`);return f.file_id;};
+  let vcMetaBefore,vcPeopleBefore,vcTest;
+  await check('ver como migration: needs stage 6 and the exact installed definitions; the 7 functions it changes are kept byte for byte as copies; same grants and options; 4 new tables with forced RLS; browser roles cannot run the copies or the helpers nor read the tables; nobody can use it until the owner email is stored; a second run is refused',async()=>{
+   assert.deepEqual(await vcMd5(),VC_HASH);vcMetaBefore=await vcMeta();vcPeopleBefore=await vcPeople();
+   await db.exec('reset role');await db.exec(vcMigration);
+   assert.match((await execFails(vcMigration)).message,/SF_VIEW_AS_ALREADY_APPLIED/);
+   assert.deepEqual(await vcMd5(true),VC_HASH);
+   for(const [i,h] of (await vcMd5()).entries())assert.notEqual(h,VC_HASH[i],VC_FNS[i][0]);
+   assert.deepEqual(await vcMeta(),vcMetaBefore);
+   assert.equal((await sys(`select count(*)::int v from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='sutifinanzas_private' and c.relname=any($1) and c.relrowsecurity and c.relforcerowsecurity`,[VC_TABLES]))[0].v,4);
+   for(const [sig,o,n] of VC_FNS)assert.equal((await sys(`select has_function_privilege('authenticated','${sig.replace(o,n)}','EXECUTE') v`))[0].v,false,n);
+   for(const s of VC_HELPERS)assert.equal((await sys(`select has_function_privilege('authenticated','${s}','EXECUTE') v`))[0].v,false,s);
+   for(const t of VC_TABLES){await as(1);await denied(()=>q(`select * from sutifinanzas_private.${t}`),/permission denied/);}
+   assert.deepEqual(await sys('select owner_email,shortcut_emails from sutifinanzas_private.view_as_settings'),[{owner_email:null,shortcut_emails:[]}]);
+   await as(1,'va-1');const h=await cmd('HOME');assert.equal(h.member.name,'Persona Uno');assert.equal('view_as' in h,false);
+   await denied(()=>cmd('VIEW_AS_PEOPLE'),/SF_VIEW_AS_DENIED/);await denied(()=>cmd('VIEW_AS_START',{member_id:uid(203)}),/SF_VIEW_AS_DENIED/);
+   assert.equal((await cmd('HOME')).member.name,'Persona Uno');
+   await as(4);assert.equal((await cmd('HOME')).member.name,'Persona Cuatro');
+  });
+  await check('ver como · sólo la cuenta del propietario, reconocida por su correo (mayúsculas y espacios no importan; el nombre no cuenta): Inicio le trae el bloque con los accesos directos por nombre; la lista son las personas dadas de alta y activas menos él; cualquier otra cuenta es rechazada y nada cambia; no se puede elegir a sí mismo ni a alguien que no existe',async()=>{
+   await denied(()=>sys("update sutifinanzas_private.view_as_settings set owner_email='Synthetic1@example.invalid'"),/check constraint/);
+   await sys("update sutifinanzas_private.view_as_settings set owner_email='synthetic1@example.invalid',shortcut_emails=array['synthetic2@example.invalid','synthetic3@example.invalid']");
+   await as(1,'va-1');let h=await cmd('HOME');
+   assert.deepEqual(h.view_as,{target:null,shortcuts:[{id:uid(202),name:'Persona Dos'},{id:uid(203),name:'Persona Tres'}]});
+   // El texto del botón, si se guardó, va en lugar del nombre de la ficha; vacío, se usa el nombre.
+   await sys("update sutifinanzas_private.view_as_settings set shortcut_labels=array['Dos','']");await as(1,'va-1');
+   assert.deepEqual((await cmd('HOME')).view_as.shortcuts,[{id:uid(202),name:'Dos'},{id:uid(203),name:'Persona Tres'}]);
+   await sys("update sutifinanzas_private.view_as_settings set shortcut_labels='{}'");await as(1,'va-1');
+   const list=await cmd('VIEW_AS_PEOPLE');const m4=await mid(4);assert.equal(list.find(x=>x.id===uid(203)).full_name,'Persona Tres');
+   const active=(await sys(`select id from sutifinanzas_private.members m where m.active and sutifinanzas_private.eligible_affiliate(m.affiliate_id) and m.id<>'${uid(201)}'`)).map(x=>x.id);
+   assert.deepEqual(list.map(x=>x.id).sort(),active.sort());for(const x of [uid(202),uid(203),m4])assert(active.includes(x));assert(!active.includes(uid(201)));assert.equal(list.find(x=>x.id===m4).name,'Persona Cuatro');assert(list.find(x=>x.id===m4).secretariat);
+   await denied(()=>cmd('VIEW_AS_START',{member_id:uid(201)}),/SF_NOT_FOUND/);await denied(()=>cmd('VIEW_AS_START',{member_id:uid(999)}),/SF_NOT_FOUND/);
+   // Otra cuenta, aunque se llame igual que el propietario y administre el módulo: rechazada.
+   await sys(`update public.affiliates set full_name='Persona Uno' where id='${uid(2)}'`);
+   for(const n of [2,3,4]){await as(n,'va-x');assert.equal('view_as' in (await cmd('HOME')),false,'persona '+n);
+    for(const [a,d] of [['VIEW_AS_PEOPLE',{}],['VIEW_AS_START',{member_id:uid(203)}],['VIEW_AS_END',{}]])await denied(()=>cmd(a,d),/SF_VIEW_AS_DENIED/);}
+   await sys(`update public.affiliates set full_name='Persona Dos' where id='${uid(2)}'`);
+   assert.equal((await sys('select count(*)::int v from sutifinanzas_private.view_as_sessions'))[0].v,0);
+   // El correo de la cuenta con otras mayúsculas o espacios sigue siendo el mismo.
+   await sys(`update auth.users set email='  SYNTHETIC1@Example.Invalid ' where id='${uid(1)}'`);
+   await as(1,'va-1');assert(h=(await cmd('HOME')).view_as);
+   await sys(`update auth.users set email='synthetic1@example.invalid' where id='${uid(1)}'`);
+   await as(null);await denied(()=>cmd('VIEW_AS_PEOPLE'),/permission denied/);
+   assert.deepEqual(await vcPeople(),vcPeopleBefore);assert.deepEqual(await vcLog(),{});
+  });
+  await check('ver como · requisición real: como quien autoriza, el propietario autoriza de verdad con los permisos y la firma guardada de esa persona; le llega el aviso a quien pidió y va al libro; el historial guarda su cuenta y lo dice a todos; el Admin sigue con su cuenta; sólo vale en su sesión; con Tomar control no hay «Ver como»; los permisos de nadie cambian',async()=>{
+   const r=await sendReq('Balones de la liga',2000,[['Balones',600]]);
+   await as(1,'va-1');let h=await cmd('VIEW_AS_START',{member_id:uid(203)});
+   assert.equal(h.member.name,'Persona Tres');assert.deepEqual(h.member.permissions,['authorize','delete_authorized','edit_authorized','view_all']);
+   assert.deepEqual(h.view_as.target,{id:uid(203),name:'Persona Tres'});
+   // El Admin sigue siendo el del propietario (Persona Tres no administra).
+   assert.equal((await admin('ADMIN_STATE',{screen:'sutifinanzas_permisos'})).can_manage,true);
+   let g=await cmd('GET',{id:r.id});assert.equal(g.can.decide,true);
+   g=await cmd('DECIDE_REQUISITION',{id:r.id,decision:'approve',signature:'saved'});assert.equal(g.state,'approved');
+   const sig3=(await sys(`select signature_id v from sutifinanzas_private.members where id='${uid(203)}'`))[0].v;assert(sig3);
+   assert.deepEqual((await sys('select distinct decision_signature_id v from sutifinanzas_private.concepts where requisition_id=$1',[r.id])).map(x=>x.v),[sig3]);
+   const ev=(await sys(`select actor_member_id m,actor_auth_user_id a from sutifinanzas_private.events where requisition_id=$1 and actor_auth_user_id=$2`,[r.id,uid(1)]));
+   assert(ev.length>0);assert(ev.every(e=>e.m===uid(203)));
+   assert.equal((await noticesOn('authorized',4,r.id)).length,1);
+   assert((await outbox(r.id)).length>=2);
+   for(const n of [4,2]){await as(n);const hist=await cmd('HISTORY',{id:r.id});const via=hist.filter(e=>e.via);
+    assert(via.length>0);assert(via.every(e=>e.via.name==='Persona Uno'&&e.via.test===false&&e.actor.name==='Persona Tres'));
+    assert(hist.filter(e=>!e.via).every(e=>e.actor.name!=='Persona Tres'));}
+   assert.deepEqual((await sys(`select action,requisition_id r,is_test t,target_member_id m,session_id s from sutifinanzas_private.view_as_actions where action not like 'VIEW_AS_%'`)),
+    [{action:'DECIDE_REQUISITION',r:r.id,t:false,m:uid(203),s:'va-1'}]);
+   // Otra sesión del propietario no lo hereda; entrar en otra sesión quita el modo de la primera.
+   await as(1,'va-2');h=await cmd('HOME');assert.equal(h.member.name,'Persona Uno');assert.equal(h.view_as.target,null);
+   await as(1,'va-1');assert.equal((await cmd('HOME')).member.name,'Persona Tres');
+   await as(1,'va-2');assert.equal((await cmd('VIEW_AS_START',{member_id:uid(202)})).member.name,'Persona Dos');
+   await as(1,'va-1');h=await cmd('HOME');assert.equal(h.member.name,'Persona Uno');assert.equal(h.view_as.target,null);
+   // Tomar control manda: se ve tal cual la persona atendida, sin el bloque, y no se puede entrar.
+   await sys(`insert into impersonation_sessions(actor_real_auth_user_id,usuario_contexto_affiliate_id,reason,expires_at,actor_auth_session_id) values('${uid(1)}','${uid(4)}','Prueba aislada',now()+interval '15 minutes','va-2')`);
+   await as(1,'va-2');h=await cmd('HOME');assert.equal(h.member.name,'Persona Cuatro');assert.equal('view_as' in h,false);
+   await denied(()=>cmd('VIEW_AS_START',{member_id:uid(203)}),/SF_VIEW_AS_DENIED/);
+   await sys(`update impersonation_sessions set ended_at=now() where ended_at is null`);
+   await as(1,'va-2');assert.equal((await cmd('HOME')).member.name,'Persona Dos');
+   h=await cmd('VIEW_AS_END');assert.equal(h.member.name,'Persona Uno');assert.equal(h.view_as.target,null);
+   assert.equal((await sys('select count(*)::int v from sutifinanzas_private.view_as_sessions'))[0].v,0);
+   assert.deepEqual(await vcLog(),{DECIDE_REQUISITION:1,VIEW_AS_END:1,VIEW_AS_START:2});
+   assert.deepEqual(await vcPeople(),vcPeopleBefore);
+  });
+  await check('ver como · «Es de prueba»: sólo en «Ver como» y al guardar el borrador; folio PRUEBA; sus avisos sólo al propietario, con [Prueba]; no va al libro; nadie más la ve ni la cuenta (listas, detalle, historial, Inicio y los números de Finanzas), ni la persona a cuyo nombre se hizo; las acciones son las del tipo de usuario elegido; el historial dice «en modo de prueba»; se puede desmarcar mientras es borrador; para cualquier otra persona la marca se ignora',async()=>{
+   const m4=await mid(4);
+   const snap=async()=>{const o={};for(const n of [2,3,4]){await as(n);const h=await cmd('HOME');o[n]={counts:h.counts,todo:h.todo.map(t=>t.id)};
+    o[n].mine=(await cmd('LIST')).map(x=>x.id);
+    if(n!==4)o[n].pending=(await cmd('LIST',{scope:'pending'})).map(x=>x.id);
+    if(n===2)for(const s of ['classify','proofs','receipts','refunds','returns'])o[n][s]=(await cmd('LIST',{scope:s})).length;}return o;};
+   const before=await snap();
+   await as(1,'va-t');await cmd('VIEW_AS_START',{member_id:m4});const BI=(await cmd('CATALOGS')).budget_items[0].id;
+   const base={name:'Prueba de material',needed_on:'2099-06-01',budget_item_id:BI,locality:'Hermosillo',justification:'Prueba',planned_total:'1000'};
+   let d=await cmd('SAVE_DRAFT',{...base,is_test:true});assert.equal(d.is_test,true);vcTest=d.id;
+   assert.deepEqual(await sys('select auth_user_id a,target_member_id m from sutifinanzas_private.owner_tests where requisition_id=$1',[d.id]),[{a:uid(1),m:m4}]);
+   for(const [description,price] of [['Conos',300],['Silbatos',200]])d=await cmd('SAVE_CONCEPT',{requisition_id:vcTest,description,quantity:'1',unit:'Pieza',unit_price:String(price),vat_rate:'0',no_quote:true});
+   d=await cmd('SUBMIT',{id:vcTest,signature:'saved'});assert.match(d.folio,new RegExp('^PRUEBA-'+year+'-\\d+$'));assert.equal(d.is_test,true);
+   // Avisos: ninguno a otra persona; los que hubo, al propietario y con [Prueba].
+   const allNotices=async()=>sys(`select x.recipient_member_id m,x.title t from sutifinanzas_private.notices x where x.requisition_id=$1`,[vcTest]);
+   let ns=await allNotices();assert(ns.length>0);assert(ns.every(x=>x.m===uid(201)&&x.t.startsWith('[Prueba] ')));
+   assert.deepEqual((await sys(`select distinct s.auth_user_id v from sutifinanzas_private.push_deliveries p join sutifinanzas_private.notices x on x.id=p.notice_id
+    join public.request_push_subscriptions s on s.id=p.subscription_id where x.requisition_id=$1`,[vcTest])).map(x=>x.v),[uid(1)]);
+   assert.deepEqual(await outbox(vcTest),[]);
+   // Las acciones son las del tipo elegido: como quien pide no autoriza.
+   assert.equal((await cmd('GET',{id:vcTest})).can.decide,false);
+   await denied(()=>cmd('DECIDE_REQUISITION',{id:vcTest,decision:'approve',signature:'saved'}),/SF_AUTHORIZE_DENIED/);
+   // Nadie más: ni quien pidió, ni Finanzas, ni quien autoriza.
+   for(const n of [4,2,3]){await as(n);await denied(()=>cmd('GET',{id:vcTest}),/SF_NOT_FOUND/);await denied(()=>cmd('HISTORY',{id:vcTest}),/SF_NOT_FOUND/);}
+   await as(3);await denied(()=>cmd('DECIDE_REQUISITION',{id:vcTest,decision:'approve',signature:'saved'}),/SF_NOT_FOUND/);
+   assert.deepEqual(await snap(),before);
+   // Como quien autoriza la autoriza; el aviso de «autorizada» tampoco sale a nadie más.
+   await as(1,'va-t');await cmd('VIEW_AS_START',{member_id:uid(203)});
+   assert.equal((await cmd('GET',{id:vcTest})).can.decide,true);
+   d=await cmd('DECIDE_REQUISITION',{id:vcTest,decision:'approve',signature:'saved'});assert.equal(d.state,'approved');
+   assert.equal((await noticesOn('authorized',4,vcTest)).length,0);
+   // Como quien pide sube un comprobante con reembolso; como Finanzas lo acepta: los números de la Finanzas real no se mueven.
+   await cmd('VIEW_AS_START',{member_id:m4});d=await cmd('GET',{id:vcTest});const C1=d.concepts.find(c=>c.description==='Conos');
+   const fid=await upFileVc(vcTest,'receipt','comprobante.pdf');await cmd('FILE_READY',{file_id:fid});
+   d=await cmd('SAVE_RECEIPT',{concept_id:C1.id,receipt:{kind:'ticket',total:'320',paid_on:'2026-12-20',payment:'efectivo',refund:true},file_ids:[fid]});
+   assert.deepEqual(await snap(),before);
+   await as(1,'va-t');await cmd('VIEW_AS_START',{member_id:uid(202)});d=await cmd('GET',{id:vcTest});
+   const rk=d.concepts.find(c=>c.id===C1.id).receipts.find(k=>k.status==='in_review');
+   d=await cmd('REVIEW_RECEIPT',{receipt_id:rk.id,decision:'accept'});
+   for(const c of d.concepts.filter(c=>c.status==='approved'&&!c.classified_at))d=await cmd('CLASSIFY',{concept_id:c.id,classification:{...K7,refund:c.id===C1.id?'Efectivo':null}});
+   assert(d.followup.refunds.some(x=>Number(x.pending)>0));
+   assert.deepEqual(await snap(),before);await as(1,'va-t');
+   ns=await allNotices();assert(ns.every(x=>x.m===uid(201)&&x.t.startsWith('[Prueba] ')));
+   // El historial dice que fue el propietario en modo de prueba.
+   const hist=await cmd('HISTORY',{id:vcTest});const via=hist.filter(e=>e.via);
+   assert(via.length>=5);assert(via.every(e=>e.via.name==='Persona Uno'&&e.via.test===true));
+   assert.equal((await sys(`select count(*)::int v from sutifinanzas_private.view_as_actions where requisition_id=$1 and not is_test`,[vcTest]))[0].v,0);
+   assert.deepEqual(await outbox(vcTest),[]);
+   // Desmarcar mientras es borrador: vuelve a ser real y sale con folio REQ; la marca en otras llamadas se ignora.
+   await cmd('VIEW_AS_START',{member_id:m4});
+   let u=await cmd('SAVE_DRAFT',{...base,name:'Desmarcada',is_test:true});assert.equal(u.is_test,true);
+   u=await cmd('SAVE_DRAFT',{...base,id:u.id,name:'Desmarcada',is_test:false});assert.equal(u.is_test,false);
+   assert.equal((await sys('select count(*)::int v from sutifinanzas_private.owner_tests where requisition_id=$1',[u.id]))[0].v,0);
+   u=await cmd('SAVE_CONCEPT',{requisition_id:u.id,description:'Balón',quantity:'1',unit:'Pieza',unit_price:'100',vat_rate:'0',no_quote:true});
+   u=await cmd('SUBMIT',{id:u.id,signature:'saved',is_test:true});assert.match(u.folio,new RegExp('^REQ-'+year+'-\\d+$'));assert.equal(u.is_test,false);
+   // Ya enviada no se puede marcar (aunque se edite mientras sigue en revisión).
+   assert.equal((await cmd('SAVE_DRAFT',{...base,id:u.id,name:'Desmarcada',is_test:true})).is_test,false);
+   assert.equal((await sys('select count(*)::int v from sutifinanzas_private.owner_tests where requisition_id=$1',[u.id]))[0].v,0);
+   assert.equal((await noticesOn('new_requisition',3,u.id)).length,1);await as(3);assert.equal((await cmd('GET',{id:u.id})).folio,u.folio);
+   await as(1,'va-t');await cmd('VIEW_AS_END');
+   // Para cualquier otra persona «is_test» no existe.
+   await as(2);const k=await cmd('SAVE_DRAFT',{...base,name:'Sin marca',is_test:true});assert.equal(k.is_test,false);
+   assert.equal((await sys('select count(*)::int v from sutifinanzas_private.owner_tests'))[0].v,1);
+   assert.deepEqual(await vcPeople(),vcPeopleBefore);
+  });
+  await check('ver como · firma la primera vez: quien aún no tiene firma guardada la guarda al firmar aunque pida no guardarla; con firma guardada sólo se cambia si lo pide, como hoy',async()=>{
+   // Persona sintética nueva, sin firma guardada.
+   await sys(`insert into auth.users(id,email,email_confirmed_at) values('${uid(7)}','synthetic7@example.invalid',now());
+    insert into public.affiliates(id,auth_user_id,numero_control,full_name,affiliate_status_raw,historical_email_normalized) values('${uid(7)}','${uid(7)}','007','Persona Siete','Activo','synthetic7@example.invalid')`);
+   const sec4=(await sys('select secretariat_id v from sutifinanzas_private.members where affiliate_id=$1',[uid(4)]))[0].v;
+   await as(1);assert.equal((await admin('ADMIN_ADD_MEMBER',{email:'synthetic7@example.invalid',secretariat_id:sec4,can_request:true})).can_request,true);
+   await as(7);assert.equal((await cmd('HOME')).member.has_signature,false);const BI=(await cmd('CATALOGS')).budget_items[0].id;
+   const send=async(signature,save)=>{let d=await cmd('SAVE_DRAFT',{name:'Firma',needed_on:'2099-06-01',budget_item_id:BI,locality:'Hermosillo',justification:'Prueba',planned_total:'500'});
+    d=await cmd('SAVE_CONCEPT',{requisition_id:d.id,description:'Hojas',quantity:'1',unit:'Pieza',unit_price:'50',vat_rate:'0',no_quote:true});
+    return cmd('SUBMIT',{id:d.id,signature,save_signature:save});};
+   const saved=async()=>(await sys('select signature_id v from sutifinanzas_private.members where affiliate_id=$1',[uid(7)]))[0].v;
+   await send(SIG,false);assert.equal((await cmd('HOME')).member.has_signature,true);const s1=await saved();assert(s1);
+   const SIG2='data:image/png;base64,'+'iVBORw0KGgo'.repeat(21);
+   await send(SIG2,false);assert.equal(await saved(),s1);
+   await send(SIG2,true);assert.notEqual(await saved(),s1);
+  });
+  await check('ver como recovery (before the stage 6 recovery): the 7 functions return to their exact definitions (same grants and options); the copies and helpers go; the tables and their data stay; nobody gets the block any more; a second run is refused',async()=>{
+   const counts=async()=>(await sys(`select (select count(*) from sutifinanzas_private.view_as_actions)::int a,(select count(*) from sutifinanzas_private.owner_tests)::int t,
+    (select count(*) from sutifinanzas_private.view_as_settings where owner_email is not null)::int s`))[0];
+   const before=await counts();assert(before.a>0&&before.t===1&&before.s===1);
+   await db.exec('reset role');await db.exec(vcRecovery);
+   assert.match((await execFails(vcRecovery)).message,/SF_VIEW_AS_NOT_APPLIED/);
+   assert.deepEqual(await vcMd5(),VC_HASH);assert.deepEqual(await vcMeta(),vcMetaBefore);assert.deepEqual(await counts(),before);
+   for(const [sig,o,n] of VC_FNS)assert.equal((await sys(`select to_regprocedure('${sig.replace(o,n)}') is null v`))[0].v,true,n);
+   for(const s of VC_HELPERS)assert.equal((await sys(`select to_regprocedure('${s}') is null v`))[0].v,true,s);
+   await as(1,'va-1');const h=await cmd('HOME');assert.equal(h.member.name,'Persona Uno');assert.equal('view_as' in h,false);
+   await denied(()=>cmd('VIEW_AS_PEOPLE'),/SF_ACTION_INVALID|SF_/);
+   // Sin «Ver como», la de prueba es una requisición de prueba como las de siempre (la ven quienes ven todo).
+   await as(3);assert.equal((await cmd('GET',{id:vcTest})).is_test,true);
+  });
   await check('rediseño avisos recovery (before stage 5 recovery; stage 5 refuses to go back first): the entry returns to its exact stage 5 definition (same grants); the daily reminder is unscheduled; the copy and helpers go; sent reminders and notices keep their data; notice texts already used stay; the module keeps working as in stage 5',async()=>{
    assert.match((await execFails(segRecovery)).message,/SF_REDISENO_AVISOS_STILL_APPLIED/);
    const counts=async()=>(await sys(`select (select count(*) from sutifinanzas_private.deadline_reminders)::int r,(select count(*) from sutifinanzas_private.notices where template_key=any($1))::int n,

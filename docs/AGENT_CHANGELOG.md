@@ -14,7 +14,9 @@ Base: migración `20261229000100_sutifinanzas_ver_como` (7 funciones del módulo
 envueltas; 4 tablas nuevas con RLS forzado), guion `scripts/release-sutifinanzas-ver-como.js`.
 Pruebas: base local 60/60 PASS; banco local con la app (todas las vistas, accesibilidad sin fallas); en
 producción, ensayo revertido de la migración y de la vuelta atrás.
-Publicado: `apply` PASS (35 tablas existentes comparadas, 0 filas cambiadas), `verify` PASS.
+Publicado: `apply` PASS (35 tablas existentes comparadas, 0 filas cambiadas), `verify` PASS; commit `19c9d29` en
+`main`, Pages run `52622099565` PASS; sutiapp.com con v2026122903 y paquete idéntico al del commit; regresión de
+imágenes en vivo PASS (0 cambios en datos); después de publicar, permisos y altas sin cambios.
 [Auditoría](audits/H-SUTIFINANZAS-VER-COMO.md).
 
 ## H-SUTIFINANZAS-REDISENO-010 — 2026-12-29 — PUBLISHED (v2026122902)

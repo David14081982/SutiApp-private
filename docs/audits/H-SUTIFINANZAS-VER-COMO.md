@@ -61,7 +61,11 @@ push commit y publícalo»). Datos personales (correos, nombres) fuera del repos
   rechaza llamadas sin sesión, una cuenta ajena no ve tarjeta y es rechazada en «Ver como», la cuenta del
   propietario recibe el bloque con 2 accesos directos. Evidencia: `docs/qa/evidence/sutifinanzas-ver-como-20261229/`.
 - App: `app/screens-sutifinanzas-requisiciones.jsx`, `app/sutifinanzas-req-pide.jsx`,
-  `app/sutifinanzas-requisiciones-repository.js`, paquete y versión 2026122903.
+  `app/sutifinanzas-requisiciones-repository.js`, paquete y versión 2026122903. Commit `19c9d29` en `main`, Pages
+  run `52622099565` PASS; sutiapp.com sirve v2026122903 con el paquete idéntico al del commit; regresión de imágenes
+  en vivo PASS (0 cambios en datos).
+- Después de publicar (solo lectura): mismos permisos y altas que antes, módulo y copia al libro encendidos,
+  0 sesiones de «Ver como» y 0 requisiciones de prueba.
 
 ## Vuelta atrás
 

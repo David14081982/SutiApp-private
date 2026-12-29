@@ -19,6 +19,14 @@ requisición guarda la clave y el nombre con que se capturó; eso es lo que leen
 Si la tarjeta se muestra en Inicio: `sutifinanzas_private.home_card` (una fila), cambiada sólo en Admin ›
 SUTIFINANZAS › Permisos («Mostrar en Inicio»); quién la ve lo decide `public.sutifinanzas_home_card()` con la
 identidad efectiva (con Tomar control, la persona atendida).
+Rediseño (ADR-134, publicado el 2026-12-29): todo sigue en `sutifinanzas_private`, en tablas nuevas del
+módulo: monto programado (`requisition_plans`), documento de cada concepto y tipo de cada archivo
+(`concept_docs`, `file_doc_types`), motivos de lo autorizado sobre lo programado (`approval_reasons`), revisión
+y correcciones de Finanzas (`finance_reviews`, `correction_requests`), fecha límite para comprobar
+(`proof_deadlines`) y sus recordatorios (`deadline_reminders`), reembolsos y devoluciones con sus comprobantes
+(`settlements`, `settlement_files`) y las requisiciones que ya estaban cerradas antes del rediseño
+(`closed_before_followup`). El valor final no se guarda: lo calcula `sutifinanzas_private.final_value` cada vez.
+El libro sólo recibe copia («Gran total Proyectado», reembolso y «Valor final»).
 
 ## Eliminar de Ahorro — H-SAVINGS-SAVER-REMOVAL-001
 

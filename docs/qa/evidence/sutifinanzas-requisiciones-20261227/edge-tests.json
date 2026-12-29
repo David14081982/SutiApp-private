@@ -7,7 +7,7 @@
     "files: session, origin and strict body required before the database is asked",
     "upload: the database decides with the person session; only then the service key signs the upload",
     "view: signed link lives 300 s; unknown file is 404; invalid session is 401",
-    "sheet mapping: Requisición H/I = secretaría del gasto; Gasto F/G/H = quien captura; RAW dates as serials",
+    "sheet mapping: Requisición H/I = secretaría del gasto; Gasto F/G/H = quien captura; RAW dates as serials; lo programado, the valor final and the registered reembolso (form, recipient, date)",
     "sheet copy: never touches Glide rows, updates only its own UUID rows, appends new ones with RAW",
     "sheet copy: Google refusal is receipted as deferred and never stops the pushes",
     "list copy: Clave Secretarias / Claves Presupuestales follow add, edit and delete by clave and name; only those cells or that row",

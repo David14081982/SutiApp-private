@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "environment": "local bench (PGlite + headless Chrome 390x844, es-MX, America/Hermosillo) · synthetic people and amounts",
+  "version": "2026122901",
+  "flow": [
+    "requester: wizard step 1, two concepts with «Aún no tengo cotización», drawn signature, sent (state review)",
+    "requester and Finanzas: no «Autorizar» button on screen; DECIDE_REQUISITION and DECIDE_CONCEPT refused with 42501",
+    "Finanzas: Por revisar → Marcar como revisada; the authorizer sees «Revisada por»",
+    "authorizer: «Autorizar y firmar» disabled without a signature; first signature drawn; authorized (state approved)",
+    "Finanzas: deadline set; the requester sees «Vence mañana»",
+    "requester: two receipts uploaded from the screen (one paid with own money)",
+    "Finanzas: both receipts accepted, both concepts classified (each concept opens its own form), refund and devolución registered with their file, follow-up finished (state closed)",
+    "requester, authorizer and Finanzas see it closed with its valor final; the database agrees"
+  ],
+  "confetti": { "normal_motion_pieces": 42, "reduced_motion_pieces": 0, "reduced_motion_media_matches": true },
+  "accessibility": {
+    "screens": 38,
+    "controls": 564,
+    "without_name": 0,
+    "touch_target_under_44px": 0,
+    "text_under_14px": 0,
+    "contrast_below_wcag_aa": 0,
+    "rules": "accessible name from aria-label / label / text; 44x44 px target (a checkbox counts its label); 14 px text; 4.5:1 contrast (3:1 for large text), worst stop of gradients; disabled controls excluded"
+  },
+  "fixes_found": [
+    "Clasificar concepto kept the previous concept's choices when moving to the next one",
+    "«Sugerido» badge was 13 px",
+    "signature pad hint text (shared signature.jsx, untouched) below 4.5:1 inside the module"
+  ],
+  "notices_for_the_requisition": ["authorized", "closed", "deadline_set", "finance_reviewed", "new_requisition", "new_requisition_finance", "ready_to_classify", "receipt_accepted", "receipt_uploaded", "refund_registered", "return_registered"],
+  "console_errors": "none from the app (the bench answers 404 to the browser's own icon request)"
+}

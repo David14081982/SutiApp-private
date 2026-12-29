@@ -1,5 +1,35 @@
 # Registro de decisiones arquitectónicas
 
+## H-SUTIFINANZAS-REDISENO — Rediseño de Requisiciones de SUTIFINANZAS, 2026-12-28 / 2026-12-29 (ADR-134)
+
+El propietario aprobó el plan (2026-12-28) y cada etapa. Se cambian las pantallas y se agregan reglas sólo
+dentro del módulo: tablas nuevas del módulo y funciones del módulo reemplazadas (copiando la de hoy byte a
+byte y envolviéndola); la única regla de tablas existentes que cambia es la del IVA en 2 tablas del módulo.
+Decisiones:
+- Cada requisición lleva un **monto programado** que captura quien pide; los conceptos pueden pasar de él.
+  Quien autoriza lo ve («Pasa de lo programado por …») y, si lo autorizado pasa de lo programado, autoriza
+  con un motivo que queda guardado y que ven quien pidió y Finanzas.
+- Cada concepto lleva su documento (Cotización, Factura, Ticket o nota, Otro) o «Aún no tengo cotización»
+  (quien autoriza ve «Sin cotización»). IVA: 16 %, otro porcentaje entero o Sin IVA.
+- **Finanzas hace todo menos autorizar**: revisa antes que quien autoriza («Marcar como revisada» o «Pedir
+  corrección»), sin que eso detenga la autorización; si quien pidió corrige, la marca se quita. Pone y cambia
+  la fecha límite para comprobar (vencida sólo se marca en rojo); acepta o devuelve comprobantes; clasifica.
+- Con un comprobante aceptado, ese concepto ya no lo cambia ni lo quita quien pidió.
+- **Reembolsos** (Finanzas paga a quien gastó de su dinero, por lo que se aceptó) y **Devoluciones** (antes
+  «Reintegros»: el dinero que regresa a Finanzas por lo no comprado o comprobado de menos). Sólo Finanzas
+  los registra (forma Transferencia, Efectivo o Cheque; destinatario; fecha; comprobante obligatorio), los
+  corrige o los borra. Una devolución puede marcarse «No aplica». Una devolución pendiente impide terminar el
+  seguimiento; la requisición se **cierra al terminar el seguimiento**; si después queda algo pendiente, se
+  reabre y al terminarlo otra vez quien pidió recibe de nuevo el aviso de cerrada (así se queda).
+- **Valor final** = lo que de verdad usó el proyecto (por concepto autorizado, lo comprobado si su
+  comprobación está aceptada o lo autorizado si no; lo quitado o rechazado no cuenta). Se muestra desde la
+  primera devolución (registrada o «No aplica»); en el libro, también al terminar el seguimiento. Columna nueva
+  «Valor final» en «Requisición», a la derecha de la última que ya existe (ninguna se mueve).
+- Avisos push nuevos (Finanzas recibe la nueva requisición y el gasto agregado; motivo de lo que pasa de lo
+  programado; comprobante aceptado; fecha límite puesta o cambiada; recordatorio un día antes y el día, a las
+  8:00 de Hermosillo). Las correcciones de Finanzas a reembolsos y devoluciones no avisan.
+- Al publicar se quita el permiso «Revisa» del propietario.
+
 ## H-SUTIFINANZAS-REQUISICIONES-001 — Requisiciones de SUTIFINANZAS dentro de SutiApp, 2026-12-27 (ADR-133)
 
 El propietario decidió (2026-12-27) dejar de pagar Glide y llevar las requisiciones de SUTIFINANZAS a

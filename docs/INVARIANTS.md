@@ -656,3 +656,18 @@ Classify the obligation program before resolving a loan fund. Never blanket-igno
   requisiciones, folios, avisos, enlaces ni la copia al libro. Oculta, la ve sólo quien administra
   SUTIFINANZAS; con Tomar control se ve exactamente lo que ve la persona atendida (octava orden,
   2026-12-28); si no se puede leer, la tarjeta se muestra.
+- **INV-268 (ADR-134):** sólo quien tiene el permiso de autorizar autoriza o rechaza (requisición, concepto,
+  cambio o gasto agregado); quien pide y Finanzas no tienen cómo hacerlo, ni en pantalla ni por la API
+  (`SF_AUTHORIZE_DENIED`). La revisión de Finanzas nunca detiene ni sustituye la autorización.
+- **INV-269:** si lo autorizado pasa del monto programado, la autorización exige un motivo y lo guarda; dentro
+  de lo programado se autoriza como antes.
+- **INV-270:** un reembolso sólo se registra con el comprobante aceptado y por lo aceptado; una devolución,
+  por lo no comprado o comprobado de menos. Sólo Finanzas los registra, corrige o borra (borrado suave), y cada
+  uno lleva su comprobante, salvo la devolución marcada «No aplica».
+- **INV-271:** una requisición se cierra sólo al terminar el seguimiento, y no se puede terminar con
+  comprobantes, clasificaciones, reembolsos o devoluciones pendientes. Las que ya estaban cerradas antes del
+  rediseño siguen cerradas.
+- **INV-272:** el valor final no se captura ni se guarda: se calcula de lo autorizado y lo comprobado, y no
+  aparece antes de la primera devolución (o, en el libro, del fin del seguimiento).
+- **INV-273:** la copia al libro escribe una celda sólo si su encabezado existe; las columnas nuevas se agregan a
+  la derecha de la última que ya existe, sin mover ninguna.

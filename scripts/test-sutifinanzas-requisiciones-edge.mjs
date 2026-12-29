@@ -135,7 +135,7 @@ await check('view: signed link lives 300 s; unknown file is 404; invalid session
   assert.equal((await r.json()).error, 'SF_UNAVAILABLE');
 });
 
-await check('sheet mapping: Requisición H/I = secretaría del gasto; Gasto F/G/H = quien captura; RAW dates as serials', async () => {
+await check('sheet mapping: Requisición H/I = secretaría del gasto; Gasto F/G/H = quien captura; RAW dates as serials; lo programado, the valor final and the registered reembolso (form, recipient, date)', async () => {
   assert.equal(sheet.column(0), 'A'); assert.equal(sheet.column(25), 'Z'); assert.equal(sheet.column(56), 'BE'); assert.equal(sheet.column(67), 'BP');
   assert.equal(sheet.serial('1899-12-31'), 1); assert.equal(sheet.serial('2026-12-27T12:00:00'), 46383.5);
   const s = { id: REQ, folio: 'REQ-2027-5', folio_number: 5, folio_year: 2027, requester_name: 'Persona A', submitted_at: '2027-01-02T09:30:00',
@@ -147,6 +147,21 @@ await check('sheet mapping: Requisición H/I = secretaría del gasto; Gasto F/G/
   assert.equal(ec['CAPTURÓ'], 'Persona A'); assert.equal(ec['Clave Secretaría'], 30); assert.equal(ec['Secretaría'], 'Secretaría de quien captura'); assert.equal(ec['Clave presupuestal'], 20);
   assert.equal(ec['Estatus'], 'Aprobado'); assert.equal(ec['AÑO'], 2027); assert.equal(ec['TIPO DE GASTOS'], 'Papelería'); assert.equal(ec['Gran total Comprobado'], 116);
   assert.equal(sheet.expenseCells(s, { id: CON, status: 'pending' })['Estatus'], '');
+  // Etapa 5: lo programado y el reembolso registrado; sin reembolso, «Reembolso» sigue con la clasificación.
+  assert.equal(rc['Gran total Proyectado'], ''); assert.equal(sheet.requisitionCells({ ...s, planned_total: 6000 })['Gran total Proyectado'], 6000);
+  // Valor final (2026-12-29): vacío hasta la primera devolución o el fin del seguimiento.
+  assert.equal(rc['Valor final'], ''); assert.equal(sheet.requisitionCells({ ...s, final_value: 4050 })['Valor final'], 4050);
+  // La columna nueva va al final: si el encabezado existe se escribe ahí; si aún no existe, no se escribe nada.
+  const own = [{ cells: sheet.requisitionCells({ ...s, final_value: 4050 }), appendable: true, match: ([id]) => id === REQ }];
+  const pv = sheet.planSheet('Requisición', sheet.headerMap([['ID', 'REQUISICIÓN', 'Nombre', 'Gran total Proyectado', 'Otra', 'Valor final']], ['ID', 'REQUISICIÓN']), [['ID'], [REQ]], own);
+  assert(pv.updates.some((u) => u.range === "'Requisición'!F2" && u.values[0][0] === 4050));
+  const pn = sheet.planSheet('Requisición', sheet.headerMap([['ID', 'REQUISICIÓN', 'Nombre']], ['ID', 'REQUISICIÓN']), [['ID'], [REQ]], own);
+  assert(!pn.updates.some((u) => u.values[0][0] === 4050) && pn.updates.length > 0);
+  assert.equal(ec['Reembolso'], ''); assert.equal(ec['Destinatario'], ''); assert.equal(ec['Fecha de transferencia'], '');
+  assert.equal(sheet.expenseCells(s, { id: CON, status: 'approved', classification: { refund: 'Efectivo' } })['Reembolso'], 'Efectivo');
+  const er = sheet.expenseCells(s, { id: CON, status: 'approved', classification: { refund: 'Destinatario' }, settlement: { method: 'transferencia', recipient: 'Persona A', paid_on: '2026-12-27', amount: 100 } });
+  assert.equal(er['Reembolso'], 'Transferencia'); assert.equal(er['Destinatario'], 'Persona A'); assert.equal(er['Fecha de transferencia'], 46383);
+  assert.equal(sheet.expenseCells(s, { id: CON, status: 'approved', settlement: { method: 'cheque', recipient: 'Persona B', paid_on: '2026-12-28' } })['Reembolso'], 'Cheque');
 });
 
 await check('sheet copy: never touches Glide rows, updates only its own UUID rows, appends new ones with RAW', async () => {

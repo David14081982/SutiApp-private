@@ -1,0 +1,143 @@
+{
+  "preflight": {
+    "status": "PASS",
+    "guards": {
+      "command": true,
+      "summary": true,
+      "concept": true,
+      "files": true,
+      "detail": true,
+      "state": true,
+      "snapshot": true,
+      "notify": true,
+      "vat_concepts": true,
+      "vat_change_requests": true
+    },
+    "presence": {
+      "recorded": 0,
+      "copies": 0,
+      "new_tables": 0,
+      "new_templates": 0,
+      "reminder_job": 0,
+      "cron_available": true
+    },
+    "counts": {
+      "members": 28,
+      "requisitions": 0,
+      "submitted": 0,
+      "followup_done": 0,
+      "concepts": 0,
+      "receipts": 0
+    },
+    "files": {
+      "20261228000300.sql": "06d8ce27bc6ff96139971418c247dd34c309aa8c8aff18e267fa2c709da2559e",
+      "20261228000300.recovery.sql": "f1a08664941c207ff498a8fe1a6745ddc623afd5f68c93feeb649b130dfb1188",
+      "20261228000400.sql": "c96ed76bff37cf725da50d7163190466a07117c65a4da8e7af45d4cbf40ae8e0",
+      "20261228000400.recovery.sql": "7b70cf0af5e29b262628c8b1627d122bf411598e136ecbbda0e4c04a0899bd33",
+      "20261228000500.sql": "b1055ffbeb5313182c502d3b16889c69ffbab3b6e61acb8e936f3ddaf389ca9e",
+      "20261228000500.recovery.sql": "c318ab38bd309c563685bea3ae4c4aac211319db4e2d5761d5ee4875e7990d3d",
+      "20261228000600.sql": "03e91936e95edb2234792095e3c843abca8dcfff9fc56beaeabb07e3552c72b5",
+      "20261228000600.recovery.sql": "42eed48c84c39adb1cfa370f05486970362fc8e6e9b87ca0fcdc8c0154bf5ebe",
+      "20261228000700.sql": "897fd79c1f208abedee7d10d46a53c4deaf19794acde44b7302cfad91a9a417d",
+      "20261228000700.recovery.sql": "9aee8d42be8763cb4a29c6d72d02edc8fe5cdd84f38bb6265b52a0a4e318f5cd"
+    },
+    "at": "2026-12-29T15:52:28.344Z"
+  },
+  "rehearsal": {
+    "status": "PASS",
+    "checks": {
+      "schedule": "16",
+      "recorded": 5,
+      "copies": 5,
+      "new_tables_forced_rls": 11,
+      "browser_table_grants": 0,
+      "new_templates": 12,
+      "reminder_schedule": "0 15 * * *",
+      "anon_can_execute": false,
+      "entry_md5": "cd8da78e353de59fa36e605ef61c3337",
+      "vat_concepts": "CHECK (((vat_rate >= (0)::numeric) AND (vat_rate < (1)::numeric)))",
+      "vat_change_requests": "CHECK (((new_vat_rate IS NULL) OR ((new_vat_rate >= (0)::numeric) AND (new_vat_rate < (1)::numeric))))",
+      "refusals_ok": true
+    },
+    "existing_tables_compared": 24,
+    "existing_rows_changed": 0,
+    "after_rollback": {
+      "recorded": 0,
+      "copies": 0,
+      "new_tables": 0,
+      "new_templates": 0,
+      "reminder_job": 0,
+      "cron_available": true
+    },
+    "files": {
+      "20261228000300.sql": "06d8ce27bc6ff96139971418c247dd34c309aa8c8aff18e267fa2c709da2559e",
+      "20261228000300.recovery.sql": "f1a08664941c207ff498a8fe1a6745ddc623afd5f68c93feeb649b130dfb1188",
+      "20261228000400.sql": "c96ed76bff37cf725da50d7163190466a07117c65a4da8e7af45d4cbf40ae8e0",
+      "20261228000400.recovery.sql": "7b70cf0af5e29b262628c8b1627d122bf411598e136ecbbda0e4c04a0899bd33",
+      "20261228000500.sql": "b1055ffbeb5313182c502d3b16889c69ffbab3b6e61acb8e936f3ddaf389ca9e",
+      "20261228000500.recovery.sql": "c318ab38bd309c563685bea3ae4c4aac211319db4e2d5761d5ee4875e7990d3d",
+      "20261228000600.sql": "03e91936e95edb2234792095e3c843abca8dcfff9fc56beaeabb07e3552c72b5",
+      "20261228000600.recovery.sql": "42eed48c84c39adb1cfa370f05486970362fc8e6e9b87ca0fcdc8c0154bf5ebe",
+      "20261228000700.sql": "897fd79c1f208abedee7d10d46a53c4deaf19794acde44b7302cfad91a9a417d",
+      "20261228000700.recovery.sql": "9aee8d42be8763cb4a29c6d72d02edc8fe5cdd84f38bb6265b52a0a4e318f5cd"
+    },
+    "at": "2026-12-29T15:52:46.031Z"
+  },
+  "apply": {
+    "status": "PASS",
+    "checks": {
+      "schedule": "17",
+      "recorded": 5,
+      "copies": 5,
+      "new_tables_forced_rls": 11,
+      "browser_table_grants": 0,
+      "new_templates": 12,
+      "reminder_schedule": "0 15 * * *",
+      "anon_can_execute": false,
+      "entry_md5": "cd8da78e353de59fa36e605ef61c3337",
+      "vat_concepts": "CHECK (((vat_rate >= (0)::numeric) AND (vat_rate < (1)::numeric)))",
+      "vat_change_requests": "CHECK (((new_vat_rate IS NULL) OR ((new_vat_rate >= (0)::numeric) AND (new_vat_rate < (1)::numeric))))",
+      "refusals_ok": true
+    },
+    "existing_tables_compared": 24,
+    "existing_rows_changed": 0,
+    "files": {
+      "20261228000300.sql": "06d8ce27bc6ff96139971418c247dd34c309aa8c8aff18e267fa2c709da2559e",
+      "20261228000300.recovery.sql": "f1a08664941c207ff498a8fe1a6745ddc623afd5f68c93feeb649b130dfb1188",
+      "20261228000400.sql": "c96ed76bff37cf725da50d7163190466a07117c65a4da8e7af45d4cbf40ae8e0",
+      "20261228000400.recovery.sql": "7b70cf0af5e29b262628c8b1627d122bf411598e136ecbbda0e4c04a0899bd33",
+      "20261228000500.sql": "b1055ffbeb5313182c502d3b16889c69ffbab3b6e61acb8e936f3ddaf389ca9e",
+      "20261228000500.recovery.sql": "c318ab38bd309c563685bea3ae4c4aac211319db4e2d5761d5ee4875e7990d3d",
+      "20261228000600.sql": "03e91936e95edb2234792095e3c843abca8dcfff9fc56beaeabb07e3552c72b5",
+      "20261228000600.recovery.sql": "42eed48c84c39adb1cfa370f05486970362fc8e6e9b87ca0fcdc8c0154bf5ebe",
+      "20261228000700.sql": "897fd79c1f208abedee7d10d46a53c4deaf19794acde44b7302cfad91a9a417d",
+      "20261228000700.recovery.sql": "9aee8d42be8763cb4a29c6d72d02edc8fe5cdd84f38bb6265b52a0a4e318f5cd"
+    },
+    "at": "2026-12-29T15:55:34.065Z"
+  },
+  "verify": {
+    "status": "PASS",
+    "checks": {
+      "recorded": 5,
+      "copies": 5,
+      "new_tables_forced_rls": 11,
+      "browser_table_grants": 0,
+      "new_templates": 12,
+      "reminder_schedule": "0 15 * * *",
+      "anon_can_execute": false,
+      "entry_md5": "cd8da78e353de59fa36e605ef61c3337",
+      "vat_concepts": "CHECK (((vat_rate >= (0)::numeric) AND (vat_rate < (1)::numeric)))",
+      "vat_change_requests": "CHECK (((new_vat_rate IS NULL) OR ((new_vat_rate >= (0)::numeric) AND (new_vat_rate < (1)::numeric))))",
+      "refusals_ok": true
+    },
+    "counts": {
+      "members": 28,
+      "requisitions": 0,
+      "submitted": 0,
+      "followup_done": 0,
+      "concepts": 0,
+      "receipts": 0
+    },
+    "at": "2026-12-29T15:55:47.033Z"
+  }
+}

@@ -12,6 +12,13 @@
 // Listas (decisión del dueño, 2026-12-27: el libro se actualiza con cada cambio hecho en SutiApp):
 //   «Clave Secretarias» / «Claves Presupuestales» → la fila con la misma clave y nombre se agrega,
 //   se edita o se elimina según lo que hizo el Admin; sólo se tocan esas dos columnas (o la fila al eliminar).
+// Rediseño · etapa 5 (plan aprobado 2026-12-28): en las filas de SutiApp también se llenan «Gran total Proyectado»
+// (lo programado) y, en cada concepto con reembolso registrado por Finanzas, «Reembolso» (la forma: Transferencia,
+// Efectivo o Cheque, como en Glide), «Destinatario» y «Fecha de transferencia». Sin reembolso registrado, «Reembolso»
+// sigue con lo de la clasificación, como hoy.
+// «Valor final» (decisión del dueño, 2026-12-29): lo que de verdad usó el proyecto, desde la primera devolución o al
+// terminar el seguimiento. Va en una columna nueva de «Requisición», agregada a la derecha de la última que ya existe (no
+// se mueve ninguna); mientras ese encabezado no exista en el libro, la celda simplemente no se escribe.
 // Valores RAW: ningún texto se interpreta como fórmula; fechas como número de serie de Sheets.
 export const WORKBOOK = '1-ijVLS90bCtFN6bFW5gEs1Geo2sKri88ER94dH42n60';
 export const REQUISITIONS = 'Requisición';
@@ -23,6 +30,7 @@ export const CATALOGS = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Estatus (BE) como lo usa hoy el libro: vacío = pendiente.
 const STATUS = { approved: 'Aprobado', rejected: 'Rechazado', pending: '', removed: 'Eliminado' };
+const METHOD = { transferencia: 'Transferencia', efectivo: 'Efectivo', cheque: 'Cheque' };
 
 export class SheetError extends Error {}
 
@@ -50,10 +58,11 @@ export function requisitionCells(s) {
     'NOMBRE DEL PROYECTO': blank(s.name), 'JUSTIFICACION': blank(s.justification),
     'CLAVE PRESUPUESTAL': blank(s.budget_item?.clave), 'PARTIDA PRESUPUESTAL': blank(s.budget_item?.name),
     'IMPACTO/ALCANCE DEL PROYECTO': blank(s.beneficiaries), 'LOCALIDAD': blank(s.locality),
+    'Gran total Proyectado': blank(s.planned_total), 'Valor final': blank(s.final_value),
   };
 }
 export function expenseCells(s, c) {
-  const k = c.classification || {}, receipt = c.receipt || {}, paid = blank(serial(receipt.paid_on));
+  const k = c.classification || {}, receipt = c.receipt || {}, paid = blank(serial(receipt.paid_on)), refund = c.settlement || null;
   return {
     '🔒 Row ID Requisición': s.id, 'ID Producto': c.id, 'Fecha de registro': blank(serial(s.submitted_at)), 'REQUISICIÓN': s.folio,
     // F/G/H: quien captura y su secretaría (igual que hoy en Glide).
@@ -66,7 +75,8 @@ export function expenseCells(s, c) {
     'Justificación': blank(s.justification), 'Impacto del proyecto': blank(s.beneficiaries), 'Localidad': blank(s.locality),
     'Fecha de aplicación o ejecución': blank(serial(s.needed_on)), 'Tipo de Presupuesto': blank(k.budget_type),
     'Estatus': STATUS[c.status] ?? '', 'Tipo de comprobate gasto': blank(k.receipt_type), 'Forma de pago': blank(k.payment_method),
-    'Reembolso': blank(k.refund), '# de comprobante/factura': blank(receipt.folio), 'Fecha de transferencia/factura': paid,
+    'Reembolso': refund ? blank(METHOD[refund.method]) : blank(k.refund), '# de comprobante/factura': blank(receipt.folio), 'Fecha de transferencia/factura': paid,
+    'Destinatario': blank(refund && refund.recipient), 'Fecha de transferencia': refund ? blank(serial(refund.paid_on)) : '',
     'FECHA DEL GASTO': paid, 'Fecha del gasto': paid, 'AÑO': blank(s.folio_year),
   };
 }

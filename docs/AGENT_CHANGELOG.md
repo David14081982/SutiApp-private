@@ -1,5 +1,25 @@
 # Bitácora de agentes
 
+## H-SUTIFINANZAS-REDISENO-009 — 2026-12-29 — PUBLISHED
+
+Rediseño de Requisiciones de SUTIFINANZAS (ADR-134), rama `rediseno-requisiciones`, etapas 0 a 7 con el visto
+bueno del propietario en cada una. Publicado el 2026-12-29 por orden del propietario: preflight, ensayo
+(revertido) y `apply` PASS (24 tablas existentes comparadas, 0 filas cambiadas), `verify` PASS; función
+`sutifinanzas-requisiciones` v2 → v3 (`edge-update`, `edge-verify` PASS); encabezado «Valor final» en la columna
+nueva BE de «Requisición» (ninguna columna se movió); permiso «Revisa» del propietario retirado con
+`ADMIN_REVOKE` (N4B; Finanzas conserva una persona con «Revisa»). Cinco migraciones
+nuevas, cada una con su recuperación y guardada por la huella exacta de lo que reemplaza
+(`20261228000300` quien pide, `0400` quien autoriza, `0500` Finanzas revisa, `0600` seguimiento,
+reembolsos, devoluciones y valor final, `0700` avisos y recordatorio diario); pantallas nuevas en
+`sutifinanzas-req-pide.jsx`, `sutifinanzas-req-autoriza.jsx` y `sutifinanzas-req-finanzas.jsx`; la copia al
+libro llena «Gran total Proyectado», la forma, el destinatario y la fecha del reembolso, y «Valor final»
+(columna nueva a la derecha de la última de «Requisición»). Versión 2026122901.
+Pruebas: base 54/54, función 13/13, recorrido completo de los 3 tipos de usuario en el banco local con
+revisión de accesibilidad (38 pantallas, 564 controles, sin fallas). Revisión previa de sólo lectura contra
+producción: PASS (las 10 huellas coinciden; 0 requisiciones). Publicación: `scripts/release-sutifinanzas-rediseno.js`
+(preflight, rehearsal, apply, verify, recovery; probado completo en base local).
+[Auditoría](audits/H-SUTIFINANZAS-REDISENO.md).
+
 ## H-SUTIFINANZAS-REQUISICIONES-001 — 2026-12-27 — PUBLISHED (módulo y copia al libro encendidos)
 
 Requisiciones de SUTIFINANZAS en SutiApp (ADR-133), rama `sutifinanzas`. Orden del propietario: «sí,

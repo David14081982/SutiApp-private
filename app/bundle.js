@@ -3060,12 +3060,27 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     SF_LAST_MANAGER:'Debe quedar al menos una persona que administre SUTIFINANZAS.',
     SF_SELF_REMOVAL_DENIED:'No puedes quitarte a ti.',
     SF_TEMPLATE_PLACEHOLDER_INVALID:'Usa solo {folio}, {requisicion}, {concepto}, {nombre}, {monto}, {motivo} o {texto}.',
+    SF_QUOTE_REQUIRED:'Cada concepto necesita su cotización o la casilla «Aún no tengo cotización».',
+    SF_CONCEPT_PROVED:'Finanzas ya aceptó un comprobante de ese concepto: ya no se puede cambiar.',
+    SF_REQUISITION_CLOSED:'Esta requisición ya se cerró: no se le pueden agregar gastos.',
+    SF_VAT_INVALID:'Revisa el IVA: escribe un porcentaje entero del 1 al 99.',
+    SF_DOC_TYPE_INVALID:'Elige qué documento es: cotización, factura, ticket o nota, u otro.',
+    SF_REASON_REQUIRED:'Pasa de lo programado: elige o escribe por qué la autorizas.',
+    SF_DEADLINE_DENIED:'Solo se pone fecha límite a una requisición con algo autorizado.',
+    SF_PROOFS_PENDING:'Faltan comprobantes por aceptar antes de terminar el seguimiento.',
+    SF_REFUNDS_PENDING:'Falta registrar un reembolso antes de terminar el seguimiento.',
+    SF_RETURNS_PENDING:'Falta registrar una devolución, o marcarla «No aplica», antes de terminar el seguimiento.',
+    SF_REFUND_NOT_READY:'Primero acepta el comprobante correcto para poder registrar el reembolso.',
+    SF_NOTHING_PENDING:'Ya no queda nada por registrar en este concepto. Actualizamos la pantalla.',
+    SF_AMOUNT_INVALID:'Revisa el monto: debe ser mayor a cero y no pasar de lo que falta.',
+    SF_SETTLEMENT_DENIED:'Esta requisición no admite reembolsos ni devoluciones.',
     SF_UNAVAILABLE:'No hay conexión con SUTIFINANZAS. Revisa tu internet e intenta de nuevo.',
   };
-  const FIELDS={name:'el nombre de la requisición',needed_on:'el día que lo necesitas',budget_item_id:'la partida',locality:'la localidad',justification:'la justificación',
+  const FIELDS={name:'el nombre de la requisición',planned_total:'el monto programado',needed_on:'el día que lo necesitas',budget_item_id:'la partida',locality:'la localidad',justification:'la justificación',
     description:'el concepto',quantity:'la cantidad',unit:'la unidad',unit_price:'el precio',vat_rate:'el IVA',total:'el total',paid_on:'la fecha de pago',kind:'el tipo',
     payment:'cómo pagaste',refund:'si hubo reembolso',reason:'el motivo',text:'el mensaje',note:'el motivo',reasons:'el motivo',title:'el título',body:'el texto',email:'el correo',
-    expense_type:'el tipo de gasto',budget_type:'el tipo de presupuesto',payment_type:'el tipo de pago',payment_method:'la forma de pago',receipt_type:'el tipo de comprobante',receipt:'los datos del comprobante'};
+    expense_type:'el tipo de gasto',budget_type:'el tipo de presupuesto',payment_type:'el tipo de pago',payment_method:'la forma de pago',receipt_type:'el tipo de comprobante',receipt:'los datos del comprobante',due_on:'la fecha límite',
+    method:'la forma de pago',recipient:'el destinatario',amount:'el monto'};
   class SFError extends Error{constructor(code,field){super(code);this.code=code;this.field=field||null;}}
   function wrap(error){
     const raw=String(error&&(error.message||error.code)||'');
@@ -3142,9 +3157,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
 /* @@file screens-sutifinanzas-requisiciones.jsx */
 (function(){
 function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
-// H-SUTIFINANZAS-REQUISICIONES-001 · Requisiciones de SUTIFINANZAS (pantallas 01–42 y estados del diseño).
-// Una tarjeta en Inicio abre el módulo en su propia capa (no agrega rutas a la app). La base de datos decide
-// qué ve y qué puede hacer cada persona: aquí sólo se pintan las banderas «can» que devuelve.
+// H-SUTIFINANZAS-REQUISICIONES-001 · Requisiciones de SUTIFINANZAS: base del módulo (estilos, piezas, capa, Inicio, detalle, conversación e historial).
 (function () {
   const {
     useState,
@@ -3153,73 +3166,89 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     useCallback,
     useMemo
   } = React;
+  const SFR = window.SutifinanzasReq = window.SutifinanzasReq || {
+    screens: {}
+  };
+  const Decide = p => React.createElement(SFR.Decide, p);
+  const Follow = p => React.createElement(SFR.Follow, p);
+  const Own = p => React.createElement(SFR.Own, p);
+  const View = p => React.createElement(SFR.View, p);
+  const Prereview = p => React.createElement(SFR.Prereview, p);
   const R = () => window.SutifinanzasRequisiciones;
   const Ico = p => React.createElement(window.Icon, p);
   const TZ = 'America/Hermosillo';
   const STATE = {
     draft: {
       label: 'Borrador',
-      bg: '#EEF1F6',
+      bg: '#E2E6EE',
       fg: '#3D4A66',
       icon: 'pencil',
       next: 'termínala y envíala.'
     },
     review: {
       label: 'En revisión',
-      bg: '#FDF4E3',
-      fg: '#7D5108',
+      bg: '#FEF0E0',
+      fg: '#8F4300',
       icon: 'clock',
-      next: 'espera la respuesta del autorizador.'
+      next: 'tu jefe revisa lo programado y los datos.'
     },
     info: {
       label: 'Requiere información',
-      bg: '#FFF0E0',
-      fg: '#8F4300',
+      bg: '#FBEEF1',
+      fg: '#910022',
       icon: 'message',
       next: 'responde lo que te preguntaron.'
     },
     approved: {
-      label: 'Aprobada',
-      bg: '#E6F5EE',
-      fg: '#12704B',
+      label: 'Autorizada',
+      bg: '#E6F4EA',
+      fg: '#1F6B3A',
       icon: 'checkCircle',
       next: 'haz la compra y guarda tu comprobante.'
     },
     to_prove: {
       label: 'Por comprobar',
-      bg: '#E8F0FE',
-      fg: '#2456C7',
+      bg: '#FBEEF1',
+      fg: '#910022',
       icon: 'receipt',
       next: 'sube la foto o el PDF de tu comprobante.'
     },
     receipt_review: {
       label: 'Comprobante en revisión',
-      bg: '#FDF4E3',
-      fg: '#7D5108',
+      bg: '#FEF0E0',
+      fg: '#8F4300',
       icon: 'clock',
       next: 'Finanzas revisa tu comprobante.'
     },
     closed: {
       label: 'Cerrada',
-      bg: '#EEF1F6',
-      fg: '#14213D',
+      bg: '#E2E6EE',
+      fg: '#3D4A66',
       icon: 'check',
       next: 'nada. Ya terminaste.'
     },
     rejected: {
       label: 'Rechazada',
-      bg: '#FDEAEA',
-      fg: '#B3261E',
+      bg: '#FDE8E8',
+      fg: '#B71C1C',
       icon: 'ban',
       next: 'lee el motivo. Puedes hacer otra requisición.'
     },
     deleted: {
       label: 'Borrada',
-      bg: '#EEF1F6',
-      fg: '#5A6378',
+      bg: '#E2E6EE',
+      fg: '#4F586C',
       icon: 'trash',
       next: 'puedes recuperarla.'
     }
+  };
+  // Etiquetas: naranja = espera a otra persona, vino = te toca, verde = bien, rojo = problema, gris = informativo.
+  const TONE = {
+    gray: ['#E2E6EE', '#3D4A66'],
+    warn: ['#FEF0E0', '#8F4300'],
+    ok: ['#E6F4EA', '#1F6B3A'],
+    red: ['#FDE8E8', '#B71C1C'],
+    wine: ['#FBEEF1', '#910022']
   };
   const VAT = [{
     id: 0.16,
@@ -3252,7 +3281,31 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     const q = Number(c.quantity);
     return (Number.isInteger(q) ? q : q.toLocaleString('es-MX')) + ' ' + String(c.unit || '').toLowerCase() + (q === 1 ? '' : 's');
   };
-  const vatText = r => Number(r) === 0.16 ? ' + IVA 16%' : Number(r) === 0.08 ? ' + IVA 8%' : '';
+  // IVA: 16 %, otro porcentaje (entero del 1 al 99) o sin IVA.
+  const pctText = r => Math.round(Number(r) * 10000) / 100 + '%';
+  const vatText = r => Number(r) > 0 ? ' + IVA ' + pctText(r) : ', sin IVA';
+  const vatMode = r => r == null || r === '' ? null : Number(r) === 0.16 ? '16' : Number(r) === 0 ? '0' : 'otro';
+  const vatOf = (mode, pct) => mode === '16' ? 0.16 : mode === '0' ? 0 : mode === 'otro' && /^\d{1,2}$/.test(pct || '') && Number(pct) >= 1 ? Number(pct) / 100 : null;
+  const DOCS = [{
+    id: 'cotizacion',
+    label: 'Cotización'
+  }, {
+    id: 'factura',
+    label: 'Factura'
+  }, {
+    id: 'ticket',
+    label: 'Ticket o nota'
+  }, {
+    id: 'otro',
+    label: 'Otro documento'
+  }];
+  const DOC_READY = {
+    cotizacion: 'Cotización lista',
+    factura: 'Factura lista',
+    ticket: 'Ticket o nota listo',
+    otro: 'Documento listo'
+  };
+  const fileKind = f => /pdf/.test(f.mime) ? 'PDF' : /xml/.test(f.mime) ? 'XML' : 'Foto';
   const line = c => qtyText(c) + ' × ' + money(c.unit_price) + vatText(c.vat_rate);
   function dayKey(v) {
     return new Date(v).toLocaleDateString('en-CA', {
@@ -3294,49 +3347,93 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     return prefix + (d <= 0 ? ' hoy' : d === 1 ? ' ayer' : ' el ' + shortDate(v));
   }
   const today = () => dayKey(new Date());
+  // Fecha límite para comprobar (N10): vencida, en rojo; hoy o mañana («vence pronto»), en naranja. Sólo marca: no bloquea nada.
+  function dueOf(due, left) {
+    if (!due) return {
+      tone: 'gray',
+      text: 'Sin fecha límite',
+      none: true
+    };
+    const n = left != null ? Number(left) : Math.round((new Date(due + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 86400000);
+    return n < 0 ? {
+      tone: 'red',
+      text: 'Venció el ' + shortDate(due),
+      late: true,
+      n
+    } : n === 0 ? {
+      tone: 'warn',
+      text: 'Vence hoy',
+      soon: true,
+      n
+    } : n === 1 ? {
+      tone: 'warn',
+      text: 'Vence mañana',
+      soon: true,
+      n
+    } : {
+      tone: 'gray',
+      text: 'Vence el ' + shortDate(due),
+      n
+    };
+  }
+  function DueTag({
+    due,
+    left
+  }) {
+    const x = dueOf(due, left);
+    return /*#__PURE__*/React.createElement(Tag, {
+      tone: x.tone,
+      icon: "clock"
+    }, x.text);
+  }
 
   // ───────────── estilos (sólo dentro de la capa del módulo) ─────────────
   const CSS = `.sfr{position:fixed;inset:0;z-index:10000;background:#F2F3F5;color:#14213D;font-family:Nunito,var(--font-family,system-ui),sans-serif;line-height:1.45;display:flex;justify-content:center}
-.sfr *{box-sizing:border-box}.sfr button,.sfr input,.sfr textarea,.sfr select{font:inherit;color:inherit}
+.sfr *{box-sizing:border-box}.sfr :where(button,input,textarea,select){font:inherit;color:inherit}
 .sfr-col{position:relative;width:100%;max-width:560px;height:100%;display:flex;flex-direction:column;background:#F2F3F5;overflow:hidden}
 @media(min-width:900px){.sfr{background:rgba(20,33,61,.38)}.sfr-col{box-shadow:0 20px 60px -20px rgba(20,33,61,.6)}}
 .sfr-screen{position:absolute;inset:0;display:flex;flex-direction:column;animation:sfr-in .22s cubic-bezier(.2,0,0,1) both}
 @keyframes sfr-in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.sfr-screen,.sfr-sheet,.sfr-back,.sfr-toast{animation:none!important}}
-.sfr-head{flex:0 0 auto;background:#fff;border-bottom:1px solid #E6EAF1;padding:12px 16px;display:flex;align-items:center;gap:12px;padding-top:max(12px,env(safe-area-inset-top))}
-.sfr-head h1{margin:0;font-size:20px;font-weight:900;letter-spacing:-.01em;flex:1;min-width:0}.sfr-head .sub{font-size:14px;font-weight:700;color:#5A6378}
-.sfr-icon{flex:0 0 auto;width:48px;height:48px;border:none;border-radius:14px;background:#EEF1F6;display:grid;place-items:center;cursor:pointer}
+.sfr-head{flex:0 0 auto;background:#fff;border-bottom:1px solid #E6EAF1;padding:8px;padding-top:max(8px,env(safe-area-inset-top));display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;gap:4px;min-height:64px}
+.sfr-head h1{margin:0;font-size:19px;font-weight:900;letter-spacing:-.01em;text-align:center;line-height:1.25}.sfr-head .sub{font-size:14px;font-weight:700;color:#5A6378;text-align:center}.sfr-head>.r{display:flex;justify-content:flex-end}
+.sfr-icon{flex:0 0 auto;width:48px;height:48px;border:none;border-radius:14px;background:#EEF1F6;display:grid;place-items:center;cursor:pointer}.sfr-icon.bk{background:none;color:#910022}
 .sfr-main{flex:1 1 0;min-height:0;overflow-y:auto;padding:22px 16px 28px;display:flex;flex-direction:column;gap:22px;scrollbar-width:none}
 .sfr-foot{flex:0 0 auto;background:#fff;border-top:1px solid #E6EAF1;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 .sfr h2{margin:0 0 12px;font-size:18px;font-weight:900;letter-spacing:-.01em}.sfr p{margin:0}
-.sfr-card{background:#fff;border-radius:22px;padding:16px;box-shadow:rgba(20,33,61,.16) 0 6px 16px -8px,rgba(20,33,61,.05) 0 2px 5px}
+.sfr-card{background:#fff;border-radius:18px;padding:16px;box-shadow:rgba(20,33,61,.16) 0 6px 16px -8px,rgba(20,33,61,.05) 0 2px 5px}
 .sfr-list{display:flex;flex-direction:column;gap:12px}
-.sfr-item{width:100%;padding:16px;border:none;border-radius:20px;background:#fff;text-align:left;cursor:pointer;box-shadow:rgba(20,33,61,.16) 0 6px 16px -8px,rgba(20,33,61,.05) 0 2px 5px;display:block}
+.sfr-item{width:100%;padding:16px;border:none;border-radius:18px;background:#fff;text-align:left;cursor:pointer;box-shadow:rgba(20,33,61,.16) 0 6px 16px -8px,rgba(20,33,61,.05) 0 2px 5px;display:block}
 .sfr-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.sfr-row .t{font-size:17px;font-weight:800;line-height:1.3;min-width:0}.sfr-row .m{flex:0 0 auto;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
 .sfr-mut{font-size:14px;font-weight:600;color:#5A6378}.sfr-mut2{font-size:15px;font-weight:600;color:#4F586C}
 .sfr-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 8px;border-radius:99px;font-size:14px;font-weight:800}
-.sfr-btn{min-height:52px;border:none;border-radius:16px;padding:0 18px;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;width:100%}
-.sfr-btn.pri{background:linear-gradient(145deg,#d11f3a,#910022);color:#fff;box-shadow:rgba(20,33,61,.55) 0 10px 20px -10px}
-.sfr-btn.sec{background:#EEF1F6;color:#14213D}.sfr-btn.dan{background:#FDEAEA;color:#B3261E}.sfr-btn.ok{background:#E6F5EE;color:#12704B}
+.sfr-btn{min-height:54px;border:none;border-radius:14px;padding:8px 18px;font-weight:800;font-size:17px;line-height:1.25;display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;width:100%;text-align:center}
+.sfr-btn.pri{background:#910022;color:#fff;box-shadow:0 10px 20px -12px rgba(145,0,34,.85)}
+.sfr-btn.sec{background:#FBEEF1;color:#910022}.sfr-btn.gray{background:#E2E6EE;color:#14213D}.sfr-btn.dan{background:#FDEAEA;color:#B3261E}.sfr-btn.ok{background:#E6F5EE;color:#12704B}
 .sfr-btn[disabled]{opacity:.5;cursor:default}.sfr-btns{display:flex;gap:10px}.sfr-btns>*{flex:1}
-.sfr-link{border:none;background:none;padding:10px 0;min-height:44px;font-weight:800;font-size:15px;color:#910022;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.sfr-link{border:none;background:none;padding:10px 0;min-height:44px;font-weight:800;font-size:15px;color:#910022;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.sfr-link.gray{color:#4F586C}
 .sfr-todo{width:100%;min-height:76px;padding:14px 0;border:none;background:none;text-align:left;display:flex;align-items:center;gap:14px;cursor:pointer}
 .sfr-todo+.sfr-todo{border-top:1px solid #E6EAF1}.sfr-todo .ic{flex:0 0 auto;width:46px;height:46px;border-radius:15px;background:#FBEEF1;color:#910022;display:grid;place-items:center}
 .sfr-todo b{display:block;font-size:16px;font-weight:800;line-height:1.3}.sfr-todo span.d{display:block;font-size:15px;font-weight:600;color:#4F586C;line-height:1.4;margin-top:2px}
 .sfr-field{display:flex;flex-direction:column;gap:6px}.sfr-field>label,.sfr-field>.l{font-size:16px;font-weight:800}.sfr-field .h{font-size:14px;font-weight:600;color:#5A6378}
-.sfr-input{width:100%;min-height:52px;border:1.5px solid #D5DBE6;border-radius:14px;background:#fff;padding:12px 14px;font-size:17px;font-weight:600}
+.sfr-input{width:100%;min-height:54px;border:1.5px solid #C9D1DE;border-radius:14px;background:#fff;padding:12px 14px;font-size:17px;font-weight:600}
 .sfr-input:focus-visible{outline:3px solid rgba(145,0,34,.25);border-color:#910022}textarea.sfr-input{min-height:96px;resize:vertical}
-.sfr-field.err .sfr-input,.sfr-field.err .sfr-opts{border-color:#B3261E}.sfr-field .e{font-size:14px;font-weight:800;color:#B3261E}
-.sfr-opts{display:flex;flex-wrap:wrap;gap:8px;border:1.5px solid transparent;border-radius:16px}
-.sfr-opt{min-height:48px;padding:10px 16px;border:1.5px solid #D5DBE6;border-radius:14px;background:#fff;font-size:16px;font-weight:800;cursor:pointer;text-align:left}
-.sfr-opt[aria-pressed="true"]{border-color:#910022;background:#FBEEF1;color:#910022}
-.sfr-opt.col{display:block;width:100%}.sfr-opt small{display:block;font-size:14px;font-weight:600;color:#5A6378;margin-top:2px}
+.sfr-field.err .sfr-input,.sfr-field.err .sfr-opts,.sfr-field.err .sfr-otro{border-color:#B71C1C}.sfr-field.err .sfr-input{background:#FFF7F7}.sfr-field .e{display:flex;align-items:flex-start;gap:6px;font-size:14px;font-weight:800;color:#B71C1C}.sfr-field .e svg{flex:0 0 auto;margin-top:2px}
+.sfr-opts{display:flex;flex-wrap:wrap;gap:8px;border:1.5px solid transparent;border-radius:16px}.sfr-opts.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.sfr-opts.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.sfr-opt{min-height:52px;padding:10px 14px;border:none;border-radius:14px;background:#EEF1F6;color:#14213D;font-size:16px;font-weight:800;cursor:pointer;text-align:center;line-height:1.25}
+.sfr-opt[aria-pressed="true"]{background:#910022;color:#fff}
+.sfr-opt.col{display:block;width:100%;text-align:left}.sfr-opt small{display:block;font-size:14px;font-weight:600;color:#5A6378;margin-top:2px}.sfr-opt[aria-pressed="true"] small{color:#F6DCE2}
+.sfr-otro{display:flex;align-items:center;gap:2px;min-height:52px;padding:0 12px;border:1.5px solid #C9D1DE;border-radius:14px;background:#fff;cursor:text}.sfr-otro.on{border-color:#910022;background:#FBEEF1}.sfr-otro:focus-within{outline:3px solid rgba(145,0,34,.25)}
+.sfr-otro input{flex:1;min-width:0;width:100%;border:none;background:none;padding:0;font-size:16px;font-weight:800;text-align:center;outline:none}.sfr-otro b{font-weight:800;color:#4F586C}
 .sfr-sum{display:flex;justify-content:space-between;font-size:16px;font-weight:700;padding:4px 0}.sfr-sum.tot{font-size:19px;font-weight:900;border-top:1px solid #E6EAF1;margin-top:6px;padding-top:10px}
 .sfr-person{display:flex;align-items:center;gap:12px}.sfr-av{flex:0 0 auto;width:44px;height:44px;border-radius:50%;background:#FBEEF1;color:#910022;display:grid;place-items:center;font-weight:900;font-size:15px}
 .sfr-kv{display:grid;grid-template-columns:1fr;gap:10px}.sfr-kv div b{display:block;font-size:14px;font-weight:700;color:#5A6378}.sfr-kv div span{font-size:16px;font-weight:700}
 .sfr-note{border-radius:18px;padding:14px 16px;font-size:15px;font-weight:700}.sfr-note.warn{background:#FFF0E0;color:#8F4300}.sfr-note.info{background:#E8F0FE;color:#2456C7}.sfr-note.err{background:#FDEAEA;color:#B3261E}.sfr-note.ok{background:#E6F5EE;color:#12704B}
 .sfr-quote{font-size:16px;font-weight:700;font-style:italic;margin:6px 0}
-.sfr-file{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#F5F7FA;font-size:15px;font-weight:700;min-width:0}.sfr-file span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.sfr-file{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1.5px solid transparent;border-radius:14px;background:#F5F7FA;font-size:15px;font-weight:700;min-width:0}.sfr-file>span:not([class]){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.sfr-file .k{flex:0 0 auto;width:44px;height:44px;border-radius:12px;background:#E6EAF1;color:#3D4A66;display:grid;place-items:center;font-size:14px;font-weight:900}
+.sfr-file .nm{flex:1;min-width:0;display:flex;flex-direction:column}.sfr-file .nm b{font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sfr-file .nm b.x{text-decoration:line-through;color:#5A6378}
+.sfr-file .nm small{font-size:14px;font-weight:700;color:#4F586C}.sfr-file .nm small.ok{color:#1F6B3A}.sfr-file.okb{background:#fff;border-color:#1F6B3A}
 .sfr-prog{height:8px;border-radius:99px;background:#EEF1F6;overflow:hidden}.sfr-prog i{display:block;height:100%;background:#12704B;transform-origin:left}
 .sfr-back{position:absolute;inset:0;z-index:30;background:rgba(20,8,12,.42);display:flex;align-items:flex-end;animation:sfr-fade .2s ease both}
 @keyframes sfr-fade{from{opacity:0}to{opacity:1}}
@@ -3359,6 +3456,110 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
 .sfr-check{display:flex;align-items:center;gap:10px;min-height:48px;font-size:16px;font-weight:700;cursor:pointer}.sfr-check input{width:22px;height:22px;accent-color:#910022}
 .sfr-sig{border-radius:16px;background:#F5F7FA;padding:12px}.sfr-sig img{max-width:100%;height:70px;object-fit:contain;display:block}
 .sfr-step{display:flex;gap:12px;align-items:flex-start}.sfr-step .n{flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;background:#EEF1F6}.sfr-step.done .n{background:#E6F5EE;color:#12704B}.sfr-step.now .n{background:#910022;color:#fff}
+.sfr-acc{background:#fff;border-radius:20px;box-shadow:rgba(20,33,61,.16) 0 6px 16px -8px,rgba(20,33,61,.05) 0 2px 5px}
+.sfr-acc-h{width:100%;min-height:78px;padding:14px 16px;border:none;border-radius:20px;background:#fff;display:flex;align-items:center;gap:14px;text-align:left;cursor:pointer}
+.sfr-acc-h:focus-visible,.sfr-hc:focus-visible,.sfr-seg button:focus-visible,.sfr-rowlink:focus-visible,.sfr-more:focus-visible,.sfr-new:focus-visible{outline:2px solid #910022;outline-offset:2px}
+.sfr-acc-ic{flex:0 0 auto;width:50px;height:50px;border-radius:16px;background:#fff;color:#910022;display:grid;place-items:center;box-shadow:0 10px 22px -6px rgba(145,0,34,.3),0 6px 14px -4px rgba(20,33,61,.18)}
+.sfr-acc-t{display:block;font-size:16px;font-weight:800;line-height:1.3}.sfr-acc-s{display:block;margin-top:1px;font-size:14px;font-weight:600;line-height:1.35;color:#4F586C}
+.sfr-acc-p{padding:4px 16px 12px}.sfr-acc-p[hidden]{display:none}
+.sfr .sfr-new{width:100%;min-height:48px;margin:0 0 10px;padding:0 14px;border:none;border-radius:14px;background:#FBEEF1;color:#910022;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:800;cursor:pointer}
+.sfr-seg{display:grid;gap:4px;background:#EEF1F6;border-radius:18px;padding:4px;margin:4px 0 12px}
+.sfr-seg button{min-height:60px;padding:4px 0;border:none;border-radius:14px;background:none;color:#3D4A66;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+.sfr-seg button.wide{flex-direction:row;gap:9px;padding:4px 6px}.sfr-seg button.wide span{text-align:left}
+.sfr-seg button[aria-pressed="true"]{background:#910022;color:#fff}
+.sfr-seg b{font-size:22px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}.sfr-seg span{font-size:14px;font-weight:700;line-height:1.25;text-align:center}
+.sfr-seg.four{margin-left:-10px;margin-right:-10px;gap:3px}
+.sfr-seg.four span{letter-spacing:-.2px}
+.sfr-hc{width:100%;padding:0;border:1px solid #E6EAF1;border-radius:18px;background:#fff;overflow:hidden;text-align:left;cursor:pointer;display:block;box-shadow:rgba(20,33,61,.1) 0 6px 16px -10px}
+.sfr-hc-h{display:block;background:#EEF1F6;padding:10px 14px}.sfr-hc-h .t,.sfr-hc-h .m{font-weight:900}
+.sfr-hc-meta{display:block;font-size:14px;font-weight:600;color:#3D4A66}.sfr-hc-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sfr-tag{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:14px;font-weight:800;line-height:1.4}
+.sfr-hc-r{min-height:64px;padding:6px 14px;display:flex;align-items:center;gap:10px;color:#14213D}.sfr-hc-r b{display:block;font-size:16px;font-weight:800;line-height:1.3}.sfr-hc-r .x{display:block;font-size:14px;font-weight:600;color:#4F586C}
+.sfr-hc-total{display:block;margin:0 4px 12px}.sfr-hc-total .m{font-size:22px;font-weight:900}
+.sfr .sfr-more{width:100%;min-height:48px;margin-top:4px;padding:6px 12px;border:none;border-radius:14px;background:none;color:#910022;font-size:16px;font-weight:800;cursor:pointer}
+.sfr .sfr-rowlink{width:100%;min-height:56px;padding:0 2px;border:none;border-top:1px solid #E6EAF1;background:none;display:flex;align-items:center;gap:10px;text-align:left;font-size:16px;font-weight:800;color:#14213D;cursor:pointer}
+.sfr-rows{padding:0 16px}.sfr-rows .sfr-rowlink:first-child{border-top:none}.sfr .sfr-rowlink.red{color:#B3261E}
+.sfr-group{background:#fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:18px;box-shadow:rgba(20,33,61,.12) 0 6px 16px -10px,rgba(20,33,61,.04) 0 2px 5px}
+.sfr-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sfr-sel{position:relative;display:block}.sfr-sel select{appearance:none;-webkit-appearance:none;padding-right:44px;cursor:pointer}.sfr-sel .ch{position:absolute;right:14px;top:0;bottom:0;display:flex;align-items:center;pointer-events:none}
+.sfr-money{position:relative;display:block}.sfr-money>b{position:absolute;left:14px;top:0;bottom:0;display:flex;align-items:center;font-size:17px;font-weight:700;color:#4F586C;pointer-events:none}.sfr-money .sfr-input{padding-left:32px}
+.sfr-miss{font-size:15px;font-weight:800;color:#B71C1C;text-align:center}
+.sfr-picked{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1.5px solid #1F6B3A;border-radius:14px;background:#fff}.sfr-picked>.ic{flex:0 0 auto;display:grid;color:#1F6B3A}
+.sfr-pick{border:1.5px solid #E6EAF1;border-radius:14px;padding:2px 14px;max-height:260px;overflow-y:auto}
+.sfr-steps3{flex:0 0 auto;background:#fff;border-bottom:1px solid #E6EAF1;margin-top:-1px;padding:2px 16px 0}
+.sfr-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.sfr-bar i{display:block;height:6px;border-radius:99px;background:#E2E6EE}.sfr-bar i.on{background:#910022}
+.sfr-saved{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}.sfr-saved .ok{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:800;color:#1F6B3A}
+.sfr-hero{border-radius:22px;padding:18px 16px;color:#fff;background:linear-gradient(150deg,#B0153A 0%,#910022 55%,#6E0019 100%);box-shadow:0 14px 28px -16px rgba(145,0,34,.8)}
+.sfr-hero .chip{display:inline-flex;align-items:center;gap:6px;margin-bottom:8px;padding:4px 12px;border-radius:99px;background:rgba(0,0,0,.24);font-size:14px;font-weight:800}
+.sfr-hero .n{font-size:17px;font-weight:800;line-height:1.3}.sfr-hero .big{font-size:34px;font-weight:900;line-height:1.15;letter-spacing:-.01em;font-variant-numeric:tabular-nums}.sfr-hero .s{font-size:14px;font-weight:700;color:#FBE3E9}
+.sfr-hero-t{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.sfr-hero-t>div{background:rgba(255,255,255,.14);border-radius:14px;padding:10px 12px}
+.sfr-hero-t b{display:block;font-size:14px;font-weight:700;color:#FBE3E9}.sfr-hero-t span{display:block;font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+/* Firma: el recuadro es el de toda la app (signature.jsx, sin cambios); dentro de Requisiciones su texto gris se oscurece para que se lea bien (contraste 4.5:1). */
+.sfr-sigpad{--ink-3:#454F63}
+.sfr-hero-v{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px;background:rgba(255,255,255,.14);border-radius:14px;padding:10px 12px}.sfr-hero-v b{font-size:14px;font-weight:700;color:#FBE3E9}.sfr-hero-v span{font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+.sfr-fv{display:block;margin-top:2px;font-size:14px;font-weight:800;color:#14213D;font-variant-numeric:tabular-nums}
+.sfr-sec{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 4px 10px}.sfr-sec h2{margin:0}.sfr-sec .c{font-size:15px;font-weight:800;color:#4F586C}
+.sfr-search{position:relative;display:block}.sfr-search .ic{position:absolute;left:14px;top:0;bottom:0;display:flex;align-items:center;color:#5A6378;pointer-events:none}.sfr-search .sfr-input{padding-left:44px;padding-right:52px}
+.sfr-search .x{position:absolute;right:3px;top:3px;width:48px;height:48px;border:none;border-radius:12px;background:none;color:#4F586C;display:grid;place-items:center;cursor:pointer}
+.sfr-rq{width:100%;padding:0;border:1px solid #E6EAF1;border-radius:18px;background:#fff;overflow:hidden;text-align:left;cursor:pointer;display:block;box-shadow:rgba(20,33,61,.1) 0 6px 16px -10px}
+.sfr-rq-in{display:block}.sfr-rq-st{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 14px;font-size:14px;font-weight:800}.sfr-rq-st .l{display:inline-flex;align-items:center;gap:6px}
+.sfr-rq-b{display:flex;gap:12px;align-items:flex-start;padding:12px 14px 4px}.sfr-rq-ic{flex:0 0 auto;width:46px;height:46px;border-radius:14px;background:#EEF1F6;color:#3D4A66;display:grid;place-items:center}
+.sfr-rq-t{display:block;font-size:17px;font-weight:800;line-height:1.3}.sfr-rq-m{display:block;font-size:24px;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}
+.sfr-rq-d{display:block;padding:2px 14px 12px;font-size:14px;font-weight:600;color:#3D4A66}
+.sfr-rq-f{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border-top:1px solid #E6EAF1;font-size:15px;font-weight:700;color:#3D4A66}.sfr-rq-f.turn{color:#910022;font-weight:800}
+.sfr-cc{background:#fff;border-radius:18px;overflow:hidden;box-shadow:rgba(20,33,61,.16) 0 6px 16px -8px,rgba(20,33,61,.05) 0 2px 5px}
+.sfr-cc-h{background:#F3F5F9;padding:12px 16px;display:flex;flex-direction:column;gap:3px}.sfr-cc-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.sfr-cc-b{padding:12px 16px;display:flex;flex-direction:column;gap:8px}.sfr-cc-b:empty{display:none}
+.sfr-cr{padding:12px 0;border-top:1px solid #E6EAF1;display:flex;flex-direction:column;gap:2px}.sfr-cc-b>.sfr-cr:first-child{border-top:none;padding-top:2px}
+.sfr-doc{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:800}.sfr-doc.ok{color:#1F6B3A}.sfr-doc.bad{color:#B71C1C}
+.sfr-cr-a{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.sfr-cr-a>span:last-child{display:flex;gap:18px}
+.sfr .sfr-add{width:100%;min-height:52px;border:none;border-top:1px solid #E6EAF1;background:none;color:#910022;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;cursor:pointer;padding:0}
+.sfr-ups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sfr-ups.one{grid-template-columns:1fr}
+.sfr .sfr-up{min-height:84px;padding:10px 8px;border:none;border-radius:14px;background:#FBEEF1;color:#910022;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:16px;font-weight:800;line-height:1.25;cursor:pointer;text-align:center}
+.sfr-rc{border-top:1px solid #E6EAF1;padding-top:10px;display:flex;flex-direction:column;gap:6px}.sfr-cc-b>.sfr-rc:first-child{border-top:none;padding-top:0}
+.sfr-rc-a{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid #E6EAF1;margin-top:2px}.sfr-rc-a .sfr-link{justify-content:center}
+.sfr-calc .sfr-sum{padding:0;font-size:15px;color:#3D4A66}.sfr-calc .sfr-sum.tot{border:none;margin:2px 0 0;padding:0;color:#14213D;font-size:19px;align-items:baseline}.sfr-calc .sfr-sum.tot span:last-child{font-size:26px}
+.sfr-kv2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}.sfr-kv2 b{display:block;font-size:14px;font-weight:600;color:#5A6378}.sfr-kv2 span{display:block;font-size:16px;font-weight:800}.sfr-kv2 .full{grid-column:1/-1;border-top:1px solid #E6EAF1;padding-top:10px}
+.sfr-tl-i{position:relative;display:flex;gap:12px;padding-bottom:14px}.sfr-tl-i:last-child{padding-bottom:0}
+.sfr-tl-i::before{content:'';position:absolute;left:12px;top:26px;bottom:0;width:2px;background:#C9D1DE}.sfr-tl-i:last-child::before{display:none}.sfr-tl-i.done::before{background:#910022}
+.sfr-tl-d{flex:0 0 auto;width:26px;height:26px;border-radius:50%;border:2px solid #B7C0CF;background:#fff;color:#fff;display:grid;place-items:center}
+.sfr-tl-i.done .sfr-tl-d{background:#910022;border-color:#910022}.sfr-tl-i.now .sfr-tl-d{background:#910022;border-color:#910022;box-shadow:inset 0 0 0 5px #fff}
+.sfr-tl-x{flex:1;min-width:0;padding-top:2px}.sfr-tl-r{display:flex;align-items:baseline;gap:8px}.sfr-tl-t{flex:1;min-width:0;font-size:16px;font-weight:700;color:#3D4A66;line-height:1.3}
+.sfr-tl-i.done .sfr-tl-t{color:#14213D}.sfr-tl-i.now .sfr-tl-t{color:#14213D;font-weight:900}.sfr-tl-w{flex:0 0 auto;font-size:14px;font-weight:700;color:#5A6378}.sfr-tl-i.now .sfr-tl-w{color:#8F4300}
+.sfr-tl-s{font-size:14px;font-weight:600;color:#4F586C;margin-top:2px}
+.sfr-okc{width:76px;height:76px;margin:0 auto 12px;border-radius:50%;background:#DDF2E4;color:#1F6B3A;display:grid;place-items:center}
+.sfr-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sfr-confetti{position:absolute;inset:0;z-index:35;pointer-events:none;overflow:hidden}.sfr-confetti i{position:absolute;top:-18px;animation:sfr-confetti .9s cubic-bezier(.2,.65,.3,1) both}
+@keyframes sfr-confetti{0%{transform:translate3d(0,-24px,0) rotate(0);opacity:0}9%{opacity:1}100%{transform:translate3d(var(--d),105vh,0) rotate(620deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.sfr-confetti{display:none}}
+.sfr-tabs{flex:0 0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#fff;border-bottom:1px solid #E6EAF1;margin-top:-1px}
+.sfr .sfr-tabs button{min-height:54px;border:none;background:none;font-size:16px;font-weight:800;color:#3D4A66;cursor:pointer;box-shadow:inset 0 -3px 0 transparent}
+.sfr .sfr-tabs button[aria-selected="true"]{color:#910022;box-shadow:inset 0 -3px 0 #910022}.sfr-tabs button:focus-visible{outline:2px solid #910022;outline-offset:-2px}
+.sfr-tot{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 4px}.sfr-tot b{display:block;font-size:16px;font-weight:900}.sfr-tot .m{flex:0 0 auto;font-size:26px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
+.sfr-alert{border-radius:18px;padding:14px 16px;background:#FDE8E8;font-size:15px;font-weight:600}.sfr-alert>b{display:flex;align-items:center;gap:6px;margin-bottom:2px;color:#B71C1C;font-size:16px;font-weight:900}
+.sfr-kvr{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:16px;font-weight:700}.sfr-kvr .m{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.sfr-kvr.tot{border-top:1px solid #E6EAF1;margin-top:8px;padding-top:10px;font-weight:900}.sfr-kvr.red{color:#B71C1C}.sfr-kvr.ok{color:#1F6B3A}
+.sfr-chk{display:flex;align-items:center;gap:10px;min-height:48px;font-size:16px;font-weight:700}.sfr-chk+.sfr-chk{border-top:1px solid #E6EAF1}.sfr-chk>svg{flex:0 0 auto}.sfr-chk.ok>svg{color:#1F6B3A}.sfr-chk.warn{color:#8F4300}
+.sfr-box{background:#F3F5F9;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}.sfr-box .l{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:14px;font-weight:800}.sfr-box .l.red{color:#B71C1C}.sfr-box .l.ok{color:#1F6B3A}
+.sfr-icon.wine{background:#FBEEF1;color:#910022}
+.sfr-done{background:#E6F4EA;border-radius:22px;padding:26px 16px;text-align:center}.sfr-done .c{width:60px;height:60px;margin:0 auto 12px;border-radius:50%;background:#1F6B3A;color:#fff;display:grid;place-items:center}
+.sfr-done b{display:block;font-size:19px;font-weight:900}.sfr-done p{margin-top:4px!important;font-size:15px;font-weight:600;color:#3D4A66}
+.sfr-sig-h{display:flex;justify-content:space-between;align-items:center;gap:10px}.sfr-sig.ok{min-height:64px;border:1.5px solid #1F6B3A;background:#F5FBF7;color:#1F6B3A;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800}
+.sfr .sfr-mini{flex:0 0 auto;white-space:nowrap;min-height:48px;padding:6px 16px;border:none;border-radius:14px;background:#FBEEF1;color:#910022;font-size:16px;font-weight:800;cursor:pointer}
+.sfr-cg-r{padding:14px 16px;border-top:1px solid #E6EAF1;display:flex;flex-direction:column;gap:8px}.sfr-cg-r:first-child{border-top:none}
+.sfr-cg-t{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.sfr-cg-t>div:first-child{flex:1;min-width:0}.sfr-cg-t>div:last-child{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.sfr-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;align-items:center}.sfr-acts>*{justify-content:center;text-align:center}.sfr-acts .gray{color:#4F586C}.sfr-acts .warn{font-size:15px;font-weight:800;color:#8F4300}
+.sfr-dec{width:100%;padding:12px 0;border:none;border-top:1px solid #E6EAF1;background:none;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;cursor:pointer}.sfr-dec:first-child{border-top:none}
+.sfr-view{position:absolute;inset:0;z-index:45;background:rgba(20,33,61,.97);display:flex;flex-direction:column;animation:sfr-fade .2s ease both}
+.sfr-view-h{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));color:#fff}.sfr-view-h b{display:block;font-size:18px;font-weight:900;line-height:1.25}.sfr-view-h small{display:block;font-size:14px;font-weight:700;color:#D5DBE6;word-break:break-all}
+.sfr .sfr-view-h button{flex:0 0 auto;width:auto;min-height:48px;padding:6px 18px;border:none;border-radius:14px;background:#fff;color:#910022;font-size:16px;font-weight:800;cursor:pointer}
+.sfr-view-b{flex:1;min-height:0;overflow:auto;padding:4px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}.sfr-view-b img{max-width:100%;height:auto;margin:0 auto;border-radius:12px;background:#fff}
+.sfr-view-b iframe{flex:1;width:100%;min-height:70vh;border:none;border-radius:12px;background:#fff}.sfr-view-b .sfr-mut{color:#D5DBE6;text-align:center}
+@media(prefers-reduced-motion:reduce){.sfr-view{animation:none!important}}
+/* etapa 4 · Finanzas: aviso gris («sin tu revisión»), motivo de quien autorizó en naranja y separador de cifras */
+.sfr-note.gray{background:#EEF1F6;color:#3D4A66}
+.sfr-alert.warn{background:#FFF0E0}.sfr-alert.warn>b{color:#8F4300}
+.sfr-sep{border-top:1px solid rgba(143,67,0,.2);margin-top:10px;padding-top:8px}
 `;
 
   // ───────────── piezas pequeñas ─────────────
@@ -3386,21 +3587,22 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
   }) {
     return /*#__PURE__*/React.createElement("header", {
       className: "sfr-head"
-    }, /*#__PURE__*/React.createElement("button", {
-      className: "sfr-icon",
+    }, onBack ? /*#__PURE__*/React.createElement("button", {
+      className: "sfr-icon bk",
       "aria-label": "Regresar",
       onClick: onBack
     }, /*#__PURE__*/React.createElement(Ico, {
-      name: "arrowL",
-      size: 22
-    })), /*#__PURE__*/React.createElement("div", {
+      name: "chevL",
+      size: 26
+    })) : /*#__PURE__*/React.createElement("span", null), /*#__PURE__*/React.createElement("div", {
       style: {
-        flex: 1,
         minWidth: 0
       }
     }, /*#__PURE__*/React.createElement("h1", null, title), sub && /*#__PURE__*/React.createElement("div", {
       className: "sub"
-    }, sub)), right);
+    }, sub)), /*#__PURE__*/React.createElement("div", {
+      className: "r"
+    }, right));
   }
   function Btn({
     kind = 'pri',
@@ -3434,17 +3636,162 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }, hint), children, error && /*#__PURE__*/React.createElement("div", {
       className: "e",
       role: "alert"
-    }, error));
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "info",
+      size: 16
+    }), error));
+  }
+  function Select({
+    id,
+    value,
+    onChange,
+    items,
+    placeholder,
+    label
+  }) {
+    return /*#__PURE__*/React.createElement("span", {
+      className: "sfr-sel"
+    }, /*#__PURE__*/React.createElement("select", {
+      id: id,
+      className: "sfr-input",
+      "aria-label": label,
+      value: value == null ? '' : value,
+      onChange: e => onChange(e.target.value)
+    }, placeholder && /*#__PURE__*/React.createElement("option", {
+      value: "",
+      disabled: true
+    }, placeholder), items.map(it => {
+      const o = typeof it === 'object' ? it : {
+        id: it,
+        label: it
+      };
+      return /*#__PURE__*/React.createElement("option", {
+        key: String(o.id),
+        value: o.id
+      }, o.label);
+    })), /*#__PURE__*/React.createElement("span", {
+      className: "ch",
+      "aria-hidden": "true"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "chevD",
+      size: 20
+    })));
+  }
+  function MoneyInput({
+    id,
+    value,
+    onChange,
+    label
+  }) {
+    return /*#__PURE__*/React.createElement("span", {
+      className: "sfr-money"
+    }, /*#__PURE__*/React.createElement("b", {
+      "aria-hidden": "true"
+    }, "$"), /*#__PURE__*/React.createElement("input", {
+      id: id,
+      className: "sfr-input",
+      inputMode: "decimal",
+      "aria-label": label,
+      value: value,
+      onChange: e => onChange(e.target.value.replace(/[^\d.]/g, ''))
+    }));
+  }
+  function VatPicker({
+    mode,
+    pct,
+    setMode,
+    setPct
+  }) {
+    return /*#__PURE__*/React.createElement("div", {
+      className: "sfr-opts g3",
+      role: "group",
+      "aria-label": "Impuesto"
+    }, /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "sfr-opt",
+      "aria-pressed": mode === '16',
+      onClick: () => setMode('16')
+    }, "IVA 16%"), /*#__PURE__*/React.createElement("label", {
+      className: 'sfr-otro' + (mode === 'otro' ? ' on' : '')
+    }, /*#__PURE__*/React.createElement("input", {
+      inputMode: "numeric",
+      maxLength: 2,
+      placeholder: "Otro",
+      "aria-label": "Otro porcentaje de IVA",
+      value: pct,
+      onFocus: () => setMode('otro'),
+      onChange: e => {
+        setPct(e.target.value.replace(/\D/g, '').slice(0, 2));
+        setMode('otro');
+      }
+    }), /*#__PURE__*/React.createElement("b", {
+      "aria-hidden": "true"
+    }, "%")), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "sfr-opt",
+      "aria-pressed": mode === '0',
+      onClick: () => setMode('0')
+    }, "Sin IVA"));
+  }
+  function Steps({
+    items
+  }) {
+    return /*#__PURE__*/React.createElement("div", null, items.map((x, i) => /*#__PURE__*/React.createElement("div", {
+      key: i,
+      className: 'sfr-tl-i' + (x.st === 'now' ? ' now' : x.st ? ' done' : '')
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-tl-d",
+      "aria-hidden": "true"
+    }, x.st && x.st !== 'now' && /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 14
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-tl-x"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-tl-r"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-tl-t"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-sr"
+    }, x.st === 'now' ? 'Ahora: ' : x.st ? 'Hecho: ' : 'Después: '), x.t), x.w && /*#__PURE__*/React.createElement("span", {
+      className: "sfr-tl-w"
+    }, x.w)), x.s && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-tl-s"
+    }, x.s)))));
+  }
+  // Confeti al enviar: el mismo de las demás solicitudes de la app. Sin movimiento reducido ni documento oculto.
+  function Confetti() {
+    const M = window.MOTION;
+    if (!M || M.reduced() || M.frozen()) return null;
+    const colors = ['#B9003B', '#E2AA3B', '#0E8A61', '#314A7C', '#F0A9BA'];
+    return /*#__PURE__*/React.createElement("div", {
+      className: "sfr-confetti",
+      "aria-hidden": "true"
+    }, Array.from({
+      length: 42
+    }, (_, i) => /*#__PURE__*/React.createElement("i", {
+      key: i,
+      style: {
+        left: i * 37 % 100 + '%',
+        width: i % 3 === 0 ? 8 : 6,
+        height: i % 4 === 0 ? 14 : 9,
+        borderRadius: i % 5 === 0 ? '50%' : '2px',
+        background: colors[i % colors.length],
+        animationDelay: i % 14 * 24 + Math.floor(i / 14) * 720 + 'ms',
+        '--d': i * 29 % 120 - 60 + 'px'
+      }
+    })));
   }
   function Options({
     items,
     value,
     onChange,
     col,
-    label
+    label,
+    cls
   }) {
     return /*#__PURE__*/React.createElement("div", {
-      className: "sfr-opts",
+      className: 'sfr-opts' + (cls ? ' ' + cls : ''),
       role: "group",
       "aria-label": label
     }, items.map(it => {
@@ -3580,7 +3927,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     n
   }) {
     return n > 0 ? /*#__PURE__*/React.createElement("div", {
-      className: "sfr-note err",
+      className: "sfr-miss",
       role: "alert"
     }, n === 1 ? 'Falta 1 dato. Está marcado en rojo.' : 'Faltan ' + n + ' datos. Están marcados en rojo.') : null;
   }
@@ -3608,26 +3955,31 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     const saved = member && member.has_signature && sig === 'saved';
     return /*#__PURE__*/React.createElement("div", {
       className: "sfr-field"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "l"
-    }, "Tu firma"), saved ? /*#__PURE__*/React.createElement("div", {
-      className: "sfr-sig"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut2",
+    }, saved ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sig-h"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "l",
       style: {
-        marginBottom: 6
+        fontSize: 16,
+        fontWeight: 800
       }
-    }, "Se usar\xE1 tu firma guardada"), /*#__PURE__*/React.createElement("button", {
+    }, "Tu firma"), /*#__PURE__*/React.createElement("button", {
       className: "sfr-link",
       onClick: () => setSig('')
+    }, "Firmar de nuevo")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sig ok"
     }, /*#__PURE__*/React.createElement(Ico, {
-      name: "sign",
-      size: 16
-    }), "Firmar de nuevo")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(window.SignaturePad, {
+      name: "checkCircle",
+      size: 22
+    }), "Se usar\xE1 tu firma guardada")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "l"
+    }, "Tu firma"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sigpad"
+    }, /*#__PURE__*/React.createElement(window.SignaturePad, {
       value: sig && sig !== 'saved' ? sig : '',
       onChange: setSig,
       label: "Firma aqu\xED con el dedo"
-    }), /*#__PURE__*/React.createElement("label", {
+    })), /*#__PURE__*/React.createElement("label", {
       className: "sfr-check"
     }, /*#__PURE__*/React.createElement("input", {
       type: "checkbox",
@@ -3698,50 +4050,132 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       }))
     };
   }
+  // Archivo: cuadro con su tipo (Foto, PDF o XML), nombre, y Ver · Cambiar · Quitar según se permita.
+  // Visor dentro de la app (decisión 23): la foto se ve aquí; el PDF también si el navegador sabe mostrarlo; si no
+  // (la mayoría de los celulares), se abre en el visor del teléfono con un botón.
+  function Viewer({
+    file,
+    title,
+    onClose
+  }) {
+    const [u, setU] = useState(null),
+      [err, setErr] = useState(null);
+    useEffect(() => {
+      let on = true;
+      R().open(file.id, false).then(x => {
+        if (on) setU(x.url);
+      }).catch(e => {
+        if (on) setErr(e);
+      });
+      return () => {
+        on = false;
+      };
+    }, [file.id]);
+    useEffect(() => {
+      const k = e => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          onClose();
+        }
+      };
+      window.addEventListener('keydown', k, true);
+      return () => window.removeEventListener('keydown', k, true);
+    }, [onClose]);
+    const img = /^image\//.test(file.mime || ''),
+      pdf = /pdf/.test(file.mime || '') && navigator.pdfViewerEnabled === true;
+    return /*#__PURE__*/React.createElement("div", {
+      className: "sfr-view",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-label": title || file.name
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-view-h"
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, /*#__PURE__*/React.createElement("b", null, title || 'Archivo'), /*#__PURE__*/React.createElement("small", null, file.name)), /*#__PURE__*/React.createElement("button", {
+      onClick: onClose
+    }, "Cerrar")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-view-b"
+    }, err ? /*#__PURE__*/React.createElement(ErrorNote, {
+      error: err
+    }) : !u ? /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut",
+      role: "status"
+    }, "Abriendo\u2026") : img ? /*#__PURE__*/React.createElement("img", {
+      src: u,
+      alt: title || file.name
+    }) : pdf ? /*#__PURE__*/React.createElement("iframe", {
+      src: u,
+      title: title || file.name
+    }) : /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card",
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+        textAlign: 'center'
+      }
+    }, /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2"
+    }, "Este archivo se abre en el visor de tu celular."), /*#__PURE__*/React.createElement(Btn, {
+      icon: "doc",
+      onClick: () => window.open(u, '_blank', 'noopener')
+    }, "Abrir ", fileKind(file)))));
+  }
   function FileChip({
     file,
-    onRemove
+    onRemove,
+    onChange,
+    note,
+    ok,
+    strike,
+    title
   }) {
-    const [busy, setBusy] = useState(false);
-    const open = async () => {
-      setBusy(true);
-      try {
-        const r = await R().open(file.id, false);
-        window.open(r.url, '_blank', 'noopener');
-      } catch (e) {
-        alert(R().message(e));
-      } finally {
-        setBusy(false);
-      }
-    };
+    const [view, setView] = useState(false);
     return /*#__PURE__*/React.createElement("div", {
-      className: "sfr-file"
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: /pdf/.test(file.mime) ? 'doc' : /xml/.test(file.mime) ? 'doc' : 'image',
-      size: 18
-    }), /*#__PURE__*/React.createElement("span", null, file.name), /*#__PURE__*/React.createElement("button", {
+      className: 'sfr-file' + (ok ? ' okb' : '')
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "k",
+      "aria-hidden": "true"
+    }, fileKind(file)), /*#__PURE__*/React.createElement("span", {
+      className: "nm"
+    }, /*#__PURE__*/React.createElement("b", {
+      className: strike ? 'x' : ''
+    }, file.name), note && /*#__PURE__*/React.createElement("small", {
+      className: ok ? 'ok' : ''
+    }, note)), /*#__PURE__*/React.createElement("button", {
       className: "sfr-link",
       style: {
         padding: '0 6px'
       },
-      onClick: open,
-      disabled: busy
-    }, busy ? 'Abriendo…' : 'Ver'), onRemove && /*#__PURE__*/React.createElement("button", {
+      onClick: () => setView(true)
+    }, "Ver"), onChange && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      style: {
+        padding: '0 6px'
+      },
+      onClick: onChange
+    }, "Cambiar"), onRemove && /*#__PURE__*/React.createElement("button", {
       className: "sfr-link",
       style: {
         padding: '0 6px'
       },
       onClick: onRemove
-    }, "Quitar"));
+    }, "Quitar"), view && /*#__PURE__*/React.createElement(Viewer, {
+      file: file,
+      title: title || (DOCS.find(x => x.id === file.doc_type) || {}).label,
+      onClose: () => setView(false)
+    }));
   }
-  function Uploader({
+  // Subida: no hay porcentaje de avance real, así que solo se dice «Subiendo archivo…».
+  function useUpload({
     requisitionId,
     kind,
-    files,
+    multiple,
     setFiles,
-    label,
-    camera = true,
-    multiple = false,
     accept = 'application/pdf,image/*'
   }) {
     const [up, setUp] = useState(null),
@@ -3768,51 +4202,116 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       e.target.value = '';
       if (l.length) send(l);
     };
+    return {
+      up,
+      err,
+      camera: () => cam.current && cam.current.click(),
+      choose: () => pick.current && pick.current.click(),
+      inputs: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("input", {
+        ref: cam,
+        type: "file",
+        accept: "image/*",
+        capture: "environment",
+        hidden: true,
+        onChange: ch
+      }), /*#__PURE__*/React.createElement("input", {
+        ref: pick,
+        type: "file",
+        accept: accept,
+        multiple: multiple,
+        hidden: true,
+        onChange: ch
+      }))
+    };
+  }
+  function UpButtons({
+    u,
+    camera = true
+  }) {
+    return /*#__PURE__*/React.createElement("div", {
+      className: 'sfr-ups' + (camera ? '' : ' one')
+    }, camera && /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "sfr-up",
+      onClick: u.camera
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "camera",
+      size: 24
+    }), "Tomar foto"), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "sfr-up",
+      onClick: u.choose
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: camera ? 'doc' : 'upload',
+      size: 24
+    }), camera ? 'Elegir PDF o foto' : 'Elegir archivo'));
+  }
+  function Uploading({
+    name
+  }) {
+    return /*#__PURE__*/React.createElement("div", {
+      className: "sfr-file",
+      role: "status"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "k",
+      "aria-hidden": "true"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "upload",
+      size: 18
+    })), /*#__PURE__*/React.createElement("span", {
+      className: "nm"
+    }, /*#__PURE__*/React.createElement("b", null, "Subiendo archivo\u2026"), /*#__PURE__*/React.createElement("small", null, name)));
+  }
+  function UpError({
+    err
+  }) {
+    return err ? /*#__PURE__*/React.createElement("div", {
+      className: "e",
+      role: "alert"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "info",
+      size: 16
+    }), R().message(err)) : null;
+  }
+  function Uploader({
+    requisitionId,
+    kind,
+    files,
+    setFiles,
+    label,
+    hint,
+    camera = true,
+    multiple = false,
+    accept
+  }) {
+    const u = useUpload({
+      requisitionId,
+      kind,
+      multiple,
+      setFiles,
+      accept
+    });
     return /*#__PURE__*/React.createElement("div", {
       className: "sfr-field"
     }, /*#__PURE__*/React.createElement("div", {
       className: "l"
-    }, label || 'Archivo'), files.map(f => /*#__PURE__*/React.createElement(FileChip, {
+    }, label || 'Archivo'), hint && /*#__PURE__*/React.createElement("div", {
+      className: "h"
+    }, hint), files.map(f => /*#__PURE__*/React.createElement(FileChip, {
       key: f.id,
       file: f,
       onRemove: () => setFiles(x => x.filter(y => y.id !== f.id))
-    })), up ? /*#__PURE__*/React.createElement("div", {
-      className: "sfr-file",
-      role: "status"
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "upload",
-      size: 18
-    }), /*#__PURE__*/React.createElement("span", null, "Subiendo archivo\u2026 ", up)) : (multiple || !files.length) && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-btns"
-    }, camera && /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
-      icon: "camera",
-      onClick: () => cam.current.click()
-    }, "Tomar foto"), /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
-      icon: "upload",
-      onClick: () => pick.current.click()
-    }, camera ? 'Elegir PDF o foto' : 'Elegir archivo')), !multiple && files.length > 0 && !up && /*#__PURE__*/React.createElement("button", {
+    })), u.up ? /*#__PURE__*/React.createElement(Uploading, {
+      name: u.up
+    }) : (multiple || !files.length) && /*#__PURE__*/React.createElement(UpButtons, {
+      u: u,
+      camera: camera
+    }), !multiple && files.length > 0 && !u.up && /*#__PURE__*/React.createElement("button", {
       className: "sfr-link",
-      onClick: () => pick.current.click()
-    }, "Cambiar"), /*#__PURE__*/React.createElement("input", {
-      ref: cam,
-      type: "file",
-      accept: "image/*",
-      capture: "environment",
-      hidden: true,
-      onChange: ch
-    }), /*#__PURE__*/React.createElement("input", {
-      ref: pick,
-      type: "file",
-      accept: accept,
-      multiple: multiple,
-      hidden: true,
-      onChange: ch
-    }), err && /*#__PURE__*/React.createElement("div", {
-      className: "e",
-      role: "alert"
-    }, R().message(err)));
+      onClick: u.choose
+    }, "Cambiar"), u.inputs, /*#__PURE__*/React.createElement(UpError, {
+      err: u.err
+    }));
   }
 
   // ───────────── capa del módulo ─────────────
@@ -3922,7 +4421,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       toast: showToast
     };
     const top = stack[stack.length - 1];
-    const S = SCREENS[top.name] || Mine;
+    const S = SFR.screens[top.name] || SFR.screens.mine;
     const size = host.app && host.app.textPreference ? host.app.textPreference.value : 'normal';
     return /*#__PURE__*/React.createElement("div", {
       className: "sfr",
@@ -3947,13 +4446,283 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     if (host.set) host.set(s => [...s, route]);else host.pending = route;
   }
 
-  // ───────────── Inicio (01 · 08 · 32 y estados) ─────────────
+  // ───────────── Inicio: acordeón por tipo de persona (01 · 08 · 32 y estados) ─────────────
+  // Cerrado al entrar. Al abrir, cada pestaña muestra hasta 3 tarjetas y «Ver las N» lleva a la lista completa,
+  // para que el scroll de Inicio no se alargue. Las pestañas dependen de los permisos que devuelve la base.
+  const HOME_MAX = 3;
+  const MINE_TABS = [{
+    id: 'rev',
+    label: ['En', 'revisión'],
+    states: ['draft', 'review', 'info']
+  }, {
+    id: 'comp',
+    label: ['Por', 'comprobar'],
+    states: ['approved', 'to_prove', 'receipt_review']
+  }, {
+    id: 'cer',
+    label: ['Cerradas'],
+    states: ['closed', 'rejected']
+  }];
+  function homeRole(p) {
+    if (!(p.has('authorize') || p.has('view_all') || p.has('review'))) return 'requester';
+    return p.has('authorize') || !p.has('review') ? 'boss' : 'finance';
+  }
+  function homeTabs(role, c, p) {
+    if (role === 'boss') return [{
+      id: 'pend',
+      label: ['Requisiciones', 'Pendientes'],
+      wide: true,
+      count: c.pending || 0,
+      scope: 'pending',
+      asc: true,
+      all: p.has('authorize') ? {
+        name: 'authorize'
+      } : {
+        name: 'list',
+        scope: 'pending'
+      }
+    }, {
+      id: 'aut',
+      label: ['Requisiciones', 'Autorizadas'],
+      wide: true,
+      count: c.approved || 0,
+      scope: 'approved',
+      all: {
+        name: 'list',
+        scope: 'approved'
+      }
+    }];
+    if (role === 'finance') return [{
+      id: 'rev',
+      label: ['Por', 'revisar'],
+      count: c.to_review != null ? c.to_review : c.pending || 0,
+      scope: 'pending',
+      asc: true,
+      unreviewed: true,
+      all: {
+        name: 'to_review'
+      }
+    }, {
+      id: 'comp',
+      label: ['Por', 'comprobar'],
+      count: c.proofs || 0,
+      scope: 'proofs',
+      all: {
+        name: 'proofs'
+      }
+    }, {
+      id: 'cla',
+      label: ['Por', 'clasificar'],
+      count: c.to_classify || 0,
+      scope: 'classify',
+      all: {
+        name: 'classify'
+      }
+    }, {
+      id: 'ree',
+      label: ['Reem-', 'bolsos'],
+      count: c.refunds || 0,
+      scope: 'refunds',
+      all: {
+        name: 'refunds'
+      }
+    }];
+    return MINE_TABS.map(t => ({
+      ...t,
+      all: {
+        name: 'mine'
+      }
+    }));
+  }
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  function homeSummary(role, tabs, c, p) {
+    const n = id => (tabs.find(t => t.id === id) || {}).count || 0;
+    if (role === 'boss') return c.pending > 0 ? p.has('authorize') ? plural(c.pending, 'pendiente', 'pendientes') + ' por autorizar' : plural(c.pending, 'pendiente', 'pendientes') : 'Nada por autorizar';
+    const parts = role === 'finance' ? [[n('rev'), 'por revisar'], [n('comp'), 'por comprobar'], [n('cla'), 'por clasificar'], [n('ree'), 'por reembolsar']] : [[n('comp'), 'por comprobar'], [n('rev'), 'en revisión']];
+    const live = parts.filter(x => x[0] > 0).slice(0, 2).map(x => x[0] + ' ' + x[1]);
+    return live.length ? live.join(' · ') : role === 'finance' ? 'Sin pendientes' : 'Pide aquí lo que necesitas comprar o pagar';
+  }
+  // Valor final (decisión del 2026-12-29): lo que de verdad usó el proyecto. Aparece desde la primera devolución.
+  function FinalValue({
+    v
+  }) {
+    return v == null ? null : /*#__PURE__*/React.createElement("div", {
+      className: "sfr-hero-v"
+    }, /*#__PURE__*/React.createElement("b", null, "Valor final"), /*#__PURE__*/React.createElement("span", null, money(v)));
+  }
+  function FinalLine({
+    v
+  }) {
+    return v == null ? null : /*#__PURE__*/React.createElement("span", {
+      className: "sfr-fv"
+    }, "Valor final ", money(v));
+  }
+  function Tag({
+    tone = 'gray',
+    icon,
+    children
+  }) {
+    const t = TONE[tone] || TONE.gray;
+    return /*#__PURE__*/React.createElement("span", {
+      className: "sfr-tag",
+      style: {
+        background: t[0],
+        color: t[1]
+      }
+    }, icon && /*#__PURE__*/React.createElement(Ico, {
+      name: icon,
+      size: 14
+    }), children);
+  }
+  function HomeCard({
+    r,
+    kind,
+    go
+  }) {
+    const st = STATE[r.state] || STATE.review,
+      n = r.counts || {},
+      who = r.requester && r.requester.name || '',
+      sec = r.secretariat && r.secretariat.name || '';
+    const conc = plural(n.all || 0, 'concepto', 'conceptos');
+    const total = ['approved', 'to_prove', 'receipt_review', 'closed'].includes(r.state) ? r.approved_total : r.total;
+    const tags = [];
+    let meta, meta2, row, sub, subTone;
+    const quote = n.missing_quote > 0 && /*#__PURE__*/React.createElement(Tag, {
+      key: "q",
+      tone: "warn",
+      icon: "info"
+    }, n.missing_quote === 1 ? 'Falta 1 cotización' : 'Faltan ' + n.missing_quote + ' cotizaciones');
+    const late = d => daysAgo(d) >= 3 ? '#8F4300' : null;
+    if (kind === 'requester') {
+      meta = (r.folio || 'Aún sin folio') + ' · ' + conc;
+      tags.push(/*#__PURE__*/React.createElement(Badge, {
+        key: "s",
+        state: r.state
+      }));
+      row = st.next.charAt(0).toUpperCase() + st.next.slice(1);
+      sub = r.submitted_at ? whenText('Enviada', r.submitted_at) : 'Aún sin enviar';
+    } else if (kind === 'pending') {
+      meta = who + ' · ' + conc;
+      if (quote) tags.push(quote);
+      if (r.info_open) tags.push(/*#__PURE__*/React.createElement(Tag, {
+        key: "i",
+        tone: "wine",
+        icon: "message"
+      }, "Esperando respuesta"));
+      row = 'Revisar requisición';
+      sub = waitText(r.submitted_at);
+      subTone = late(r.submitted_at);
+    } else if (kind === 'approved') {
+      meta = who + (sec ? ' · ' + sec : '');
+      meta2 = (r.folio || '') + (r.decided_at ? ' · ' + whenText('Autorizada', r.decided_at) : '');
+      row = 'Ahora: ' + st.label.toLowerCase();
+    } else if (kind === 'proofs') {
+      meta = who + ' · ' + conc;
+      if (n.returned > 0) tags.push(/*#__PURE__*/React.createElement(Tag, {
+        key: "d",
+        tone: "red",
+        icon: "info"
+      }, n.returned === 1 ? '1 comprobante devuelto' : n.returned + ' comprobantes devueltos'));
+      row = 'Comprobantes';
+      sub = (n.proved || 0) + ' de ' + (n.approved || 0) + ' subidos';
+    } else {
+      meta = who + (sec ? ' · ' + sec : '');
+      row = 'Clasificar conceptos';
+      sub = (n.classified || 0) + ' de ' + plural(n.approved || 0, 'gasto clasificado', 'gastos clasificados');
+    }
+    return /*#__PURE__*/React.createElement("button", {
+      className: "sfr-hc",
+      onClick: () => go(r.status === 'draft' ? {
+        name: 'wizard',
+        id: r.id
+      } : {
+        name: 'detail',
+        id: r.id
+      })
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-h"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "t"
+    }, r.name || 'Sin nombre'), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(total))), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-meta"
+    }, meta), meta2 && /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-meta"
+    }, meta2), /*#__PURE__*/React.createElement(FinalLine, {
+      v: r.final_value
+    }), tags.length > 0 && /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-tags"
+    }, tags)), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-r"
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, /*#__PURE__*/React.createElement("b", null, row), sub && /*#__PURE__*/React.createElement("span", {
+      className: "x",
+      style: subTone ? {
+        color: subTone
+      } : null
+    }, sub)), /*#__PURE__*/React.createElement(Ico, {
+      name: "chevR",
+      size: 17
+    })));
+  }
+  // Reembolso en Inicio (32 · 61): lo que espera Finanzas o el comprobante correcto.
+  function RefundHomeCard({
+    x,
+    go
+  }) {
+    const r = x.requisition;
+    const ready = Number(x.pending) > 0;
+    const rc = x.receipt || {};
+    return /*#__PURE__*/React.createElement("button", {
+      className: "sfr-hc",
+      onClick: () => go({
+        name: 'refunds'
+      })
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-h"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "t"
+    }, x.concept.description), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(ready ? x.pending : rc.total))), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-meta"
+    }, r.requester && r.requester.name, " \xB7 ", r.name), !ready && /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-tags"
+    }, /*#__PURE__*/React.createElement(Tag, {
+      tone: "warn",
+      icon: "clock"
+    }, x.waiting === 'returned' ? 'Espera el comprobante correcto' : 'Comprobante en revisión'))), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-r"
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, /*#__PURE__*/React.createElement("b", null, ready ? 'Registrar reembolso' : x.waiting === 'returned' ? 'Lo devolviste' : 'Revisa el comprobante')), /*#__PURE__*/React.createElement(Ico, {
+      name: "chevR",
+      size: 17
+    })));
+  }
   function SutifinanzasHome({
     app
   }) {
     const [h, setH] = useState(null);
     const [vis, setVis] = useState(null);
     host.app = app;
+    const [open, setOpen] = useState(false),
+      [tab, setTab] = useState(null),
+      [lists, setLists] = useState({}),
+      [mine, setMine] = useState(null);
+    const panel = useRef(null);
     useEffect(() => {
       ensureRoot();
       readHash();
@@ -3971,44 +4740,133 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
           visible: true
         });
       });
-      const on = e => setH(e.detail);
+      // Cuando algo cambia dentro del módulo, las pestañas se vuelven a leer.
+      const on = e => {
+        setH(e.detail);
+        setLists({});
+        setMine(null);
+      };
       window.addEventListener('sutifinanzas:home', on);
       return () => {
         live = false;
         window.removeEventListener('sutifinanzas:home', on);
       };
     }, [app && app.user && app.user.id]);
-    if (!h || !h.member || !vis || vis.visible === false) return null;
-    const m = h.member,
-      p = new Set(m.permissions || []),
-      c = h.counts || {},
-      todo = (h.todo || []).length;
-    const sees = p.has('authorize') || p.has('view_all') || p.has('review');
-    if (!sees && !m.can_request) return null;
+    const m = h && h.member,
+      p = new Set(m && m.permissions || []),
+      c = h && h.counts || {};
+    const role = homeRole(p);
+    // Quien sólo pide: su propia lista da los números de las pestañas.
+    useEffect(() => {
+      if (!m || role !== 'requester' || mine) return;
+      let live = true;
+      R().command('LIST', {
+        scope: 'mine'
+      }).then(x => {
+        if (live) setMine(x || []);
+      }).catch(e => {
+        if (live) setMine({
+          error: e
+        });
+      });
+      return () => {
+        live = false;
+      };
+    }, [m && m.id, role, mine]);
+    const tabs = m ? homeTabs(role, c, p).map(t => role === 'requester' ? {
+      ...t,
+      count: Array.isArray(mine) ? mine.filter(r => t.states.includes(r.state)).length : 0
+    } : t) : [];
+    const cur = tabs.find(t => t.id === tab) || tabs.find(t => t.count > 0) || tabs[0];
+    // Las demás personas: sólo se lee la pestaña abierta.
+    useEffect(() => {
+      if (!open || !cur || role === 'requester' || lists[cur.scope]) return;
+      let live = true;
+      R().command('LIST', {
+        scope: cur.scope
+      }).then(x => {
+        if (live) setLists(s => ({
+          ...s,
+          [cur.scope]: x || []
+        }));
+      }).catch(e => {
+        if (live) setLists(s => ({
+          ...s,
+          [cur.scope]: {
+            error: e
+          }
+        }));
+      });
+      return () => {
+        live = false;
+      };
+    }, [open, cur && cur.scope, role, lists]);
+    // Abrir: el contenido aparece con desvanecido (no se anima la altura). Con movimiento reducido, sin animar.
+    useEffect(() => {
+      const M = window.MOTION;
+      if (!open || !panel.current || !M || M.frozen()) return;
+      M.animate(panel.current, [{
+        opacity: 0,
+        transform: 'translateY(-6px)'
+      }, {
+        opacity: 1,
+        transform: 'none'
+      }], {
+        duration: M.dur.normal,
+        easing: M.ease.enter,
+        fill: 'none'
+      });
+    }, [open]);
+    if (!h || !m || !vis || vis.visible === false) return null;
+    if (role === 'requester' && !m.can_request) return null;
     const go = r => openModule(r);
-    const off = !h.enabled && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut",
+    const todo = (h.todo || []).length;
+    const M = window.MOTION,
+      turn = M && !M.reduced() && !M.frozen() ? 'transform ' + M.dur.normal + 'ms ' + M.ease.standard : 'none';
+    const raw = role === 'requester' ? mine : lists[cur.scope];
+    const failed = raw && raw.error;
+    const items = Array.isArray(raw) ? (role === 'requester' ? raw.filter(r => cur.states.includes(r.state)) : cur.asc ? [...raw].sort((a, b) => String(a.submitted_at || '').localeCompare(String(b.submitted_at || ''))) : raw).filter(r => !(cur.unreviewed && r.finance_reviewed)) : null;
+    const kind = role === 'requester' ? 'requester' : cur.scope === 'classify' ? 'classify' : cur.scope;
+    const retry = () => role === 'requester' ? setMine(null) : setLists(s => {
+      const x = {
+        ...s
+      };
+      delete x[cur.scope];
+      return x;
+    });
+    const total = role === 'boss' && items && items.length > 0 ? items.reduce((a, r) => a + Number(cur.id === 'aut' ? r.approved_total : r.total || 0), 0) : null;
+    const row = (label, onClick, key) => /*#__PURE__*/React.createElement("button", {
+      key: key,
+      className: "sfr-rowlink",
+      onClick: onClick
+    }, /*#__PURE__*/React.createElement("span", {
       style: {
-        marginTop: 10
+        flex: 1,
+        minWidth: 0
       }
-    }, "M\xF3dulo apagado: s\xF3lo quien administra lo ve y los folios son de prueba.");
-    const card = {
-      background: '#fff',
-      borderRadius: 24,
-      padding: sees ? 16 : 18,
-      boxShadow: 'rgba(20,33,61,.2) 0 14px 30px -12px,rgba(20,33,61,.06) 0 4px 10px -2px',
-      fontFamily: 'Nunito,var(--font-family,system-ui),sans-serif',
-      color: '#14213D'
-    };
-    const todoBtn = todo > 0 ? /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => go({
-        name: 'mine'
-      })
-    }, todo === 1 ? '1 cosa te falta por hacer' : todo + ' cosas te faltan por hacer', /*#__PURE__*/React.createElement(Ico, {
+    }, label), /*#__PURE__*/React.createElement(Ico, {
       name: "chevR",
-      size: 16
-    })) : null;
+      size: 17
+    }));
+    const extra = [];
+    if (role === 'finance' && cur.id === 'ree') extra.push(row('Devoluciones pendientes' + (c.returns > 0 ? ' (' + c.returns + ')' : ''), () => go({
+      name: 'returns'
+    }), 'rt'));
+    if (role === 'finance' && cur.id === 'comp' && p.has('receipts')) extra.push(row('Comprobantes por revisar' + (c.receipts > 0 ? ' (' + c.receipts + ')' : ''), () => go({
+      name: 'receipts'
+    }), 'rc'));
+    const foot = [];
+    if (role === 'finance') foot.push(row('Ver requisiciones autorizadas', () => go({
+      name: 'list',
+      scope: 'approved'
+    }), 'ap'));
+    if (role !== 'requester' && c.rejected > 0) foot.push(row(c.rejected === 1 ? '1 requisición rechazada' : c.rejected + ' requisiciones rechazadas', () => go({
+      name: 'list',
+      scope: 'rejected'
+    }), 'rj'));
+    if (role !== 'requester' && (m.can_request || todo > 0)) foot.push(row('Mis requisiciones', () => go({
+      name: 'mine'
+    }), 'mi'));
     return /*#__PURE__*/React.createElement("section", {
       className: "sfr",
       style: {
@@ -4022,1214 +4880,128 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       "data-sutifinanzas-home": "true",
       "aria-label": "Requisiciones"
     }, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement("div", {
-      style: card
-    }, !sees ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
+      className: "sfr-acc"
+    }, /*#__PURE__*/React.createElement("h2", {
       style: {
-        margin: '0 0 14px',
-        fontSize: 16,
-        fontWeight: 700
+        margin: 0,
+        fontSize: 'inherit'
       }
-    }, "\xBFNecesitas comprar o pagar algo? P\xEDdelo aqu\xED en 3 pasos."), /*#__PURE__*/React.createElement(Btn, {
-      icon: "plus",
-      onClick: () => go({
-        name: 'wizard',
-        step: 1
-      })
-    }, "Nueva requisici\xF3n"), /*#__PURE__*/React.createElement("div", {
-      style: {
-        textAlign: 'center'
-      }
-    }, todoBtn || /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => go({
-        name: 'mine'
-      })
-    }, "Ver mis requisiciones"))) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-tiles"
     }, /*#__PURE__*/React.createElement("button", {
-      className: "sfr-tile",
-      onClick: () => go({
-        name: 'list',
-        scope: 'approved'
-      })
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "checkCircle",
-      size: 24
-    }), "Requisiciones aprobadas"), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-tile warm",
-      "aria-label": 'Requisiciones pendientes, ' + (c.pending || 0),
-      onClick: () => go(p.has('authorize') ? {
-        name: 'authorize'
-      } : {
-        name: 'list',
-        scope: 'pending'
-      })
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "clock",
-      size: 24
-    }), "Requisiciones pendientes", c.pending > 0 && /*#__PURE__*/React.createElement("span", {
-      className: "sfr-pill",
+      type: "button",
+      className: "sfr-acc-h",
+      "aria-expanded": open,
+      "aria-controls": "sfr-home-panel",
+      onClick: () => setOpen(o => !o)
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-acc-ic",
       "aria-hidden": "true"
-    }, c.pending))), p.has('review') && /*#__PURE__*/React.createElement("button", {
-      className: "sfr-wide",
-      "aria-label": 'Comprobaciones pendientes, ' + (c.proofs || 0),
-      onClick: () => go({
-        name: 'proofs'
-      })
     }, /*#__PURE__*/React.createElement(Ico, {
       name: "receipt",
-      size: 20
-    }), /*#__PURE__*/React.createElement("span", {
-      style: {
-        flex: 1,
-        textAlign: 'left'
-      }
-    }, "Comprobaciones pendientes"), c.proofs > 0 && /*#__PURE__*/React.createElement("span", {
-      className: "sfr-pill",
-      style: {
-        position: 'static'
-      }
-    }, c.proofs), /*#__PURE__*/React.createElement(Ico, {
-      name: "chevR",
-      size: 18
-    })), p.has('review') && /*#__PURE__*/React.createElement("button", {
-      className: "sfr-wide",
-      style: {
-        background: '#EEF1F6',
-        borderColor: '#E6EAF1',
-        color: '#14213D'
-      },
-      "aria-label": 'Por clasificar, ' + (c.to_classify || 0),
-      onClick: () => go({
-        name: 'classify'
-      })
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "folder",
-      size: 20
-    }), /*#__PURE__*/React.createElement("span", {
-      style: {
-        flex: 1,
-        textAlign: 'left'
-      }
-    }, "Por clasificar"), c.to_classify > 0 && /*#__PURE__*/React.createElement("span", {
-      className: "sfr-pill",
-      style: {
-        position: 'static'
-      }
-    }, c.to_classify), /*#__PURE__*/React.createElement(Ico, {
-      name: "chevR",
-      size: 18
-    })), p.has('receipts') && /*#__PURE__*/React.createElement("button", {
-      className: "sfr-wide",
-      style: {
-        background: '#E8F0FE',
-        borderColor: '#C9DAFB',
-        color: '#1D3F8F'
-      },
-      "aria-label": 'Comprobantes por revisar, ' + (c.receipts || 0),
-      onClick: () => go({
-        name: 'receipts'
-      })
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "doc",
-      size: 20
-    }), /*#__PURE__*/React.createElement("span", {
-      style: {
-        flex: 1,
-        textAlign: 'left'
-      }
-    }, "Comprobantes por revisar"), c.receipts > 0 && /*#__PURE__*/React.createElement("span", {
-      className: "sfr-pill",
-      style: {
-        position: 'static',
-        background: '#2456C7'
-      }
-    }, c.receipts), /*#__PURE__*/React.createElement(Ico, {
-      name: "chevR",
-      size: 18
-    })), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-stats"
-    }, [['approved', 'Aprobados', '#D4F5E6', '#2E7D32', 'check', 'approved'], ['pending', 'Pendientes', '#FFE9CC', '#C25E00', 'clock', 'pending'], ['rejected', 'Rechazados', '#FDE2E2', '#D32F2F', 'close', 'rejected']].map(([k, l, bg, fg, ic, scope]) => /*#__PURE__*/React.createElement("button", {
-      key: k,
-      className: "sfr-stat",
-      "aria-label": l + ': ' + (c[k] || 0),
-      onClick: () => go(scope === 'pending' && p.has('authorize') ? {
-        name: 'authorize'
-      } : {
-        name: 'list',
-        scope
-      })
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "c",
-      style: {
-        background: bg,
-        color: fg
-      },
-      "aria-hidden": "true"
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: ic,
-      size: 18
-    })), /*#__PURE__*/React.createElement("b", null, c[k] || 0), /*#__PURE__*/React.createElement("span", null, l)))), m.can_request && /*#__PURE__*/React.createElement("button", {
-      className: "sfr-todo",
-      style: {
-        borderTop: '1px solid #E6EAF1',
-        marginTop: 12
-      },
-      onClick: () => go({
-        name: 'wizard',
-        step: 1
-      })
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "ic"
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "plus",
-      size: 22
-    })), /*#__PURE__*/React.createElement("span", {
-      style: {
-        flex: 1
-      }
-    }, /*#__PURE__*/React.createElement("b", null, "Pedir un gasto"), /*#__PURE__*/React.createElement("span", {
-      className: "d"
-    }, "Crea una requisici\xF3n")), /*#__PURE__*/React.createElement(Ico, {
-      name: "chevR",
-      size: 18
-    })), todoBtn && /*#__PURE__*/React.createElement("div", {
-      style: {
-        textAlign: 'center'
-      }
-    }, todoBtn)), off));
-  }
-
-  // ───────────── Mis requisiciones (02 · lista vacía) ─────────────
-  const TODO_ICON = {
-    question: 'message',
-    requirement: 'bell',
-    receipt: 'receipt',
-    draft: 'pencil'
-  };
-  function Mine({
-    nav
-  }) {
-    const list = useLoad(() => R().command('LIST', {
-      scope: 'mine'
-    }), []);
-    const todo = nav.home && nav.home.todo || [];
-    const can = nav.home && nav.home.member && nav.home.member.can_request;
-    const openTodo = t => t.type === 'draft' ? nav.go({
-      name: 'wizard',
-      id: t.id
-    }) : nav.go({
-      name: 'detail',
-      id: t.id
-    });
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Mis requisiciones",
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, todo.length > 0 && /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "Te falta hacer"), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-card",
-      style: {
-        padding: '2px 16px'
-      }
-    }, todo.map((t, i) => /*#__PURE__*/React.createElement("button", {
-      key: i,
-      className: "sfr-todo",
-      onClick: () => openTodo(t)
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "ic"
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: TODO_ICON[t.type] || 'info',
-      size: 22
+      size: 25
     })), /*#__PURE__*/React.createElement("span", {
       style: {
         flex: 1,
         minWidth: 0
       }
-    }, /*#__PURE__*/React.createElement("b", null, t.title), /*#__PURE__*/React.createElement("span", {
-      className: "d"
-    }, t.detail)), /*#__PURE__*/React.createElement(Ico, {
-      name: "chevR",
-      size: 18
-    }))))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "Todas"), /*#__PURE__*/React.createElement(ErrorNote, {
-      error: list.error,
-      retry: list.reload
-    }), list.loading && !list.data ? /*#__PURE__*/React.createElement(Loading, null) : (list.data || []).length === 0 ? /*#__PURE__*/React.createElement(Empty, {
-      icon: "receipt",
-      title: "A\xFAn no tienes requisiciones",
-      text: "Toca \xABNueva requisici\xF3n\xBB para pedir tu primer gasto. Aqu\xED ver\xE1s si ya la aprobaron y qu\xE9 te toca hacer."
-    }) : /*#__PURE__*/React.createElement("div", {
-      className: "sfr-list"
-    }, list.data.map(r => /*#__PURE__*/React.createElement("button", {
-      key: r.id,
-      className: "sfr-item",
-      onClick: () => r.status === 'draft' ? nav.go({
-        name: 'wizard',
-        id: r.id
-      }) : nav.go({
-        name: 'detail',
-        id: r.id
-      })
-    }, /*#__PURE__*/React.createElement(Badge, {
-      state: r.state
-    }), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-row",
-      style: {
-        marginTop: 9
-      }
     }, /*#__PURE__*/React.createElement("span", {
-      className: "t"
-    }, r.name || 'Sin nombre'), /*#__PURE__*/React.createElement("span", {
-      className: "m"
-    }, money(['approved', 'to_prove', 'receipt_review', 'closed'].includes(r.state) ? r.approved_total : r.total))), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut",
+      className: "sfr-acc-t"
+    }, "Requisiciones"), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-acc-s"
+    }, homeSummary(role, tabs, c, p))), /*#__PURE__*/React.createElement("span", {
+      "aria-hidden": "true",
       style: {
-        display: 'block',
-        marginTop: 2
+        display: 'grid',
+        color: '#4F586C',
+        transform: open ? 'rotate(180deg)' : 'none',
+        transition: turn
       }
-    }, r.folio || 'Aún sin folio: se asigna al enviarla', r.is_test && ' · prueba'), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut2",
-      style: {
-        display: 'block',
-        marginTop: 6
-      }
-    }, /*#__PURE__*/React.createElement("b", null, "Sigue:"), " ", (STATE[r.state] || STATE.review).next)))))), can && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-foot"
-    }, /*#__PURE__*/React.createElement(Btn, {
-      icon: "plus",
-      onClick: () => nav.go({
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "chevD",
+      size: 20
+    })))), /*#__PURE__*/React.createElement("div", {
+      id: "sfr-home-panel",
+      ref: panel,
+      className: "sfr-acc-p",
+      hidden: !open
+    }, m.can_request && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-new",
+      onClick: () => go({
         name: 'wizard',
         step: 1
       })
-    }, "Nueva requisici\xF3n")));
-  }
-
-  // ───────────── Nueva requisición: pasos 1–3 (03–07 · errores · sin conexión) ─────────────
-  function Wizard({
-    nav,
-    route
-  }) {
-    const [req, setReq] = useState(null),
-      [step, setStep] = useState(route.step || null),
-      [err, setErr] = useState(null),
-      [saved, setSaved] = useState(false);
-    useEffect(() => {
-      if (!route.id) {
-        setStep(1);
-        return;
-      }
-      R().command('GET', {
-        id: route.id
-      }).then(d => {
-        setReq(d);
-        setStep(route.step || d.step || 1);
-      }).catch(setErr);
-    }, [route.id]);
-    const reload = async () => {
-      const d = await R().command('GET', {
-        id: req.id
-      });
-      setReq(d);
-      return d;
-    };
-    if (err && !req && route.id) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Requisici\xF3n",
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement(ErrorNote, {
-      error: err
-    })));
-    if (!step || route.id && !req) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Requisici\xF3n",
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement(Loading, null)));
-    const common = {
-      nav,
-      req,
-      setReq,
-      reload,
-      setStep,
-      saved,
-      setSaved
-    };
-    return step === 1 ? /*#__PURE__*/React.createElement(Step1, common) : step === 2 ? /*#__PURE__*/React.createElement(Step2, common) : /*#__PURE__*/React.createElement(Step3, common);
-  }
-  function StepHead({
-    n,
-    nav,
-    onLater,
-    saved
-  }) {
-    return /*#__PURE__*/React.createElement("header", {
-      className: "sfr-head"
-    }, /*#__PURE__*/React.createElement("button", {
-      className: "sfr-icon",
-      "aria-label": "Regresar",
-      onClick: nav.back
     }, /*#__PURE__*/React.createElement(Ico, {
-      name: "arrowL",
-      size: 22
-    })), /*#__PURE__*/React.createElement("div", {
+      name: "plus",
+      size: 20
+    }), "Nueva requisici\xF3n"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-seg" + (tabs.length > 3 ? " four" : ""),
+      role: "group",
+      "aria-label": "Requisiciones",
       style: {
-        flex: 1
+        gridTemplateColumns: 'repeat(' + tabs.length + ',minmax(0,1fr))'
       }
-    }, /*#__PURE__*/React.createElement("h1", null, "Paso ", n, " de 3"), saved && /*#__PURE__*/React.createElement("div", {
-      className: "sub",
-      role: "status"
-    }, "Borrador guardado")), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: onLater
-    }, "Continuar despu\xE9s"));
-  }
-  function Step1({
-    nav,
-    req,
-    setReq,
-    setStep,
-    saved,
-    setSaved
-  }) {
-    const cats = nav.cats,
-      m = nav.home && nav.home.member;
-    const [f, setF] = useState(() => ({
-      name: req ? req.name : '',
-      needed_on: req ? req.needed_on || '' : '',
-      budget_item_id: req && req.budget_item ? req.budget_item.id : null,
-      locality: req ? req.locality : null,
-      justification: req ? req.justification : '',
-      beneficiaries: req && req.beneficiaries != null ? String(req.beneficiaries) : '',
-      secretariat_id: req && req.secretariat ? req.secretariat.id : m && m.secretariat ? m.secretariat.id : null
-    }));
-    const [q, setQ] = useState(''),
-      [pickItem, setPickItem] = useState(false),
-      [errs, setErrs] = useState({}),
-      [busy, setBusy] = useState(false),
-      [error, setError] = useState(null);
-    const set = (k, v) => {
-      setF(x => ({
-        ...x,
-        [k]: v
-      }));
-      setErrs(e => ({
-        ...e,
-        [k]: null
-      }));
-    };
-    useEffect(() => {
-      if (!req && f.secretariat_id == null && m && m.secretariat) setF(x => x.secretariat_id == null ? {
-        ...x,
-        secretariat_id: m.secretariat.id
-      } : x);
-    }, [m && m.secretariat && m.secretariat.id]); // Inicio puede abrir el paso 1 antes de que llegue HOME
-    const items = cats && cats.budget_items || [];
-    const item = items.find(i => i.id === f.budget_item_id);
-    // Partida: primero las que se llaman así (sin importar acentos); luego las que el servidor sugiere por lo que se
-    // pidió antes (historial de Glide + lo aprobado en SutiApp). Sin resultados, se ofrecen todas.
-    const [hits, setHits] = useState({
-      q: '',
-      ids: null
-    });
-    const fold = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const qt = fold(q);
-    useEffect(() => {
-      if (qt.length < 2) {
-        setHits({
-          q: '',
-          ids: null
-        });
-        return;
-      }
-      let live = true;
-      const t = setTimeout(() => {
-        R().findItems(q).then(l => {
-          if (live) setHits({
-            q: qt,
-            ids: l.map(x => x.id)
-          });
-        }).catch(() => {
-          if (live) setHits({
-            q: qt,
-            ids: []
-          });
-        });
-      }, 250);
-      return () => {
-        live = false;
-        clearTimeout(t);
-      };
-    }, [qt]);
-    const local = qt ? items.filter(i => fold(i.name).includes(qt) || String(i.clave) === qt) : items;
-    const found = [...local, ...(hits.q === qt && hits.ids ? hits.ids.map(id => items.find(i => i.id === id)).filter(i => i && !local.includes(i)) : [])];
-    const searching = qt.length >= 2 && hits.q !== qt;
-    const save = async (nextStep, validate) => {
-      const e = {};
-      if (validate) {
-        if (!f.name.trim()) e.name = 'Escribe el nombre.';
-        if (!f.needed_on) e.needed_on = 'Elige el día.';else if (f.needed_on < today()) e.needed_on = 'Elige un día de hoy en adelante.';
-        if (!f.budget_item_id) e.budget_item_id = 'Elige la partida.';
-        if (!f.locality) e.locality = 'Elige la localidad.';
-        if (f.justification.trim().length < 15) e.justification = 'Agrega un poco más: di para qué es y a quién ayuda.';
-        if (f.beneficiaries && !(Number.isInteger(Number(f.beneficiaries)) && Number(f.beneficiaries) >= 0)) e.beneficiaries = 'Escribe un número.';
-      }
-      setErrs(e);
-      if (Object.keys(e).length) return false;
-      setBusy(true);
-      setError(null);
-      try {
-        const d = await R().command('SAVE_DRAFT', {
-          id: req ? req.id : undefined,
-          version: req ? req.version : undefined,
-          name: f.name,
-          needed_on: f.needed_on || null,
-          budget_item_id: f.budget_item_id,
-          locality: f.locality,
-          justification: f.justification,
-          beneficiaries: f.beneficiaries === '' ? null : Number(f.beneficiaries),
-          secretariat_id: f.secretariat_id,
-          step: nextStep,
-          action_id: req ? undefined : R().uuid()
-        });
-        setReq(d.replayed ? await R().command('GET', {
-          id: d.id
-        }) : d);
-        setSaved(true);
-        return true;
-      } catch (x) {
-        setError(x);
-        return false;
-      } finally {
-        setBusy(false);
-      }
-    };
-    const later = async () => {
-      if (!f.name.trim() && !req) {
-        nav.back();
-        return;
-      }
-      if (await save(1, false)) {
-        nav.toast('Tu borrador quedó guardado.');
-        nav.back();
-      }
-    };
-    const missing = Object.values(errs).filter(Boolean).length;
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(StepHead, {
-      n: 1,
-      nav: nav,
-      onLater: later,
-      saved: saved
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement("h2", {
-      style: {
-        fontSize: 24,
-        margin: 0
-      }
-    }, "\xBFQu\xE9 necesitas?"), m && /*#__PURE__*/React.createElement(Person, {
-      p: m,
-      sub: m.secretariat && m.secretariat.name
-    }), cats && cats.can_capture_other && /*#__PURE__*/React.createElement(Field, {
-      label: "\xBFPara qu\xE9 secretar\xEDa es?",
-      id: "sf-sec"
-    }, /*#__PURE__*/React.createElement("select", {
-      id: "sf-sec",
-      className: "sfr-input",
-      value: f.secretariat_id || '',
-      onChange: e => set('secretariat_id', Number(e.target.value))
-    }, (cats.secretariats || []).map(s => /*#__PURE__*/React.createElement("option", {
-      key: s.id,
-      value: s.id
-    }, s.name)))), /*#__PURE__*/React.createElement(Field, {
-      label: "Nombre del proyecto",
-      id: "sf-name",
-      error: errs.name
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-name",
-      className: "sfr-input",
-      maxLength: 160,
-      value: f.name,
-      onChange: e => set('name', e.target.value)
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "\xBFPara qu\xE9 d\xEDa lo necesitas?",
-      id: "sf-day",
-      error: errs.needed_on
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-day",
-      type: "date",
-      className: "sfr-input",
-      min: today(),
-      value: f.needed_on,
-      onChange: e => set('needed_on', e.target.value)
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "Partida",
-      hint: "Es el tipo de gasto. Escribe qu\xE9 vas a comprar y te decimos cu\xE1l es. Ejemplo: \xABsillas\xBB.",
-      error: errs.budget_item_id
-    }, item && !pickItem ? /*#__PURE__*/React.createElement("div", {
-      className: "sfr-card",
-      style: {
-        padding: 14,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        flex: 1
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontWeight: 800,
-        fontSize: 16
-      }
-    }, item.name), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, "Clave presupuestal ", item.clave)), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => setPickItem(true)
-    }, "Cambiar")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("input", {
-      className: "sfr-input",
-      placeholder: "Buscar partida",
-      "aria-label": "Buscar partida",
-      value: q,
-      onChange: e => setQ(e.target.value)
-    }), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-card",
-      style: {
-        padding: '2px 14px',
-        maxHeight: 260,
-        overflowY: 'auto'
-      }
-    }, (found.length || searching ? found : items).slice(0, 40).map((i, k) => /*#__PURE__*/React.createElement(React.Fragment, {
-      key: i.id
-    }, k === 0 && !found.length && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut",
-      style: {
-        padding: '12px 0 4px'
-      }
-    }, "No encontramos \xAB", q.trim(), "\xBB. Toca una partida de la lista para elegirla."), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-todo",
-      style: {
-        minHeight: 52
-      },
-      onClick: () => {
-        set('budget_item_id', i.id);
-        setPickItem(false);
-        setQ('');
-      }
+    }, tabs.map(t => /*#__PURE__*/React.createElement("button", {
+      key: t.id,
+      type: "button",
+      className: t.wide ? 'wide' : '',
+      "aria-pressed": t.id === cur.id,
+      onClick: () => setTab(t.id)
+    }, /*#__PURE__*/React.createElement("b", null, t.count), /*#__PURE__*/React.createElement("span", null, t.label.map((x, i) => /*#__PURE__*/React.createElement(React.Fragment, {
+      key: i
+    }, i > 0 && /*#__PURE__*/React.createElement("br", null), x)))))), total != null && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-hc-total"
     }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        flex: 1
-      }
-    }, /*#__PURE__*/React.createElement("b", null, i.name), /*#__PURE__*/React.createElement("span", {
-      className: "d"
-    }, "Clave ", i.clave))))), searching && !found.length && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut",
-      style: {
-        padding: 12
-      }
-    }, "Buscando\u2026")), qt && found.length > 0 && /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => setQ('')
-    }, "Ver todas las partidas"))), /*#__PURE__*/React.createElement(Field, {
-      label: "Localidad",
-      error: errs.locality
-    }, /*#__PURE__*/React.createElement(Options, {
-      label: "Localidad",
-      items: cats && cats.choices && cats.choices.locality || [],
-      value: f.locality,
-      onChange: v => set('locality', v)
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "Justificaci\xF3n",
-      id: "sf-just",
-      hint: "Cuenta para qu\xE9 es y a qui\xE9n ayuda. Ejemplo: \xABConvivio del D\xEDa del Ni\xF1o para hijas e hijos de afiliados\xBB.",
-      error: errs.justification
-    }, /*#__PURE__*/React.createElement("textarea", {
-      id: "sf-just",
-      className: "sfr-input",
-      maxLength: 2000,
-      value: f.justification,
-      onChange: e => set('justification', e.target.value)
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "\xBFA cu\xE1ntas personas beneficia?",
-      id: "sf-ben",
-      error: errs.beneficiaries
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-ben",
-      className: "sfr-input",
-      inputMode: "numeric",
-      value: f.beneficiaries,
-      onChange: e => set('beneficiaries', e.target.value.replace(/\D/g, ''))
-    })), /*#__PURE__*/React.createElement(ErrorNote, {
-      error: error
-    })), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-foot"
-    }, /*#__PURE__*/React.createElement(Missing, {
-      n: missing
-    }), /*#__PURE__*/React.createElement(Btn, {
-      busy: busy,
-      onClick: async () => {
-        if (await save(2, true)) setStep(2);
-      }
-    }, "Continuar")));
-  }
-  function Step2({
-    nav,
-    req,
-    reload,
-    setStep,
-    saved,
-    setSaved
-  }) {
-    const [edit, setEdit] = useState(null),
-      [ask, setAsk] = useState(null),
-      [error, setError] = useState(null),
-      [busy, setBusy] = useState(false);
-    const list = (req.concepts || []).filter(c => c.status !== 'removed');
-    const total = list.reduce((a, c) => a + Number(c.total), 0);
-    const remove = async c => {
-      setBusy(true);
-      setError(null);
-      try {
-        await R().command('REMOVE_CONCEPT', {
-          requisition_id: req.id,
-          concept_id: c.id,
-          concept_version: c.version
-        });
-        await reload();
-        setAsk(null);
-      } catch (e) {
-        setError(e);
-      } finally {
-        setBusy(false);
-      }
-    };
-    const later = async () => {
-      if (req.status === 'draft') {
-        try {
-          await R().command('SAVE_DRAFT', draftOf(req, 2));
-          nav.toast('Tu borrador quedó guardado.');
-        } catch (_) {}
-      }
-      nav.back();
-    };
-    if (edit) return /*#__PURE__*/React.createElement(ConceptForm, {
-      nav: nav,
-      req: req,
-      concept: edit === 'new' ? null : edit,
-      onDone: async () => {
-        await reload();
-        setSaved(true);
-        setEdit(null);
-      },
-      onCancel: () => setEdit(null)
-    });
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(StepHead, {
-      n: 2,
-      nav: nav,
-      onLater: later,
-      saved: saved
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
-      style: {
-        fontSize: 24,
-        margin: 0
-      }
-    }, "\xBFQu\xE9 vas a comprar?"), /*#__PURE__*/React.createElement("p", {
-      className: "sfr-mut2"
-    }, "Agrega cada cosa por separado. Cada una es un concepto.")), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-list"
-    }, list.map(c => /*#__PURE__*/React.createElement("div", {
-      key: c.id,
-      className: "sfr-card"
-    }, /*#__PURE__*/React.createElement("div", {
       className: "sfr-row"
     }, /*#__PURE__*/React.createElement("span", {
       className: "t"
-    }, c.description), /*#__PURE__*/React.createElement("span", {
+    }, cur.id === 'aut' ? 'Total autorizado' : 'Total por autorizar'), /*#__PURE__*/React.createElement("span", {
       className: "m"
-    }, money(c.total))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut2"
-    }, c.provider), /*#__PURE__*/React.createElement("div", {
+    }, money(total))), /*#__PURE__*/React.createElement("span", {
       className: "sfr-mut"
-    }, line(c)), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut",
+    }, cur.asc ? 'Por orden de llegada' : 'La más reciente va primero')), extra, failed ? /*#__PURE__*/React.createElement(ErrorNote, {
+      error: raw.error,
+      retry: retry
+    }) : !items ? /*#__PURE__*/React.createElement(Loading, null) : items.length === 0 ? /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2",
+      style: {
+        textAlign: 'center',
+        padding: '10px 4px 4px'
+      }
+    }, cur.unreviewed && raw.length ? 'Ya revisaste todas. Esperan la autorización.' : 'Aquí no hay nada por ahora.') : /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list"
+    }, items.slice(0, HOME_MAX).map(r => kind === 'refunds' ? /*#__PURE__*/React.createElement(RefundHomeCard, {
+      key: r.concept.id,
+      x: r,
+      go: go
+    }) : /*#__PURE__*/React.createElement(HomeCard, {
+      key: r.id,
+      r: r,
+      kind: kind,
+      go: go
+    }))), items && (items.length > 0 || cur.unreviewed && raw.length > 0) && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-more",
+      onClick: () => go(cur.all)
+    }, role === 'requester' ? 'Ver mis requisiciones' : items.length > HOME_MAX ? 'Ver las ' + items.length : 'Ver la lista completa'), foot.length > 0 && /*#__PURE__*/React.createElement("div", {
       style: {
         marginTop: 4
       }
-    }, c.quotes.length ? 'Cotización: ' + (/pdf/.test(c.quotes[0].mime) ? 'PDF' : 'Foto') : 'Sin cotización'), /*#__PURE__*/React.createElement("div", {
+    }, foot), todo > 0 && /*#__PURE__*/React.createElement("div", {
       style: {
-        display: 'flex',
-        gap: 16
+        textAlign: 'center'
       }
     }, /*#__PURE__*/React.createElement("button", {
       className: "sfr-link",
-      onClick: () => setEdit(c)
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "pencil",
-      size: 16
-    }), "Editar"), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => setAsk(c)
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "trash",
-      size: 16
-    }), "Quitar"))))), /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
-      icon: "plus",
-      onClick: () => setEdit('new')
-    }, "Agregar concepto"), /*#__PURE__*/React.createElement(ErrorNote, {
-      error: error
-    })), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-foot"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-sum tot",
-      style: {
-        border: 'none',
-        margin: 0,
-        padding: 0
-      }
-    }, /*#__PURE__*/React.createElement("span", null, "Total con IVA"), /*#__PURE__*/React.createElement("span", null, money(total))), req.status === 'submitted' ? /*#__PURE__*/React.createElement(Btn, {
-      disabled: !list.length,
-      onClick: () => {
-        nav.toast('Guardaste la corrección.');
-        nav.back();
-      }
-    }, "Listo") : /*#__PURE__*/React.createElement(Btn, {
-      disabled: !list.length,
-      onClick: async () => {
-        try {
-          await R().command('SAVE_DRAFT', draftOf(req, 3));
-        } catch (_) {}
-        await reload();
-        setStep(3);
-      }
-    }, "Continuar")), ask && /*#__PURE__*/React.createElement(Sheet, {
-      title: '¿Quitar «' + ask.description + '»?',
-      onClose: () => setAsk(null)
-    }, /*#__PURE__*/React.createElement("p", {
-      className: "sfr-mut2"
-    }, "Se quita de esta requisici\xF3n."), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-btns"
-    }, /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
-      onClick: () => setAsk(null)
-    }, "Cancelar"), /*#__PURE__*/React.createElement(Btn, {
-      kind: "dan",
-      busy: busy,
-      onClick: () => remove(ask)
-    }, "S\xED, quitar"))));
-  }
-  const draftOf = (r, step) => ({
-    id: r.id,
-    version: r.version,
-    name: r.name,
-    needed_on: r.needed_on,
-    budget_item_id: r.budget_item && r.budget_item.id,
-    locality: r.locality,
-    justification: r.justification,
-    beneficiaries: r.beneficiaries,
-    secretariat_id: r.secretariat && r.secretariat.id,
-    step
-  });
-  function ConceptForm({
-    nav,
-    req,
-    concept,
-    onDone,
-    onCancel
-  }) {
-    const units = nav.cats && nav.cats.choices && nav.cats.choices.unit || [];
-    const [f, setF] = useState(() => ({
-      description: concept ? concept.description : '',
-      provider: concept ? concept.provider : '',
-      quantity: concept ? String(Number(concept.quantity)) : '',
-      unit: concept ? concept.unit : null,
-      unit_price: concept ? String(Number(concept.unit_price)) : '',
-      vat_rate: concept ? Number(concept.vat_rate) : null
-    }));
-    const [files, setFiles] = useState(concept ? concept.quotes : []),
-      [errs, setErrs] = useState({}),
-      [busy, setBusy] = useState(false),
-      [error, setError] = useState(null);
-    const set = (k, v) => {
-      setF(x => ({
-        ...x,
-        [k]: v
-      }));
-      setErrs(e => ({
-        ...e,
-        [k]: null
-      }));
-    };
-    const q = num(f.quantity),
-      p = num(f.unit_price),
-      sub = round2((q || 0) * (p || 0)),
-      vat = round2(sub * (f.vat_rate || 0)),
-      tot = round2(sub + vat);
-    const save = async () => {
-      const e = {};
-      if (!f.description.trim()) e.description = 'Escribe qué es.';
-      if (!(q > 0)) e.quantity = 'Escribe la cantidad.';
-      if (!f.unit) e.unit = 'Elige la unidad.';
-      if (!(p >= 0) || f.unit_price === '') e.unit_price = 'Escribe el precio.';
-      if (f.vat_rate === null) e.vat_rate = 'Elige el IVA.';
-      setErrs(e);
-      if (Object.keys(e).length) return;
-      setBusy(true);
-      setError(null);
-      const before = concept ? concept.quotes.map(x => x.id) : [],
-        now = files.map(x => x.id);
-      try {
-        await R().command('SAVE_CONCEPT', {
-          requisition_id: req.id,
-          concept_id: concept ? concept.id : undefined,
-          concept_version: concept ? concept.version : undefined,
-          description: f.description,
-          provider: f.provider,
-          quantity: q,
-          unit: f.unit,
-          unit_price: p,
-          vat_rate: f.vat_rate,
-          quote_file_ids: now.filter(x => !before.includes(x)),
-          remove_file_ids: before.filter(x => !now.includes(x))
-        });
-        await onDone();
-      } catch (x) {
-        setError(x);
-      } finally {
-        setBusy(false);
-      }
-    };
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: concept ? 'Editar concepto' : 'Agregar concepto',
-      onBack: onCancel
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement(Field, {
-      label: "Concepto",
-      id: "sf-c",
-      error: errs.description
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-c",
-      className: "sfr-input",
-      maxLength: 300,
-      value: f.description,
-      onChange: e => set('description', e.target.value)
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "Proveedor",
-      id: "sf-p",
-      hint: "Es la tienda o persona a quien le compras."
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-p",
-      className: "sfr-input",
-      maxLength: 200,
-      value: f.provider,
-      onChange: e => set('provider', e.target.value)
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "Cantidad",
-      id: "sf-q",
-      error: errs.quantity
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-q",
-      className: "sfr-input",
-      inputMode: "decimal",
-      value: f.quantity,
-      onChange: e => set('quantity', e.target.value.replace(/[^\d.]/g, ''))
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "Unidad",
-      error: errs.unit
-    }, /*#__PURE__*/React.createElement(Options, {
-      label: "Unidad",
-      items: units,
-      value: f.unit,
-      onChange: v => set('unit', v)
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "Precio de cada pieza, sin IVA",
-      id: "sf-up",
-      error: errs.unit_price
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-up",
-      className: "sfr-input",
-      inputMode: "decimal",
-      placeholder: "$",
-      value: f.unit_price,
-      onChange: e => set('unit_price', e.target.value.replace(/[^\d.]/g, ''))
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "IVA",
-      hint: "B\xFAscalo en la cotizaci\xF3n. Si dice \xABm\xE1s IVA\xBB, elige 16%. Ejemplo: $100 m\xE1s IVA son $116.",
-      error: errs.vat_rate
-    }, /*#__PURE__*/React.createElement(Options, {
-      label: "IVA",
-      items: VAT,
-      value: f.vat_rate,
-      onChange: v => set('vat_rate', v)
-    })), /*#__PURE__*/React.createElement(Uploader, {
-      requisitionId: req.id,
-      kind: "quote",
-      files: files,
-      setFiles: setFiles,
-      label: "Cotizaci\xF3n"
-    }), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut",
-      style: {
-        marginTop: -14
-      }
-    }, "Una foto clara o el PDF que te mand\xF3 el proveedor."), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-card"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-sum"
-    }, /*#__PURE__*/React.createElement("span", null, (q || 0) + ' × ' + money(p || 0)), /*#__PURE__*/React.createElement("span", null, money(sub))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-sum"
-    }, /*#__PURE__*/React.createElement("span", null, f.vat_rate ? 'IVA ' + Math.round(f.vat_rate * 100) + '%' : 'IVA'), /*#__PURE__*/React.createElement("span", null, money(vat))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-sum tot"
-    }, /*#__PURE__*/React.createElement("span", null, "Total"), /*#__PURE__*/React.createElement("span", null, money(tot))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, "Se calcula solo.")), /*#__PURE__*/React.createElement(ErrorNote, {
-      error: error
-    })), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-foot"
-    }, /*#__PURE__*/React.createElement(Missing, {
-      n: Object.values(errs).filter(Boolean).length
-    }), /*#__PURE__*/React.createElement(Btn, {
-      busy: busy,
-      onClick: save
-    }, "Guardar concepto")));
-  }
-  function Step3({
-    nav,
-    req,
-    reload,
-    setStep,
-    saved
-  }) {
-    const m = nav.home && nav.home.member;
-    const sig = useSig(m);
-    const [busy, setBusy] = useState(false),
-      [error, setError] = useState(null);
-    const action = useRef(R().uuid());
-    const list = (req.concepts || []).filter(c => c.status !== 'removed');
-    const sub = list.reduce((a, c) => a + Number(c.subtotal), 0),
-      vat = list.reduce((a, c) => a + Number(c.vat), 0);
-    const send = async () => {
-      setBusy(true);
-      setError(null);
-      try {
-        const d = await R().command('SUBMIT', {
-          id: req.id,
-          version: req.version,
-          action_id: action.current,
-          ...sig.payload()
-        });
-        const done = d.replayed ? await R().command('GET', {
-          id: req.id
-        }) : d;
-        nav.refreshHome();
-        nav.replace({
-          name: 'sent',
-          detail: done
-        });
-      } catch (e) {
-        setError(e);
-        if (e.code === 'SF_VERSION_CONFLICT') await reload();
-      } finally {
-        setBusy(false);
-      }
-    };
-    const later = () => {
-      nav.toast('Tu borrador quedó guardado.');
-      nav.back();
-    };
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(StepHead, {
-      n: 3,
-      nav: nav,
-      onLater: later,
-      saved: saved
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
-      style: {
-        fontSize: 24,
-        margin: 0
-      }
-    }, "Revisa y env\xEDa"), /*#__PURE__*/React.createElement("p", {
-      className: "sfr-mut2"
-    }, "Si algo est\xE1 mal, toca \xABCambiar\xBB.")), /*#__PURE__*/React.createElement("section", {
-      className: "sfr-card"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-row"
-    }, /*#__PURE__*/React.createElement("h2", {
-      style: {
-        margin: 0
-      }
-    }, "Lo que necesitas"), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => setStep(1)
-    }, "Cambiar")), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-kv"
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Requisici\xF3n"), /*#__PURE__*/React.createElement("span", null, req.name)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Para el d\xEDa"), /*#__PURE__*/React.createElement("span", null, fullDate(req.needed_on))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Partida"), /*#__PURE__*/React.createElement("span", null, req.budget_item && req.budget_item.name)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Localidad"), /*#__PURE__*/React.createElement("span", null, req.locality)), req.secretariat && m && m.secretariat && req.secretariat.id !== m.secretariat.id && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Para la secretar\xEDa"), /*#__PURE__*/React.createElement("span", null, req.secretariat.name)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Justificaci\xF3n"), /*#__PURE__*/React.createElement("span", null, req.justification)), req.beneficiaries != null && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Personas beneficiadas"), /*#__PURE__*/React.createElement("span", null, req.beneficiaries)))), /*#__PURE__*/React.createElement("section", {
-      className: "sfr-card"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-row"
-    }, /*#__PURE__*/React.createElement("h2", {
-      style: {
-        margin: 0
-      }
-    }, "Lo que vas a comprar"), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => setStep(2)
-    }, "Cambiar")), list.map(c => /*#__PURE__*/React.createElement("div", {
-      key: c.id,
-      style: {
-        padding: '8px 0',
-        borderBottom: '1px solid #E6EAF1'
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-row"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "t",
-      style: {
-        fontSize: 16
-      }
-    }, c.description), /*#__PURE__*/React.createElement("span", {
-      className: "m",
-      style: {
-        fontSize: 16
-      }
-    }, money(c.total))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, line(c)))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-sum",
-      style: {
-        marginTop: 8
-      }
-    }, /*#__PURE__*/React.createElement("span", null, "Subtotal"), /*#__PURE__*/React.createElement("span", null, money(sub))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-sum"
-    }, /*#__PURE__*/React.createElement("span", null, "IVA"), /*#__PURE__*/React.createElement("span", null, money(vat))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-sum tot"
-    }, /*#__PURE__*/React.createElement("span", null, "Total"), /*#__PURE__*/React.createElement("span", null, money(sub + vat)))), /*#__PURE__*/React.createElement("section", {
-      className: "sfr-card"
-    }, /*#__PURE__*/React.createElement(SignatureChoice, _extends({
-      member: m
-    }, sig)), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut",
-      style: {
-        marginTop: 8
-      }
-    }, m && m.name, ", ", fullDate(new Date()))), error && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-note err",
-      role: "alert"
-    }, error.code === 'SF_UNAVAILABLE' ? /*#__PURE__*/React.createElement(React.Fragment, null, "No hay conexi\xF3n y no se envi\xF3.", /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontWeight: 600
-      }
-    }, "Tu borrador est\xE1 guardado. Revisa tu internet y toca \xABIntentar de nuevo\xBB.")) : R().message(error))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-foot"
-    }, /*#__PURE__*/React.createElement(Btn, {
-      icon: "sign",
-      busy: busy,
-      disabled: !sig.ready || !list.length,
-      onClick: send
-    }, error && error.code === 'SF_UNAVAILABLE' ? 'Intentar de nuevo' : 'Enviar requisición')));
-  }
-  function Sent({
-    nav,
-    route
-  }) {
-    const d = route.detail,
-      a = (d.authorizers || [])[0];
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("header", {
-      className: "sfr-head",
-      style: {
-        justifyContent: 'center'
-      }
-    }, /*#__PURE__*/React.createElement("h1", {
-      style: {
-        textAlign: 'center'
-      }
-    }, "Listo")), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        textAlign: 'center'
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "sfr-av",
-      style: {
-        width: 72,
-        height: 72,
-        margin: '0 auto 10px',
-        background: '#E6F5EE',
-        color: '#12704B'
-      }
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "check",
-      size: 36
-    })), /*#__PURE__*/React.createElement("h2", {
-      style: {
-        fontSize: 24,
-        margin: 0
-      }
-    }, "Tu requisici\xF3n ya se envi\xF3"), /*#__PURE__*/React.createElement("p", {
-      className: "sfr-mut2"
-    }, "No tienes que hacer nada por ahora.")), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-card"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, "Folio", d.is_test ? ' de prueba' : ''), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 24,
-        fontWeight: 900
-      }
-    }, d.folio), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-row",
-      style: {
-        marginTop: 6
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "t"
-    }, d.name), /*#__PURE__*/React.createElement("span", {
-      className: "m"
-    }, money(d.total))), a && /*#__PURE__*/React.createElement("div", {
-      style: {
-        marginTop: 12
-      }
-    }, /*#__PURE__*/React.createElement(Person, {
-      p: a,
-      sub: 'La revisará · ' + a.name + ', autorizador'
-    }))), /*#__PURE__*/React.createElement("section", {
-      className: "sfr-card"
-    }, /*#__PURE__*/React.createElement("h2", null, "Qu\xE9 sigue"), [['La enviaste', '', 1], ['El autorizador la revisa', 'Te avisaremos cuando responda.', 2], ['Si la aprueba, haces la compra', 'Pide y guarda tu comprobante.', 3], ['Subes la foto del comprobante', 'Finanzas lo revisa y se cierra.', 4]].map(([t, s, n]) => /*#__PURE__*/React.createElement("div", {
-      key: n,
-      className: 'sfr-step' + (n === 1 ? ' done' : n === 2 ? ' now' : ''),
-      style: {
-        marginBottom: 12
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "n"
-    }, n === 1 ? /*#__PURE__*/React.createElement(Ico, {
-      name: "check",
-      size: 16
-    }) : n), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontWeight: 800
-      }
-    }, t, n === 2 && /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut"
-    }, " \xB7 Ahora")), s && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, s)))))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-foot"
-    }, /*#__PURE__*/React.createElement(Btn, {
-      onClick: nav.close
-    }, "Volver a Inicio"), /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
-      onClick: () => nav.reset({
+      onClick: () => go({
         name: 'mine'
       })
-    }, "Ver mis requisiciones")));
+    }, todo === 1 ? '1 cosa te falta por hacer' : todo + ' cosas te faltan por hacer', /*#__PURE__*/React.createElement(Ico, {
+      name: "chevR",
+      size: 16
+    }))), !h.enabled && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut",
+      style: {
+        marginTop: 10
+      }
+    }, "M\xF3dulo apagado: s\xF3lo quien administra lo ve y los folios son de prueba."))));
   }
 
   // ───────────── Detalle (requiere información · comprobantes · seguimiento · autorizar) ─────────────
@@ -5267,7 +5039,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       error: d.error,
       retry: d.reload
     }) : /*#__PURE__*/React.createElement(Loading, null)));
-    const mode = route.mode || (r.mine ? 'own' : r.can.decide ? 'decide' : r.can.classify || r.can.notice || r.can.review_receipts ? 'follow' : 'view');
+    const mode = route.mode || (r.mine ? 'own' : r.can.decide ? 'decide' : r.can.finance_review ? 'prereview' : r.can.classify || r.can.notice || r.can.review_receipts ? 'follow' : 'view');
     const act = async (action, data, ok) => {
       const x = await R().command(action, data);
       if (x && x.id === r.id && x.concepts && x.messages) d.set(x);else await d.reload();
@@ -5285,7 +5057,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     };
     const body = mode === 'decide' ? /*#__PURE__*/React.createElement(Decide, _extends({}, ctx, {
       route: route
-    })) : mode === 'follow' ? /*#__PURE__*/React.createElement(Follow, ctx) : /*#__PURE__*/React.createElement(Own, ctx);
+    })) : mode === 'prereview' ? /*#__PURE__*/React.createElement(Prereview, ctx) : mode === 'follow' ? /*#__PURE__*/React.createElement(Follow, ctx) : mode === 'view' && !r.mine ? /*#__PURE__*/React.createElement(View, ctx) : /*#__PURE__*/React.createElement(Own, ctx);
     return /*#__PURE__*/React.createElement(React.Fragment, null, body, sheet);
   }
   function Summary({
@@ -5328,8 +5100,8 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
   }
   const CSTATUS = {
     pending: ['Espera decisión', '#FDF4E3', '#7D5108'],
-    approved: ['Aprobado', '#E6F5EE', '#12704B'],
-    rejected: ['No aprobado', '#FDEAEA', '#B3261E'],
+    approved: ['Autorizado', '#E6F5EE', '#12704B'],
+    rejected: ['No autorizado', '#FDEAEA', '#B3261E'],
     removed: ['Quitado', '#EEF1F6', '#5A6378']
   };
   function CStatus({
@@ -5349,36 +5121,42 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
   }) {
     return c.quotes.length ? c.quotes.map(f => /*#__PURE__*/React.createElement(FileChip, {
       key: f.id,
-      file: f
-    })) : /*#__PURE__*/React.createElement("div", {
+      file: f,
+      note: DOC_READY[f.doc_type] || null
+    })) : c.no_quote ? null : /*#__PURE__*/React.createElement("div", {
       className: "sfr-mut"
     }, "Sin cotizaci\xF3n");
   }
+  // Tarjeta de concepto: encabezado gris con lo pedido y su estado; abajo, lo que toca hacer con él.
   function ConceptCard({
     c,
     children
   }) {
     return /*#__PURE__*/React.createElement("div", {
       id: 'sfr-c-' + c.id,
-      className: "sfr-card",
-      style: {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6
-      }
+      className: "sfr-cc"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-cc-h"
     }, /*#__PURE__*/React.createElement("div", {
       className: "sfr-row"
     }, /*#__PURE__*/React.createElement("span", {
       className: "t"
     }, c.description), /*#__PURE__*/React.createElement("span", {
       className: "m"
-    }, money(c.total))), /*#__PURE__*/React.createElement("div", {
+    }, money(c.total))), c.provider && /*#__PURE__*/React.createElement("div", {
       className: "sfr-mut2"
     }, c.provider), /*#__PURE__*/React.createElement("div", {
       className: "sfr-mut"
-    }, line(c)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(CStatus, {
+    }, line(c)), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-cc-tags"
+    }, /*#__PURE__*/React.createElement(CStatus, {
       c: c
-    })), c.decision_note && c.status !== 'pending' && /*#__PURE__*/React.createElement("div", {
+    }), c.no_quote && !c.quotes.length && /*#__PURE__*/React.createElement(Tag, {
+      tone: "warn",
+      icon: "info"
+    }, "Sin cotizaci\xF3n"))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-cc-b"
+    }, c.decision_note && c.status !== 'pending' && /*#__PURE__*/React.createElement("div", {
       className: "sfr-quote"
     }, "\xAB", c.decision_note, "\xBB"), c.removed_reason && c.status === 'removed' && /*#__PURE__*/React.createElement("div", {
       className: "sfr-mut"
@@ -5390,35 +5168,25 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       style: {
         padding: '10px 12px'
       }
-    }, /*#__PURE__*/React.createElement("b", null, x.author && x.author.name, ":"), " ", x.body)), children);
+    }, /*#__PURE__*/React.createElement("b", null, x.author && x.author.name, ":"), " ", x.body)), children));
   }
   function Timeline({
     r
   }) {
     const s = r.state;
     const approvedBy = (r.concepts.find(c => c.decided_by && c.status === 'approved') || {}).decided_by;
-    const steps = [['Enviada', r.submitted_at && shortDate(r.submitted_at), true], s === 'info' ? [(r.last_question && r.last_question.author ? r.last_question.author.name : 'El autorizador') + ' te preguntó algo', 'Ahora', 'now'] : s === 'review' ? ['El autorizador la revisa', 'Ahora', 'now'] : s === 'rejected' ? ['No se aprobó', r.decided_at && shortDate(r.decided_at), true] : ['Aprobada' + (approvedBy ? ' por ' + approvedBy.name : ''), r.decided_at && shortDate(r.decided_at), true], ['Sube tus comprobantes', s === 'approved' || s === 'to_prove' ? 'Ahora' : '', s === 'approved' || s === 'to_prove' ? 'now' : ['receipt_review', 'closed'].includes(s)], ['Finanzas los revisa', s === 'receipt_review' ? 'Ahora' : '', s === 'receipt_review' ? 'now' : s === 'closed'], ['Cerrada', '', s === 'closed']];
+    const boss = (r.authorizers || [])[0];
+    const steps = [['Enviada', r.submitted_at && shortDate(r.submitted_at), true], s === 'info' ? [(r.last_question && r.last_question.author ? r.last_question.author.name : 'El autorizador') + (r.last_question && r.last_question.correction ? ' te pide corregirla' : ' te preguntó algo'), 'Ahora', 'now'] : s === 'review' ? [(boss ? first(boss.name) : 'El autorizador') + ' la revisa', 'Ahora', 'now'] : s === 'rejected' ? ['No se aprobó', r.decided_at && shortDate(r.decided_at), true] : ['Autorizada' + (approvedBy ? ' por ' + approvedBy.name : ''), r.decided_at && shortDate(r.decided_at), true], ['Sube tus comprobantes', s === 'approved' || s === 'to_prove' ? 'Ahora' : '', s === 'approved' || s === 'to_prove' ? 'now' : ['receipt_review', 'closed'].includes(s)], ['Finanzas los revisa', s === 'receipt_review' ? 'Ahora' : '', s === 'receipt_review' ? 'now' : s === 'closed'], ['Cerrada', '', s === 'closed']];
     if (s === 'rejected') steps.splice(2);
-    return /*#__PURE__*/React.createElement("section", {
+    return /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "En qu\xE9 va"), /*#__PURE__*/React.createElement("div", {
       className: "sfr-card"
-    }, steps.map(([t, w, st], i) => /*#__PURE__*/React.createElement("div", {
-      key: i,
-      className: 'sfr-step' + (st === 'now' ? ' now' : st ? ' done' : ''),
-      style: {
-        marginBottom: i < steps.length - 1 ? 10 : 0
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "n"
-    }, st && st !== 'now' ? /*#__PURE__*/React.createElement(Ico, {
-      name: "check",
-      size: 15
-    }) : i + 1), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontWeight: 800
-      }
-    }, t, w && /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut"
-    }, " \xB7 ", w)))));
+    }, /*#__PURE__*/React.createElement(Steps, {
+      items: steps.map(([t, w, st]) => ({
+        t,
+        w,
+        st
+      }))
+    })));
   }
   function ChatPreview({
     r,
@@ -5426,28 +5194,30 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
   }) {
     const last = r.messages[r.messages.length - 1];
     return /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "Conversaci\xF3n"), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-card"
+      className: "sfr-card",
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10
+      }
     }, last ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Person, {
       p: last.author,
       sub: shortDate(last.created_at) + ', ' + timeText(last.created_at)
     }), /*#__PURE__*/React.createElement("p", {
       style: {
-        marginTop: 8,
         fontSize: 16,
         fontWeight: 600
       }
     }, last.body)) : /*#__PURE__*/React.createElement("p", {
       className: "sfr-mut2"
-    }, "A\xFAn no hay mensajes."), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
+    }, "A\xFAn no hay mensajes."), /*#__PURE__*/React.createElement(Btn, {
+      kind: "sec",
+      icon: "message",
       onClick: () => nav.go({
         name: 'chat',
         id: r.id
       })
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "message",
-      size: 16
-    }), "Abrir conversaci\xF3n")));
+    }, "Abrir conversaci\xF3n")));
   }
   function ChangeBanner({
     c,
@@ -5513,363 +5283,6 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       }
     }, "Espera la decisi\xF3n de quien autoriza cambios."));
   }
-  function Own({
-    nav,
-    r,
-    d,
-    act,
-    setSheet,
-    mode
-  }) {
-    const own = r.mine;
-    const reqs = r.messages.filter(x => x.kind === 'requirement' && !x.resolved_at);
-    const appr = r.concepts.filter(c => c.status === 'approved');
-    const extra = r.concepts.filter(c => c.added_after_approval && c.status !== 'approved' && c.status !== 'removed');
-    const [busy, setBusy] = useState(false);
-    const dup = async () => {
-      setBusy(true);
-      try {
-        const x = await R().command('DUPLICATE', {
-          id: r.id,
-          action_id: R().uuid()
-        });
-        nav.toast('Se creó una copia. Al enviarla recibe su propio folio.');
-        nav.replace({
-          name: 'wizard',
-          id: x.id,
-          step: 1
-        });
-      } catch (e) {
-        nav.toast(R().message(e));
-      } finally {
-        setBusy(false);
-      }
-    };
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Detalle",
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Badge, {
-      state: r.state
-    }), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 22,
-        fontWeight: 900,
-        marginTop: 8
-      }
-    }, r.name), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-row"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut"
-    }, r.folio || 'Aún sin folio', r.is_test && ' · prueba'), /*#__PURE__*/React.createElement("span", {
-      className: "m"
-    }, money(r.total))), r.counts.approved > 0 && r.approved_total !== r.total && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut",
-      style: {
-        textAlign: 'right'
-      }
-    }, "Aprobado: ", money(r.approved_total))), r.status === 'submitted' && /*#__PURE__*/React.createElement(Timeline, {
-      r: r
-    }), own && r.info_open && r.last_question && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-note warn"
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, r.last_question.author && r.last_question.author.name), " te pregunt\xF3"), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-quote"
-    }, "\xAB", r.last_question.body, "\xBB"), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-btns",
-      style: {
-        flexDirection: 'column'
-      }
-    }, r.can.edit && /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
-      icon: "pencil",
-      onClick: () => nav.go({
-        name: 'correct',
-        id: r.id
-      })
-    }, "Corregir requisici\xF3n"), /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
-      icon: "message",
-      onClick: () => nav.go({
-        name: 'chat',
-        id: r.id
-      })
-    }, "Responder en la conversaci\xF3n"))), own && reqs.map(x => /*#__PURE__*/React.createElement("div", {
-      key: x.id,
-      className: "sfr-note warn"
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, x.author && x.author.name), " te pide algo"), x.concept && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut2"
-    }, "Sobre \xAB", x.concept, "\xBB"), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-quote"
-    }, "\xAB", x.body, "\xBB"), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-btns",
-      style: {
-        flexDirection: 'column'
-      }
-    }, /*#__PURE__*/React.createElement(Btn, {
-      kind: "ok",
-      icon: "check",
-      onClick: () => act('RESOLVE_REQUIREMENT', {
-        message_id: x.id
-      }, 'Listo: lo marcaste como atendido.')
-    }, "Ya lo atend\xED"), /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
-      icon: "message",
-      onClick: () => nav.go({
-        name: 'chat',
-        id: r.id
-      })
-    }, "Responder en la conversaci\xF3n")))), r.status === 'deleted' && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-note err"
-    }, "Esta requisici\xF3n est\xE1 borrada.", r.can.undelete && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => act('UNDELETE', {
-        id: r.id
-      }, 'Recuperaste la requisición.')
-    }, "Recuperar requisici\xF3n"))), appr.length > 0 && own ? /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-row"
-    }, /*#__PURE__*/React.createElement("h2", null, "Comprobantes"), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut"
-    }, r.counts.proved, " de ", appr.length, " listos")), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-list"
-    }, appr.map(c => /*#__PURE__*/React.createElement(ConceptCard, {
-      key: c.id,
-      c: c
-    }, c.receipts.map(x => /*#__PURE__*/React.createElement(Receipt, {
-      key: x.id,
-      x: x,
-      c: c,
-      r: r,
-      nav: nav,
-      act: act,
-      setSheet: setSheet
-    })), c.proof !== 'accepted' && c.proof !== 'in_review' && r.can.prove && /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
-      icon: "upload",
-      onClick: () => nav.go({
-        name: 'receipt',
-        id: r.id,
-        concept_id: c.id
-      })
-    }, c.receipts.length ? 'Subir otro comprobante' : 'Subir comprobante'), c.change && c.change.status === 'pending' ? /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut2"
-    }, "Pediste ", c.change.kind === 'change' ? 'cambiarlo' : 'quitarlo', ": espera la decisi\xF3n.") : r.can.request_change && c.proof !== 'accepted' && /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => nav.go({
-        name: 'change',
-        id: r.id,
-        concept_id: c.id
-      })
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "pencil",
-      size: 16
-    }), "Pedir un cambio"), /*#__PURE__*/React.createElement(ChangeBanner, {
-      c: c,
-      r: r,
-      act: act,
-      setSheet: setSheet,
-      nav: nav
-    }))), extra.map(c => /*#__PURE__*/React.createElement(ConceptCard, {
-      key: c.id,
-      c: c
-    }, c.receipts.map(x => /*#__PURE__*/React.createElement(Receipt, {
-      key: x.id,
-      x: x,
-      c: c,
-      r: r,
-      nav: nav,
-      act: act,
-      setSheet: setSheet,
-      locked: true
-    }))))), r.can.prove && /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => nav.go({
-        name: 'expense',
-        id: r.id
-      })
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "plus",
-      size: 16
-    }), "Agregar un gasto que no estaba")) : /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "Conceptos"), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-list"
-    }, r.concepts.filter(c => c.status !== 'removed' || !own).map(c => /*#__PURE__*/React.createElement(ConceptCard, {
-      key: c.id,
-      c: c
-    }, /*#__PURE__*/React.createElement(QuoteButtons, {
-      c: c
-    }), /*#__PURE__*/React.createElement(ChangeBanner, {
-      c: c,
-      r: r,
-      act: act,
-      setSheet: setSheet,
-      nav: nav
-    }))))), !own && /*#__PURE__*/React.createElement(Summary, {
-      r: r
-    }), r.status !== 'draft' && r.can.message && /*#__PURE__*/React.createElement(ChatPreview, {
-      r: r,
-      nav: nav
-    }), /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'flex-start'
-      }
-    }, /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => nav.go({
-        name: 'history',
-        id: r.id
-      })
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "clock",
-      size: 16
-    }), "Historial de cambios"), r.can.duplicate && /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      disabled: busy,
-      onClick: dup
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "copy",
-      size: 16
-    }), "Duplicar requisici\xF3n"), r.can.delete && r.status === 'submitted' && /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      style: {
-        color: '#B3261E'
-      },
-      onClick: () => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
-        title: "\xBFBorrar esta requisici\xF3n?",
-        ask: "\xBFPor qu\xE9 la borras?",
-        examples: ['Ya no se necesita', 'La hice por error', 'Voy a hacer otra'],
-        info: "Puedes recuperarla despu\xE9s. Queda en el historial.",
-        cta: "S\xED, borrar",
-        danger: true,
-        onClose: () => setSheet(null),
-        onSend: async t => {
-          await act('DELETE', {
-            id: r.id,
-            version: r.version,
-            reason: t
-          }, 'Borraste la requisición.');
-        }
-      }))
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "trash",
-      size: 16
-    }), "Borrar requisici\xF3n"))));
-  }
-  const RECEIPT = {
-    in_review: ['En revisión con Finanzas', '#FDF4E3', '#7D5108'],
-    returned: ['Devuelto', '#FDEAEA', '#B3261E'],
-    accepted: ['Aceptado', '#E6F5EE', '#12704B']
-  };
-  function Receipt({
-    x,
-    c,
-    r,
-    nav,
-    act,
-    setSheet,
-    review,
-    locked
-  }) {
-    const s = locked && x.status === 'in_review' ? c.status === 'pending' ? ['Espera que se autorice', '#FDF4E3', '#7D5108'] : ['No se autorizó', '#EEF1F6', '#5A6378'] : RECEIPT[x.status] || RECEIPT.in_review;
-    return /*#__PURE__*/React.createElement("div", {
-      style: {
-        borderTop: '1px solid #E6EAF1',
-        paddingTop: 8,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6
-      }
-    }, x.files.map(f => /*#__PURE__*/React.createElement(FileChip, {
-      key: f.id,
-      file: f
-    })), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, x.folio ? 'Folio ' + x.folio : 'Sin folio', " \xB7 ", money(x.total), " \xB7 ", shortDate(x.paid_on), " \xB7 ", (PAY.find(p => p.id === x.payment) || {}).label, x.refund ? ' · reembolso' : ''), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
-      className: "sfr-badge",
-      style: {
-        background: s[1],
-        color: s[2]
-      }
-    }, s[0])), x.status === 'returned' && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-note err",
-      style: {
-        padding: '10px 12px'
-      }
-    }, "Finanzas lo devolvi\xF3: \xAB", [...(x.return_reasons || []), x.return_note].filter(Boolean).join('. '), "\xBB"), r.mine && r.can.prove && !locked && x.status !== 'accepted' && /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: 'flex',
-        gap: 16
-      }
-    }, /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => nav.go({
-        name: 'receipt',
-        id: r.id,
-        concept_id: c.id,
-        receipt_id: x.id
-      })
-    }, "Corregir"), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => setSheet(/*#__PURE__*/React.createElement(Sheet, {
-        title: "\xBFQuitar este comprobante?",
-        onClose: () => setSheet(null)
-      }, x.files.map(f => /*#__PURE__*/React.createElement("div", {
-        key: f.id,
-        className: "sfr-file"
-      }, /*#__PURE__*/React.createElement(Ico, {
-        name: "doc",
-        size: 18
-      }), /*#__PURE__*/React.createElement("span", null, f.name))), /*#__PURE__*/React.createElement("p", {
-        className: "sfr-mut2"
-      }, "Dejar\xE1 de contar como comprobante de \xAB", c.description, "\xBB. Queda en el historial y Finanzas ver\xE1 que lo quitaste."), /*#__PURE__*/React.createElement("div", {
-        className: "sfr-btns"
-      }, /*#__PURE__*/React.createElement(Btn, {
-        kind: "sec",
-        onClick: () => setSheet(null)
-      }, "Cancelar"), /*#__PURE__*/React.createElement(Btn, {
-        kind: "dan",
-        onClick: async () => {
-          try {
-            await act('REMOVE_RECEIPT', {
-              receipt_id: x.id
-            }, 'Quitaste el comprobante.');
-            setSheet(null);
-          } catch (e) {
-            nav.toast(R().message(e));
-          }
-        }
-      }, "S\xED, quitar"))))
-    }, "Quitar")), review && r.can.review_receipts && x.status === 'in_review' && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-btns"
-    }, /*#__PURE__*/React.createElement(Btn, {
-      kind: "ok",
-      icon: "check",
-      onClick: () => act('REVIEW_RECEIPT', {
-        receipt_id: x.id,
-        receipt_version: x.version,
-        decision: 'accept'
-      }, 'Comprobante aceptado.').catch(e => nav.toast(R().message(e)))
-    }, "Aceptar"), /*#__PURE__*/React.createElement(Btn, {
-      kind: "dan",
-      onClick: () => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
-        title: "Devolver comprobante",
-        ask: "\xBFQu\xE9 debe corregir?",
-        examples: ['La foto no se lee', 'Falta el PDF de la factura', 'Falta el archivo XML de la factura', 'El total no coincide', 'La factura no está a nombre del sindicato'],
-        who: r.requester && r.requester.name,
-        cta: "Devolver",
-        danger: true,
-        onClose: () => setSheet(null),
-        onSend: t => act('REVIEW_RECEIPT', {
-          receipt_id: x.id,
-          receipt_version: x.version,
-          decision: 'return',
-          note: t
-        }, 'Se le avisó para que lo corrija.')
-      }))
-    }, "Devolver")));
-  }
-
   // ── hojas compartidas ──
   function ApproveSheet({
     nav,
@@ -5940,7 +5353,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }), /*#__PURE__*/React.createElement("div", {
       className: "sfr-btns"
     }, /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
+      kind: "gray",
       onClick: onClose
     }, "Cancelar"), /*#__PURE__*/React.createElement(Btn, {
       icon: "sign",
@@ -6020,7 +5433,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }), /*#__PURE__*/React.createElement("div", {
       className: "sfr-btns"
     }, /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
+      kind: "gray",
       onClick: onClose
     }, "Cancelar"), /*#__PURE__*/React.createElement(Btn, {
       kind: danger ? 'dan' : 'pri',
@@ -6029,7 +5442,3340 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }, cta)));
   }
 
-  // ── Autorizar (09–20 · 24) ──
+  // ── Conversación (17 · 31 · sin mensajes · no se envió · adjuntar) ──
+  function Chat({
+    nav,
+    route
+  }) {
+    const d = useDetail(route.id);
+    const r = d.data;
+    const [t, setT] = useState(''),
+      [failed, setFailed] = useState([]),
+      [busy, setBusy] = useState(false),
+      [attach, setAttach] = useState(false),
+      [files, setFiles] = useState([]);
+    const end = useRef(null);
+    useEffect(() => {
+      end.current && end.current.scrollIntoView({
+        block: 'end'
+      });
+    }, [r && r.messages.length, failed.length]);
+    useEffect(() => {
+      const i = setInterval(() => {
+        if (!document.hidden) d.reload();
+      }, 20000);
+      return () => clearInterval(i);
+    }, [route.id]);
+    if (!r) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Conversaci\xF3n",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, d.error ? /*#__PURE__*/React.createElement(ErrorNote, {
+      error: d.error
+    }) : /*#__PURE__*/React.createElement(Loading, null)));
+    const send = async (text, client = R().uuid(), fids = files.map(x => x.id)) => {
+      if (!text.trim()) return;
+      setBusy(true);
+      setFailed(x => x.filter(y => y.client !== client));
+      try {
+        const x = await R().command('SEND_MESSAGE', {
+          requisition_id: r.id,
+          text: text.trim(),
+          client_id: client,
+          file_ids: fids
+        });
+        d.set(x);
+        setT('');
+        setFiles([]);
+      } catch (e) {
+        setFailed(x => [...x, {
+          client,
+          text,
+          fids
+        }]);
+        setT('');
+      } finally {
+        setBusy(false);
+      }
+    };
+    const others = r.readers.filter(p => !r.mine || !r.requester || p.id !== r.requester.id).map(p => p.name);
+    const quick = r.mine ? ['Ya lo corregí', 'Lo subo hoy', '¿Qué me falta?', 'Gracias'] : ['¿Me mandas otra cotización?', 'Ya la aprobé', 'Gracias'];
+    const label = {
+      question: 'Pregunta',
+      comment: 'Comentario',
+      observation: 'Observación',
+      requirement: 'Requerimiento'
+    };
+    let lastDay = null;
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Conversaci\xF3n",
+      sub: (r.folio || '') + ' · ' + r.name,
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("div", {
+      style: {
+        background: '#fff',
+        padding: '0 16px 10px',
+        borderBottom: '1px solid #E6EAF1'
+      },
+      className: "sfr-mut"
+    }, "Te leen: ", r.mine ? others.length ? others.join(' y ') + ' y Finanzas' : 'Finanzas' : [r.requester && r.requester.name, 'Finanzas'].filter(Boolean).join(' y ')), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main",
+      style: {
+        gap: 10
+      }
+    }, r.submitted_at && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sys"
+    }, r.requester && r.requester.name, " envi\xF3 la requisici\xF3n \xB7 ", shortDate(r.submitted_at), ", ", timeText(r.submitted_at)), !r.messages.length && !failed.length && /*#__PURE__*/React.createElement(Empty, {
+      icon: "message",
+      title: "A\xFAn no hay mensajes",
+      text: "Escribe aqu\xED si tienes una duda sobre esta requisici\xF3n. Todos los que la revisan leen lo mismo."
+    }), r.messages.map(m => {
+      const day = dayKey(m.created_at);
+      const head = day !== lastDay;
+      lastDay = day;
+      return /*#__PURE__*/React.createElement(React.Fragment, {
+        key: m.id
+      }, head && /*#__PURE__*/React.createElement("div", {
+        className: "sfr-sys"
+      }, daysAgo(m.created_at) === 0 ? 'Hoy' : daysAgo(m.created_at) === 1 ? 'Ayer' : shortDate(m.created_at)), /*#__PURE__*/React.createElement("div", {
+        className: 'sfr-msg' + (m.mine ? ' me' : '')
+      }, !m.mine && /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontWeight: 800,
+          fontSize: 14
+        }
+      }, m.author && m.author.name), label[m.kind] && /*#__PURE__*/React.createElement("div", {
+        className: "k"
+      }, label[m.kind], m.concept ? ' · ' + m.concept : ''), /*#__PURE__*/React.createElement("div", null, m.body), m.files.map(f => /*#__PURE__*/React.createElement(FileChip, {
+        key: f.id,
+        file: f
+      })), /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 13,
+          opacity: .75,
+          textAlign: 'right'
+        }
+      }, timeText(m.created_at), m.mine && m.read ? ' · Leído' : '')));
+    }), failed.map(x => /*#__PURE__*/React.createElement("div", {
+      key: x.client,
+      className: "sfr-msg me",
+      style: {
+        opacity: .75
+      }
+    }, /*#__PURE__*/React.createElement("div", null, x.text), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 13,
+        fontWeight: 800
+      }
+    }, "No se envi\xF3 \xB7 ", /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      style: {
+        color: '#fff',
+        padding: 0,
+        minHeight: 0
+      },
+      onClick: () => send(x.text, x.client, x.fids)
+    }, "Reintentar")))), /*#__PURE__*/React.createElement("div", {
+      ref: end
+    })), r.can.message && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-opts",
+      style: {
+        flexWrap: 'nowrap',
+        overflowX: 'auto'
+      }
+    }, quick.map(q => /*#__PURE__*/React.createElement("button", {
+      key: q,
+      className: "sfr-opt",
+      style: {
+        flex: '0 0 auto'
+      },
+      onClick: () => send(q)
+    }, q))), files.map(f => /*#__PURE__*/React.createElement(FileChip, {
+      key: f.id,
+      file: f,
+      onRemove: () => setFiles(x => x.filter(y => y.id !== f.id))
+    })), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        gap: 8
+      }
+    }, /*#__PURE__*/React.createElement("button", {
+      className: "sfr-icon",
+      "aria-label": "Adjuntar",
+      onClick: () => setAttach(true)
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "link",
+      size: 20
+    })), /*#__PURE__*/React.createElement("input", {
+      className: "sfr-input",
+      placeholder: "Mensaje",
+      "aria-label": "Mensaje",
+      maxLength: 2000,
+      value: t,
+      onChange: e => setT(e.target.value),
+      onKeyDown: e => {
+        if (e.key === 'Enter' && !busy) send(t);
+      }
+    }), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-icon",
+      style: {
+        background: '#910022',
+        color: '#fff'
+      },
+      "aria-label": "Enviar",
+      disabled: busy || !t.trim(),
+      onClick: () => send(t)
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "arrowR",
+      size: 20
+    })))), attach && /*#__PURE__*/React.createElement(Sheet, {
+      title: "Adjuntar",
+      onClose: () => setAttach(false)
+    }, r.mine && r.can.prove ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 800,
+        fontSize: 17
+      }
+    }, "\xBFEs una factura o un ticket?"), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2"
+    }, "S\xFAbelo en su concepto para que cuente como comprobante. Aqu\xED solo se ve en la conversaci\xF3n."), /*#__PURE__*/React.createElement(Btn, {
+      onClick: () => {
+        setAttach(false);
+        nav.replace({
+          name: 'detail',
+          id: r.id
+        });
+      }
+    }, "Ir a mis comprobantes")) : null, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 800
+      }
+    }, r.mine && r.can.prove ? 'Solo para la conversación' : 'Archivo para la conversación'), /*#__PURE__*/React.createElement(Uploader, {
+      requisitionId: r.id,
+      kind: "attachment",
+      files: [],
+      setFiles: fn => {
+        setFiles(x => fn(x));
+        setAttach(false);
+      },
+      label: " ",
+      multiple: true
+    }), /*#__PURE__*/React.createElement(Btn, {
+      kind: "gray",
+      onClick: () => setAttach(false)
+    }, "Cancelar")));
+  }
+  // ── Historial de cambios ──
+  const EVENT = {
+    DRAFT_CREATED: 'Creó el borrador',
+    SUBMITTED: 'Envió la requisición',
+    CORRECTED: 'Corrigió la requisición',
+    CONCEPT_ADDED: 'Agregó un concepto',
+    CONCEPT_CORRECTED: 'Corrigió un concepto',
+    CONCEPT_REMOVED: 'Quitó un concepto',
+    CONCEPT_APPROVED: 'Autorizó',
+    CONCEPT_REJECTED: 'No autorizó',
+    OVER_PLANNED_APPROVED: 'Autorizó aunque pasa de lo programado',
+    CONCEPT_COMMENTED: 'Comentó',
+    INFO_REQUESTED: 'Pidió información',
+    MESSAGE_SENT: 'Escribió en la conversación',
+    REQUIREMENT_RESOLVED: 'Marcó un aviso como atendido',
+    OBSERVATION_SENT: 'Envió una observación',
+    REQUIREMENT_SENT: 'Envió un requerimiento',
+    CLASSIFIED: 'Clasificó',
+    RECLASSIFIED: 'Cambió la clasificación',
+    FOLLOWUP_FINISHED: 'Terminó el seguimiento',
+    REMINDER_SENT: 'Envió un recordatorio',
+    RECEIPT_UPLOADED: 'Subió un comprobante',
+    RECEIPT_CORRECTED: 'Corrigió un comprobante',
+    RECEIPT_REMOVED: 'Quitó un comprobante',
+    RECEIPT_ACCEPTED: 'Aceptó el comprobante',
+    RECEIPT_RETURNED: 'Devolvió el comprobante',
+    EXPENSE_ADDED: 'Agregó un gasto que no estaba',
+    CHANGE_REQUESTED: 'Pidió cambiar algo autorizado',
+    REMOVAL_REQUESTED: 'Pidió quitar algo autorizado',
+    CHANGE_APPROVED: 'Aprobó el cambio',
+    REMOVAL_APPROVED: 'Aprobó quitarlo',
+    CHANGE_REJECTED: 'No aprobó el cambio',
+    REMOVAL_REJECTED: 'No aprobó quitarlo',
+    DELETED: 'Borró la requisición',
+    RESTORED: 'Recuperó la requisición',
+    DUPLICATED: 'Creó esta copia',
+    MIGRATED: 'Se trajo de Glide',
+    PLANNED_CHANGED: 'Cambió lo programado',
+    FINANCE_REVIEWED: 'La marcó como revisada',
+    FINANCE_REVIEW_CLEARED: 'La corrigió: vuelve a «Por revisar» de Finanzas',
+    CORRECTION_REQUESTED: 'Pidió corregirla',
+    DEADLINE_SET: 'Puso la fecha límite para comprobar',
+    DEADLINE_CHANGED: 'Cambió la fecha límite para comprobar',
+    REFUND_REGISTERED: 'Registró el reembolso',
+    RETURN_REGISTERED: 'Registró una devolución',
+    RETURN_WAIVED: 'Marcó una devolución «No aplica»',
+    FOLLOWUP_REOPENED: 'Volvió a abrir el seguimiento'
+  };
+  // Corregir y borrar dicen si era el reembolso, una devolución o un «No aplica».
+  const evLabel = e => {
+    const k = e.before && e.before.kind || e.after && e.after.kind;
+    if (e.action === 'SETTLEMENT_UPDATED') return k === 'refund' ? 'Corrigió el reembolso' : 'Corrigió una devolución';
+    if (e.action === 'SETTLEMENT_REMOVED') return e.before && e.before.waived ? 'Quitó «No aplica» de una devolución' : k === 'refund' ? 'Borró el reembolso' : 'Borró una devolución';
+    return EVENT[e.action] || e.action;
+  };
+  const settleLine = x => x.waived ? money(x.amount) : money(x.amount) + ' · ' + (SETTLE_METHOD[x.method] || '') + ' · ' + fullDate(x.paid_on) + ' · ' + x.recipient;
+  const SETTLE_METHOD = {
+    transferencia: 'Transferencia',
+    efectivo: 'Efectivo',
+    cheque: 'Cheque'
+  };
+  function History({
+    nav,
+    route
+  }) {
+    const h = useLoad(() => R().command('HISTORY', {
+      id: route.id
+    }), [route.id]);
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Historial de cambios",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement(ErrorNote, {
+      error: h.error,
+      retry: h.reload
+    }), !h.data ? /*#__PURE__*/React.createElement(Loading, null) : /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card",
+      style: {
+        padding: '4px 16px'
+      }
+    }, h.data.map(e => /*#__PURE__*/React.createElement("div", {
+      key: e.id,
+      style: {
+        padding: '12px 0',
+        borderBottom: '1px solid #E6EAF1'
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 800
+      }
+    }, e.actor && e.actor.name || 'Sistema', " \xB7 ", evLabel(e), e.concept ? ' «' + e.concept + '»' : '', e.after && e.after.self ? ' (se autoaprobó)' : ''), e.note && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, "\xAB", e.note, "\xBB"), e.action === 'DUPLICATED' && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, "Copia de ", e.before && e.before.from || 'una requisición'), e.action === 'PLANNED_CHANGED' && e.after && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, e.before && e.before.planned_total != null ? 'De ' + money(e.before.planned_total) + ' a ' + money(e.after.planned_total) : 'Ahora: ' + money(e.after.planned_total)), e.action === 'OVER_PLANNED_APPROVED' && e.after && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, "Lo programado: ", money(e.before && e.before.planned_total), " \xB7 Pasa por ", money(e.after.over)), (e.action === 'REFUND_REGISTERED' || e.action === 'RETURN_REGISTERED' || e.action === 'SETTLEMENT_UPDATED' || e.action === 'RETURN_WAIVED') && e.after && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, settleLine(e.action === 'RETURN_WAIVED' ? {
+      ...e.after,
+      waived: true
+    } : e.after)), e.action === 'SETTLEMENT_REMOVED' && e.before && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, settleLine(e.before)), (e.action === 'DEADLINE_SET' || e.action === 'DEADLINE_CHANGED') && e.after && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, e.before && e.before.due_on ? 'Del ' + fullDate(e.before.due_on) + ' al ' + fullDate(e.after.due_on) : 'Hasta el ' + fullDate(e.after.due_on)), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, fullDate(e.created_at), ", ", timeText(e.created_at)))))));
+  }
+  Object.assign(SFR, {
+    SETTLE_METHOD,
+    RefundHomeCard,
+    FinalValue,
+    FinalLine,
+    R,
+    Ico,
+    TZ,
+    STATE,
+    TONE,
+    VAT,
+    PAY,
+    money,
+    first,
+    num,
+    round2,
+    qtyText,
+    pctText,
+    vatText,
+    vatMode,
+    vatOf,
+    DOCS,
+    DOC_READY,
+    fileKind,
+    line,
+    dayKey,
+    dateText,
+    fullDate,
+    shortDate,
+    timeText,
+    daysAgo,
+    waitText,
+    whenText,
+    today,
+    dueOf,
+    DueTag,
+    CSS,
+    Badge,
+    Head,
+    Btn,
+    Field,
+    Select,
+    MoneyInput,
+    VatPicker,
+    Steps,
+    Confetti,
+    Options,
+    Person,
+    Sheet,
+    Loading,
+    Empty,
+    ErrorNote,
+    Missing,
+    Suggest,
+    SignatureChoice,
+    useSig,
+    useLoad,
+    Viewer,
+    FileChip,
+    useUpload,
+    UpButtons,
+    Uploading,
+    UpError,
+    Uploader,
+    Tag,
+    plural,
+    host,
+    readHash,
+    rootEl,
+    ensureRoot,
+    Host,
+    openModule,
+    SutifinanzasHome,
+    useDetail,
+    Detail,
+    Summary,
+    CSTATUS,
+    CStatus,
+    QuoteButtons,
+    ConceptCard,
+    Timeline,
+    ChatPreview,
+    ChangeBanner,
+    ApproveSheet,
+    ReasonSheet,
+    Chat,
+    EVENT,
+    History
+  });
+  Object.assign(SFR.screens, {
+    detail: Detail,
+    chat: Chat,
+    history: History
+  });
+  window.SutifinanzasHome = SutifinanzasHome;
+})();
+})();
+/* @@file sutifinanzas-req-pide.jsx */
+(function(){
+function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
+// H-SUTIFINANZAS-REQUISICIONES-001 · Requisiciones: pantallas de quien pide (mis requisiciones, pasos 1–3, comprobantes, cambios).
+// Rediseño · etapa 2: monto programado, IVA con otro porcentaje, tipo de documento, «Aún no tengo cotización», buscador y candado de lo aceptado.
+// Etapa 4: la fecha límite que pone Finanzas para comprobar y las correcciones que pide Finanzas.
+(function () {
+  const {
+    useState,
+    useEffect,
+    useRef,
+    useCallback,
+    useMemo
+  } = React;
+  const SFR = window.SutifinanzasReq;
+  const {
+    Btn,
+    ChangeBanner,
+    ChatPreview,
+    ConceptCard,
+    Confetti,
+    DOCS,
+    DOC_READY,
+    Empty,
+    ErrorNote,
+    Field,
+    FileChip,
+    FinalLine,
+    FinalValue,
+    Head,
+    Ico,
+    Loading,
+    Missing,
+    MoneyInput,
+    Options,
+    PAY,
+    Person,
+    QuoteButtons,
+    R,
+    ReasonSheet,
+    STATE,
+    Select,
+    Sheet,
+    SignatureChoice,
+    Steps,
+    Summary,
+    Tag,
+    Timeline,
+    UpButtons,
+    UpError,
+    Uploader,
+    Uploading,
+    VatPicker,
+    DueTag,
+    dateText,
+    dueOf,
+    fileKind,
+    first,
+    fullDate,
+    line,
+    money,
+    num,
+    pctText,
+    plural,
+    round2,
+    shortDate,
+    today,
+    useDetail,
+    useLoad,
+    useSig,
+    useUpload,
+    vatMode,
+    vatOf
+  } = SFR;
+  const APPROVED = ['approved', 'to_prove', 'receipt_review', 'closed'];
+  const cap = t => {
+    const x = String(t || '').replace(/\.$/, '');
+    return x.charAt(0).toUpperCase() + x.slice(1);
+  };
+  const leftOf = r => Math.max(0, round2(Number(r.approved_total || 0) - Number(r.proved_total || 0)));
+  const plain = v => String(v == null ? '' : v).replace(/[$,\s]/g, '');
+  const MONEY_RE = /^\d{1,9}(\.\d{1,2})?$/;
+
+  // ───────────── Mis requisiciones (02 · lista vacía · buscador) ─────────────
+  // Secciones por lo que toca hacer; cada tarjeta lleva la franja de su estado y lo que sigue.
+  const TODO_ICON = {
+    question: 'message',
+    requirement: 'bell',
+    receipt: 'receipt',
+    draft: 'pencil'
+  };
+  const SECTIONS = [['falta', 'Te falta hacer'], ['comprar', 'Lista para comprar'], ['revision', 'En revisión'], ['fin', 'Terminadas']];
+  function sectionOf(r, t) {
+    if (['draft', 'info', 'to_prove'].includes(r.state) || t && (t.type === 'question' || t.type === 'requirement')) return 'falta';
+    if (r.state === 'approved') return 'comprar';
+    if (r.state === 'review' || r.state === 'receipt_review') return 'revision';
+    return 'fin';
+  }
+  function mineSub(r) {
+    const n = r.counts || {},
+      s = r.state;
+    let a = '';
+    if (s === 'draft') a = 'Aún sin enviar.';else if (s === 'review' || s === 'info') a = r.submitted_at ? 'Enviada el ' + dateText(r.submitted_at) + '.' : '';else if (s === 'approved' || s === 'to_prove') {
+      a = leftOf(r) > 0 ? 'Faltan ' + money(leftOf(r)) + ' por comprobar.' : 'Ya subiste tus comprobantes.';
+      if (r.proof_due_on) {
+        const x = dueOf(r.proof_due_on, r.proof_days_left);
+        a += ' ' + (x.late || x.soon ? x.text : 'Fecha límite: ' + shortDate(r.proof_due_on)) + '.';
+      }
+    } else if (s === 'receipt_review') a = 'Subiste comprobantes por ' + money(r.proved_total || 0) + '.';else if (s === 'closed') a = 'Comprobaste ' + money(r.proved_total || 0) + '.';else if (s === 'rejected') a = r.decided_at ? 'No se aprobó el ' + dateText(r.decided_at) + '.' : 'No se aprobó.';else if (s === 'deleted') a = 'La borraste. Puedes recuperarla.';
+    const q = ['draft', 'review', 'info'].includes(s) && n.missing_quote > 0 ? n.missing_quote === 1 ? ' Falta 1 cotización.' : ' Faltan ' + n.missing_quote + ' cotizaciones.' : '';
+    return (a + q + (r.is_test ? ' Es de prueba.' : '')).trim();
+  }
+  function MineCard({
+    r,
+    t,
+    go
+  }) {
+    const st = STATE[r.state] || STATE.review;
+    const turn = sectionOf(r, t) === 'falta';
+    const next = turn && t && (t.type === 'requirement' || t.title === 'Corrige tu comprobante') ? t.title : cap(st.next);
+    return /*#__PURE__*/React.createElement("button", {
+      className: "sfr-rq",
+      onClick: go
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-rq-in"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-rq-st",
+      style: {
+        background: st.bg,
+        color: st.fg
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "l"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: st.icon,
+      size: 15
+    }), st.label), /*#__PURE__*/React.createElement("span", null, r.folio || 'Sin folio')), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-rq-b"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-rq-ic",
+      "aria-hidden": "true"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "receipt",
+      size: 22
+    })), /*#__PURE__*/React.createElement("span", {
+      style: {
+        minWidth: 0
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-rq-t"
+    }, r.name || 'Sin nombre'), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-rq-m"
+    }, money(APPROVED.includes(r.state) ? r.approved_total : r.total)))), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-rq-d"
+    }, mineSub(r), /*#__PURE__*/React.createElement(FinalLine, {
+      v: r.final_value
+    })), /*#__PURE__*/React.createElement("span", {
+      className: 'sfr-rq-f' + (turn ? ' turn' : '')
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, next), turn && /*#__PURE__*/React.createElement(Ico, {
+      name: "chevR",
+      size: 18
+    }))));
+  }
+  function Mine({
+    nav
+  }) {
+    const [q, setQ] = useState(''),
+      [qd, setQd] = useState('');
+    useEffect(() => {
+      const t = setTimeout(() => setQd(q.trim()), 300);
+      return () => clearTimeout(t);
+    }, [q]);
+    const list = useLoad(() => R().command('LIST', qd ? {
+      scope: 'mine',
+      q: qd
+    } : {
+      scope: 'mine'
+    }), [qd]);
+    const can = nav.home && nav.home.member && nav.home.member.can_request;
+    // Lo pendiente de Inicio (preguntas, avisos, comprobantes, borradores) sube la tarjeta a «Te falta hacer».
+    const todo = useMemo(() => {
+      const P = {
+          question: 4,
+          requirement: 3,
+          receipt: 2,
+          draft: 1
+        },
+        m = new Map();
+      (nav.home && nav.home.todo || []).forEach(t => {
+        const o = m.get(t.id);
+        if (!o || (P[t.type] || 0) > (P[o.type] || 0)) m.set(t.id, t);
+      });
+      return m;
+    }, [nav.home]);
+    const open = r => r.status === 'draft' ? nav.go({
+      name: 'wizard',
+      id: r.id
+    }) : nav.go({
+      name: 'detail',
+      id: r.id
+    });
+    const rows = list.data || [];
+    const groups = SECTIONS.map(([id, label]) => ({
+      id,
+      label,
+      items: rows.filter(r => sectionOf(r, todo.get(r.id)) === id)
+    })).filter(g => g.items.length);
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Mis requisiciones",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, (rows.length > 0 || qd || q) && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-search"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "ic",
+      "aria-hidden": "true"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "search",
+      size: 20
+    })), /*#__PURE__*/React.createElement("input", {
+      className: "sfr-input",
+      enterKeyHint: "search",
+      maxLength: 80,
+      placeholder: "Folio o nombre del proyecto",
+      "aria-label": "Buscar por folio o nombre del proyecto",
+      value: q,
+      onChange: e => setQ(e.target.value)
+    }), q && /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "x",
+      "aria-label": "Borrar b\xFAsqueda",
+      onClick: () => setQ('')
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "close",
+      size: 20
+    }))), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: list.error,
+      retry: list.reload
+    }), list.loading && !list.data ? /*#__PURE__*/React.createElement(Loading, null) : rows.length === 0 ? qd ? /*#__PURE__*/React.createElement(Empty, {
+      icon: "search",
+      title: 'No encontramos «' + qd + '»',
+      text: "Busca por el n\xFAmero de folio o por una palabra del nombre del proyecto."
+    }) : /*#__PURE__*/React.createElement(Empty, {
+      icon: "receipt",
+      title: "A\xFAn no tienes requisiciones",
+      text: "Toca \xABNueva requisici\xF3n\xBB para pedir tu primer gasto. Aqu\xED ver\xE1s si ya la aprobaron y qu\xE9 te toca hacer."
+    }) : groups.map(g => /*#__PURE__*/React.createElement("section", {
+      key: g.id
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, g.label), /*#__PURE__*/React.createElement("span", {
+      className: "c"
+    }, g.items.length)), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list"
+    }, g.items.map(r => /*#__PURE__*/React.createElement(MineCard, {
+      key: r.id,
+      r: r,
+      t: todo.get(r.id),
+      go: () => open(r)
+    })))))), can && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement(Btn, {
+      icon: "plus",
+      onClick: () => nav.go({
+        name: 'wizard',
+        step: 1
+      })
+    }, "Nueva requisici\xF3n")));
+  }
+
+  // ───────────── Nueva requisición: pasos 1–3 (03–07 · errores · sin conexión) ─────────────
+  function Wizard({
+    nav,
+    route
+  }) {
+    const [req, setReq] = useState(null),
+      [step, setStep] = useState(route.step || null),
+      [err, setErr] = useState(null),
+      [saved, setSaved] = useState(false);
+    useEffect(() => {
+      if (!route.id) {
+        setStep(1);
+        return;
+      }
+      R().command('GET', {
+        id: route.id
+      }).then(d => {
+        setReq(d);
+        setStep(route.step || d.step || 1);
+      }).catch(setErr);
+    }, [route.id]);
+    const reload = async () => {
+      const d = await R().command('GET', {
+        id: req.id
+      });
+      setReq(d);
+      return d;
+    };
+    if (err && !req && route.id) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Requisici\xF3n",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement(ErrorNote, {
+      error: err
+    })));
+    if (!step || route.id && !req) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Requisici\xF3n",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement(Loading, null)));
+    const common = {
+      nav,
+      req,
+      setReq,
+      reload,
+      setStep,
+      saved,
+      setSaved
+    };
+    return step === 1 ? /*#__PURE__*/React.createElement(Step1, common) : step === 2 ? /*#__PURE__*/React.createElement(Step2, common) : /*#__PURE__*/React.createElement(Step3, common);
+  }
+  function StepHead({
+    n,
+    nav,
+    onLater,
+    saved
+  }) {
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: 'Paso ' + n + ' de 3',
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-steps3"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-bar",
+      "aria-hidden": "true"
+    }, [1, 2, 3].map(i => /*#__PURE__*/React.createElement("i", {
+      key: i,
+      className: i <= n ? 'on' : ''
+    }))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-saved"
+    }, saved ? /*#__PURE__*/React.createElement("span", {
+      className: "ok",
+      role: "status"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 16
+    }), "Borrador guardado") : /*#__PURE__*/React.createElement("span", null), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: onLater
+    }, "Continuar despu\xE9s"))));
+  }
+  function Step1({
+    nav,
+    req,
+    setReq,
+    setStep,
+    saved,
+    setSaved
+  }) {
+    const cats = nav.cats,
+      m = nav.home && nav.home.member;
+    const [f, setF] = useState(() => ({
+      name: req ? req.name : '',
+      planned: req && req.planned_total != null ? String(Number(req.planned_total)) : '',
+      needed_on: req ? req.needed_on || '' : '',
+      budget_item_id: req && req.budget_item ? req.budget_item.id : null,
+      locality: req ? req.locality : null,
+      justification: req ? req.justification : '',
+      beneficiaries: req && req.beneficiaries != null ? String(req.beneficiaries) : '',
+      secretariat_id: req && req.secretariat ? req.secretariat.id : m && m.secretariat ? m.secretariat.id : null
+    }));
+    const [q, setQ] = useState(''),
+      [pickItem, setPickItem] = useState(false),
+      [errs, setErrs] = useState({}),
+      [busy, setBusy] = useState(false),
+      [error, setError] = useState(null);
+    const set = (k, v) => {
+      setF(x => ({
+        ...x,
+        [k]: v
+      }));
+      setErrs(e => ({
+        ...e,
+        [k]: null
+      }));
+    };
+    useEffect(() => {
+      if (!req && f.secretariat_id == null && m && m.secretariat) setF(x => x.secretariat_id == null ? {
+        ...x,
+        secretariat_id: m.secretariat.id
+      } : x);
+    }, [m && m.secretariat && m.secretariat.id]); // Inicio puede abrir el paso 1 antes de que llegue HOME
+    const items = cats && cats.budget_items || [];
+    const item = items.find(i => i.id === f.budget_item_id);
+    // Partida: primero las que se llaman así (sin importar acentos); luego las que el servidor sugiere por lo que se
+    // pidió antes (historial de Glide + lo aprobado en SutiApp). Sin resultados, se ofrecen todas.
+    const [hits, setHits] = useState({
+      q: '',
+      ids: null
+    });
+    const fold = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const qt = fold(q);
+    useEffect(() => {
+      if (qt.length < 2) {
+        setHits({
+          q: '',
+          ids: null
+        });
+        return;
+      }
+      let live = true;
+      const t = setTimeout(() => {
+        R().findItems(q).then(l => {
+          if (live) setHits({
+            q: qt,
+            ids: l.map(x => x.id)
+          });
+        }).catch(() => {
+          if (live) setHits({
+            q: qt,
+            ids: []
+          });
+        });
+      }, 250);
+      return () => {
+        live = false;
+        clearTimeout(t);
+      };
+    }, [qt]);
+    const local = qt ? items.filter(i => fold(i.name).includes(qt) || String(i.clave) === qt) : items;
+    const found = [...local, ...(hits.q === qt && hits.ids ? hits.ids.map(id => items.find(i => i.id === id)).filter(i => i && !local.includes(i)) : [])];
+    const searching = qt.length >= 2 && hits.q !== qt;
+    const locs = cats && cats.choices && cats.choices.locality || [];
+    const locItems = f.locality && !locs.some(x => (typeof x === 'object' ? x.id : x) === f.locality) ? [f.locality, ...locs] : locs;
+    const save = async (nextStep, validate) => {
+      const e = {};
+      const pl = plain(f.planned);
+      if (validate) {
+        if (!f.name.trim()) e.name = 'Escribe el nombre.';
+        if (!pl) e.planned = 'Escribe el monto programado.';else if (!MONEY_RE.test(pl) || !(Number(pl) > 0) || Number(pl) > 100000000) e.planned = 'Revisa el monto: solo números, con hasta 2 decimales.';
+        if (!f.needed_on) e.needed_on = 'Elige el día.';else if (f.needed_on < today()) e.needed_on = 'Elige un día de hoy en adelante.';
+        if (!f.budget_item_id) e.budget_item_id = 'Elige la partida.';
+        if (!f.locality) e.locality = 'Elige la localidad.';
+        if (f.justification.trim().length < 15) e.justification = 'Agrega un poco más: di para qué es y a quién ayuda.';
+        if (f.beneficiaries && !(Number.isInteger(Number(f.beneficiaries)) && Number(f.beneficiaries) >= 0)) e.beneficiaries = 'Escribe un número.';
+      }
+      setErrs(e);
+      if (Object.keys(e).length) return false;
+      setBusy(true);
+      setError(null);
+      try {
+        const d = await R().command('SAVE_DRAFT', {
+          id: req ? req.id : undefined,
+          version: req ? req.version : undefined,
+          name: f.name,
+          planned_total: pl || null,
+          needed_on: f.needed_on || null,
+          budget_item_id: f.budget_item_id,
+          locality: f.locality,
+          justification: f.justification,
+          beneficiaries: f.beneficiaries === '' ? null : Number(f.beneficiaries),
+          secretariat_id: f.secretariat_id,
+          step: nextStep,
+          action_id: req ? undefined : R().uuid()
+        });
+        setReq(d.replayed ? await R().command('GET', {
+          id: d.id
+        }) : d);
+        setSaved(true);
+        return true;
+      } catch (x) {
+        setError(x);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    };
+    const later = async () => {
+      if (!f.name.trim() && !req) {
+        nav.back();
+        return;
+      }
+      if (await save(1, false)) {
+        nav.toast('Tu borrador quedó guardado.');
+        nav.back();
+      }
+    };
+    const missing = Object.values(errs).filter(Boolean).length;
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(StepHead, {
+      n: 1,
+      nav: nav,
+      onLater: later,
+      saved: saved
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement("h2", {
+      style: {
+        fontSize: 24,
+        margin: 0
+      }
+    }, "\xBFQu\xE9 necesitas?"), m && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card",
+      style: {
+        padding: '12px 16px'
+      }
+    }, /*#__PURE__*/React.createElement(Person, {
+      p: m,
+      sub: m.secretariat && m.secretariat.name
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, cats && cats.can_capture_other && /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFPara qu\xE9 secretar\xEDa es?",
+      id: "sf-sec"
+    }, /*#__PURE__*/React.createElement(Select, {
+      id: "sf-sec",
+      value: f.secretariat_id,
+      onChange: v => set('secretariat_id', Number(v)),
+      items: (cats.secretariats || []).map(s => ({
+        id: s.id,
+        label: s.name
+      }))
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "Nombre del proyecto",
+      id: "sf-name",
+      error: errs.name
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-name",
+      className: "sfr-input",
+      maxLength: 160,
+      value: f.name,
+      onChange: e => set('name', e.target.value)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "Monto programado",
+      id: "sf-plan",
+      hint: "Lo que tienes programado gastar en este proyecto, con IVA.",
+      error: errs.planned
+    }, /*#__PURE__*/React.createElement(MoneyInput, {
+      id: "sf-plan",
+      value: f.planned,
+      onChange: v => set('planned', v)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFPara qu\xE9 d\xEDa lo necesitas?",
+      id: "sf-day",
+      error: errs.needed_on
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-day",
+      type: "date",
+      className: "sfr-input",
+      min: today(),
+      value: f.needed_on,
+      onChange: e => set('needed_on', e.target.value)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "Partida",
+      hint: "Es el tipo de gasto. Escribe qu\xE9 vas a comprar y te decimos cu\xE1l es. Ejemplo: \xABsillas\xBB.",
+      error: errs.budget_item_id
+    }, item && !pickItem ? /*#__PURE__*/React.createElement("div", {
+      className: "sfr-picked"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "ic",
+      "aria-hidden": "true"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 20
+    })), /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 800,
+        fontSize: 16
+      }
+    }, item.name), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, "Clave presupuestal ", item.clave)), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => setPickItem(true)
+    }, "Cambiar")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("input", {
+      className: "sfr-input",
+      placeholder: "Buscar partida",
+      "aria-label": "Buscar partida",
+      value: q,
+      onChange: e => setQ(e.target.value)
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-pick"
+    }, (found.length || searching ? found : items).slice(0, 40).map((i, k) => /*#__PURE__*/React.createElement(React.Fragment, {
+      key: i.id
+    }, k === 0 && !found.length && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut",
+      style: {
+        padding: '12px 0 4px'
+      }
+    }, "No encontramos \xAB", q.trim(), "\xBB. Toca una partida de la lista para elegirla."), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-todo",
+      style: {
+        minHeight: 52
+      },
+      onClick: () => {
+        set('budget_item_id', i.id);
+        setPickItem(false);
+        setQ('');
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1
+      }
+    }, /*#__PURE__*/React.createElement("b", null, i.name), /*#__PURE__*/React.createElement("span", {
+      className: "d"
+    }, "Clave ", i.clave))))), searching && !found.length && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut",
+      style: {
+        padding: 12
+      }
+    }, "Buscando\u2026")), qt && found.length > 0 && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => setQ('')
+    }, "Ver todas las partidas"))), /*#__PURE__*/React.createElement(Field, {
+      label: "Localidad",
+      id: "sf-loc",
+      error: errs.locality
+    }, /*#__PURE__*/React.createElement(Select, {
+      id: "sf-loc",
+      value: f.locality,
+      onChange: v => set('locality', v || null),
+      items: locItems,
+      placeholder: "Elige la localidad"
+    }))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement(Field, {
+      label: "Justificaci\xF3n",
+      id: "sf-just",
+      hint: "Cuenta para qu\xE9 es y a qui\xE9n ayuda. Ejemplo: \xABConvivio del D\xEDa del Ni\xF1o para hijas e hijos de afiliados\xBB.",
+      error: errs.justification
+    }, /*#__PURE__*/React.createElement("textarea", {
+      id: "sf-just",
+      className: "sfr-input",
+      maxLength: 2000,
+      value: f.justification,
+      onChange: e => set('justification', e.target.value)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFA cu\xE1ntas personas beneficia?",
+      id: "sf-ben",
+      error: errs.beneficiaries
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-ben",
+      className: "sfr-input",
+      inputMode: "numeric",
+      value: f.beneficiaries,
+      onChange: e => set('beneficiaries', e.target.value.replace(/\D/g, ''))
+    }))), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: error
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement(Missing, {
+      n: missing
+    }), /*#__PURE__*/React.createElement(Btn, {
+      busy: busy,
+      onClick: async () => {
+        if (await save(2, true)) setStep(2);
+      }
+    }, "Continuar")));
+  }
+  // Estado del documento de un concepto: listo (verde), «Sin cotización» (casilla marcada) o falta (rojo).
+  function DocStatus({
+    c
+  }) {
+    const f = c.quotes[0];
+    if (f) return /*#__PURE__*/React.createElement("span", {
+      className: "sfr-doc ok"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 15
+    }), (DOC_READY[f.doc_type] || DOC_READY.cotizacion) + ': ' + (fileKind(f) === 'PDF' ? 'PDF' : 'foto'));
+    if (c.no_quote) return /*#__PURE__*/React.createElement(Tag, {
+      tone: "warn",
+      icon: "info"
+    }, "Sin cotizaci\xF3n");
+    return /*#__PURE__*/React.createElement("span", {
+      className: "sfr-doc bad"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "info",
+      size: 15
+    }), "Falta la cotizaci\xF3n");
+  }
+  function Step2({
+    nav,
+    req,
+    reload,
+    setStep,
+    saved,
+    setSaved
+  }) {
+    const [edit, setEdit] = useState(null),
+      [ask, setAsk] = useState(null),
+      [error, setError] = useState(null),
+      [busy, setBusy] = useState(false),
+      [tried, setTried] = useState(false);
+    const list = (req.concepts || []).filter(c => c.status !== 'removed');
+    const total = round2(list.reduce((a, c) => a + Number(c.total), 0));
+    const lacking = list.filter(c => !c.quotes.length && !c.no_quote).length;
+    const planned = req.planned_total != null ? Number(req.planned_total) : null;
+    const over = planned != null ? round2(total - planned) : 0;
+    const remove = async c => {
+      setBusy(true);
+      setError(null);
+      try {
+        await R().command('REMOVE_CONCEPT', {
+          requisition_id: req.id,
+          concept_id: c.id,
+          concept_version: c.version
+        });
+        await reload();
+        setAsk(null);
+      } catch (e) {
+        setError(e);
+      } finally {
+        setBusy(false);
+      }
+    };
+    const later = async () => {
+      if (req.status === 'draft') {
+        try {
+          await R().command('SAVE_DRAFT', draftOf(req, 2));
+          nav.toast('Tu borrador quedó guardado.');
+        } catch (_) {}
+      }
+      nav.back();
+    };
+    const next = async () => {
+      if (lacking) {
+        setTried(true);
+        return;
+      }
+      try {
+        await R().command('SAVE_DRAFT', draftOf(req, 3));
+      } catch (_) {}
+      await reload();
+      setStep(3);
+    };
+    if (edit) return /*#__PURE__*/React.createElement(ConceptForm, {
+      nav: nav,
+      req: req,
+      concept: edit === 'new' ? null : edit,
+      onDone: async () => {
+        await reload();
+        setSaved(true);
+        setEdit(null);
+      },
+      onCancel: () => setEdit(null)
+    });
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(StepHead, {
+      n: 2,
+      nav: nav,
+      onLater: later,
+      saved: saved
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
+      style: {
+        fontSize: 24,
+        margin: 0
+      }
+    }, "\xBFQu\xE9 vas a comprar?"), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2"
+    }, "Agrega cada cosa por separado. Cada una es un concepto.")), /*#__PURE__*/React.createElement("section", {
+      className: "sfr-cc"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-cc-h"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "t"
+    }, req.name || 'Sin nombre')), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, plural(list.length, 'concepto', 'conceptos'))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-cc-b"
+    }, list.map(c => /*#__PURE__*/React.createElement("div", {
+      key: c.id,
+      className: "sfr-cr"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "t",
+      style: {
+        fontSize: 16
+      }
+    }, c.description), /*#__PURE__*/React.createElement("span", {
+      className: "m",
+      style: {
+        fontSize: 16
+      }
+    }, money(c.total))), c.provider && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, c.provider), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, line(c)), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-cr-a"
+    }, /*#__PURE__*/React.createElement(DocStatus, {
+      c: c
+    }), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link gray",
+      onClick: () => setAsk(c)
+    }, "Quitar"), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => setEdit(c)
+    }, "Editar"))))), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-add",
+      style: list.length ? null : {
+        borderTop: 'none'
+      },
+      onClick: () => setEdit('new')
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "plus",
+      size: 20
+    }), "Agregar concepto"))), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: error
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sum tot",
+      style: {
+        border: 'none',
+        margin: 0,
+        padding: 0
+      }
+    }, /*#__PURE__*/React.createElement("span", null, "Total con IVA"), /*#__PURE__*/React.createElement("span", null, money(total))), planned != null && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut",
+      style: {
+        marginTop: -6
+      }
+    }, "Lo programado: ", money(planned), over > 0 && /*#__PURE__*/React.createElement("b", {
+      style: {
+        color: '#8F4300'
+      }
+    }, " \xB7 pasa por ", money(over))), tried && lacking > 0 && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-miss",
+      role: "alert"
+    }, lacking === 1 ? 'A 1 concepto le falta la cotización.' : 'A ' + lacking + ' conceptos les falta la cotización.', " S\xFAbela o marca \xABA\xFAn no tengo cotizaci\xF3n\xBB."), req.status === 'submitted' ? /*#__PURE__*/React.createElement(Btn, {
+      disabled: !list.length,
+      onClick: () => {
+        nav.toast('Guardaste la corrección.');
+        nav.back();
+      }
+    }, "Listo") : /*#__PURE__*/React.createElement(Btn, {
+      disabled: !list.length,
+      onClick: next
+    }, "Continuar")), ask && /*#__PURE__*/React.createElement(Sheet, {
+      title: '¿Quitar «' + ask.description + '»?',
+      onClose: () => setAsk(null)
+    }, /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2"
+    }, "Se quita de esta requisici\xF3n."), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-btns"
+    }, /*#__PURE__*/React.createElement(Btn, {
+      kind: "gray",
+      onClick: () => setAsk(null)
+    }, "Cancelar"), /*#__PURE__*/React.createElement(Btn, {
+      kind: "dan",
+      busy: busy,
+      onClick: () => remove(ask)
+    }, "S\xED, quitar"))));
+  }
+  const draftOf = (r, step) => ({
+    id: r.id,
+    version: r.version,
+    name: r.name,
+    planned_total: r.planned_total != null ? String(r.planned_total) : null,
+    needed_on: r.needed_on,
+    budget_item_id: r.budget_item && r.budget_item.id,
+    locality: r.locality,
+    justification: r.justification,
+    beneficiaries: r.beneficiaries,
+    secretariat_id: r.secretariat && r.secretariat.id,
+    step
+  });
+  function ConceptForm({
+    nav,
+    req,
+    concept,
+    onDone,
+    onCancel
+  }) {
+    const units = nav.cats && nav.cats.choices && nav.cats.choices.unit || [];
+    const [f, setF] = useState(() => ({
+      description: concept ? concept.description : '',
+      provider: concept ? concept.provider : '',
+      quantity: concept ? String(Number(concept.quantity)) : '',
+      unit: concept ? concept.unit : null,
+      unit_price: concept ? String(Number(concept.unit_price)) : ''
+    }));
+    const [vm, setVm] = useState(() => concept ? vatMode(concept.vat_rate) : null),
+      [pct, setPct] = useState(() => concept && vatMode(concept.vat_rate) === 'otro' ? String(Math.round(Number(concept.vat_rate) * 100)) : '');
+    // Documento: un archivo con su tipo (cotización, factura, ticket o nota, u otro), o la casilla «Aún no tengo cotización».
+    const [files, setFiles] = useState(concept ? concept.quotes : []),
+      [types, setTypes] = useState(() => Object.fromEntries((concept ? concept.quotes : []).map(x => [x.id, x.doc_type || 'cotizacion'])));
+    const [dt, setDt] = useState(() => concept && concept.quotes[0] && concept.quotes[0].doc_type || 'cotizacion'),
+      [nq, setNq] = useState(() => !!(concept && concept.no_quote));
+    const [errs, setErrs] = useState({}),
+      [busy, setBusy] = useState(false),
+      [error, setError] = useState(null);
+    const set = (k, v) => {
+      setF(x => ({
+        ...x,
+        [k]: v
+      }));
+      setErrs(e => ({
+        ...e,
+        [k]: null
+      }));
+    };
+    const u = useUpload({
+      requisitionId: req.id,
+      kind: 'quote',
+      multiple: false,
+      setFiles: upd => {
+        setFiles(upd);
+        setErrs(e => ({
+          ...e,
+          doc: null
+        }));
+      }
+    });
+    const pickDt = v => {
+      setDt(v);
+      setTypes(t => {
+        const n = {
+          ...t
+        };
+        files.forEach(x => {
+          n[x.id] = v;
+        });
+        return n;
+      });
+    };
+    const rate = vatOf(vm, pct);
+    const q = num(f.quantity),
+      p = num(f.unit_price),
+      sub = round2((q || 0) * (p || 0)),
+      vat = round2(sub * (rate || 0)),
+      tot = round2(sub + vat);
+    const save = async () => {
+      const e = {};
+      if (!f.description.trim()) e.description = 'Escribe qué es.';
+      if (!(q > 0)) e.quantity = 'Escribe la cantidad.';
+      if (!f.unit) e.unit = 'Elige la unidad.';
+      if (!(p >= 0) || f.unit_price === '') e.unit_price = 'Escribe el precio.';
+      if (!vm) e.vat = 'Elige el impuesto.';else if (rate === null) e.vat = 'Escribe el porcentaje: un número entero del 1 al 99.';
+      if (!files.length && !nq) e.doc = 'Sube el documento o marca «Aún no tengo cotización».';
+      setErrs(e);
+      if (Object.keys(e).length) return;
+      setBusy(true);
+      setError(null);
+      const before = concept ? concept.quotes.map(x => x.id) : [],
+        now = files.map(x => x.id);
+      try {
+        await R().command('SAVE_CONCEPT', {
+          requisition_id: req.id,
+          concept_id: concept ? concept.id : undefined,
+          concept_version: concept ? concept.version : undefined,
+          description: f.description,
+          provider: f.provider,
+          quantity: q,
+          unit: f.unit,
+          unit_price: p,
+          vat_rate: rate,
+          quote_file_ids: now.filter(x => !before.includes(x)),
+          remove_file_ids: before.filter(x => !now.includes(x)),
+          doc_types: Object.fromEntries(files.map(x => [x.id, types[x.id] || dt])),
+          no_quote: !files.length && nq
+        });
+        await onDone();
+      } catch (x) {
+        setError(x);
+      } finally {
+        setBusy(false);
+      }
+    };
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: concept ? 'Editar concepto' : 'Agregar concepto',
+      onBack: onCancel
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement(Field, {
+      label: "Concepto",
+      id: "sf-c",
+      error: errs.description
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-c",
+      className: "sfr-input",
+      maxLength: 300,
+      value: f.description,
+      onChange: e => set('description', e.target.value)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "Proveedor",
+      id: "sf-p",
+      hint: "Es la tienda o persona a quien le compras."
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-p",
+      className: "sfr-input",
+      maxLength: 200,
+      value: f.provider,
+      onChange: e => set('provider', e.target.value)
+    }))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-two"
+    }, /*#__PURE__*/React.createElement(Field, {
+      label: "Cantidad",
+      id: "sf-q",
+      error: errs.quantity
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-q",
+      className: "sfr-input",
+      inputMode: "decimal",
+      value: f.quantity,
+      onChange: e => set('quantity', e.target.value.replace(/[^\d.]/g, ''))
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "Unidad",
+      id: "sf-un",
+      error: errs.unit
+    }, /*#__PURE__*/React.createElement(Select, {
+      id: "sf-un",
+      value: f.unit,
+      onChange: v => set('unit', v || null),
+      items: units,
+      placeholder: "Elige"
+    }))), /*#__PURE__*/React.createElement(Field, {
+      label: 'Precio de cada ' + (f.unit ? String(f.unit).toLowerCase() : 'pieza') + ', sin IVA',
+      id: "sf-up",
+      error: errs.unit_price
+    }, /*#__PURE__*/React.createElement(MoneyInput, {
+      id: "sf-up",
+      value: f.unit_price,
+      onChange: v => set('unit_price', v)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "Impuesto",
+      hint: "B\xFAscalo en la cotizaci\xF3n. Si dice \xABm\xE1s IVA\xBB, elige IVA 16%. Ejemplo: $100 m\xE1s IVA son $116. Si es otro, escribe el porcentaje.",
+      error: errs.vat
+    }, /*#__PURE__*/React.createElement(VatPicker, {
+      mode: vm,
+      pct: pct,
+      setMode: x => {
+        setVm(x);
+        setErrs(e => ({
+          ...e,
+          vat: null
+        }));
+      },
+      setPct: x => {
+        setPct(x);
+        setErrs(e => ({
+          ...e,
+          vat: null
+        }));
+      }
+    }))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-field"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "l"
+    }, "Documentaci\xF3n"), /*#__PURE__*/React.createElement("div", {
+      className: "h"
+    }, "Elige qu\xE9 documento es y s\xFAbelo en foto clara o PDF."), /*#__PURE__*/React.createElement(Options, {
+      cls: "g2",
+      label: "Qu\xE9 documento es",
+      items: DOCS,
+      value: dt,
+      onChange: pickDt
+    }), files.map(x => /*#__PURE__*/React.createElement(FileChip, {
+      key: x.id,
+      file: x,
+      ok: true,
+      note: DOC_READY[types[x.id] || dt],
+      onChange: u.up ? null : u.choose
+    })), u.up ? /*#__PURE__*/React.createElement(Uploading, {
+      name: u.up
+    }) : !files.length && /*#__PURE__*/React.createElement(UpButtons, {
+      u: u
+    }), files.length > 0 && !u.up && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link gray",
+      style: {
+        alignSelf: 'flex-start'
+      },
+      onClick: () => setFiles([])
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "trash",
+      size: 16
+    }), "Quitar archivo"), u.inputs, /*#__PURE__*/React.createElement(UpError, {
+      err: u.err
+    }), !files.length && !u.up && /*#__PURE__*/React.createElement("label", {
+      className: "sfr-check"
+    }, /*#__PURE__*/React.createElement("input", {
+      type: "checkbox",
+      checked: nq,
+      onChange: e => {
+        setNq(e.target.checked);
+        setErrs(x => ({
+          ...x,
+          doc: null
+        }));
+      }
+    }), "A\xFAn no tengo cotizaci\xF3n"), errs.doc && /*#__PURE__*/React.createElement("div", {
+      className: "e",
+      role: "alert"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "info",
+      size: 16
+    }), errs.doc))), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: error
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-calc"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sum"
+    }, /*#__PURE__*/React.createElement("span", null, (q || 0) + ' × ' + money(p || 0)), /*#__PURE__*/React.createElement("span", null, money(sub))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sum"
+    }, /*#__PURE__*/React.createElement("span", null, rate ? 'IVA ' + pctText(rate) : vm === '0' ? 'Sin IVA' : 'IVA'), /*#__PURE__*/React.createElement("span", null, money(vat))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sum tot"
+    }, /*#__PURE__*/React.createElement("span", null, "Total"), /*#__PURE__*/React.createElement("span", null, money(tot))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, "Se calcula solo.")), /*#__PURE__*/React.createElement(Missing, {
+      n: Object.values(errs).filter(Boolean).length
+    }), /*#__PURE__*/React.createElement(Btn, {
+      busy: busy,
+      disabled: !!u.up,
+      onClick: save
+    }, "Guardar concepto")));
+  }
+  function Step3({
+    nav,
+    req,
+    reload,
+    setStep,
+    saved
+  }) {
+    const m = nav.home && nav.home.member;
+    const sig = useSig(m);
+    const [busy, setBusy] = useState(false),
+      [error, setError] = useState(null);
+    const action = useRef(R().uuid());
+    const list = (req.concepts || []).filter(c => c.status !== 'removed');
+    const sub = round2(list.reduce((a, c) => a + Number(c.subtotal), 0)),
+      vat = round2(list.reduce((a, c) => a + Number(c.vat), 0)),
+      total = round2(sub + vat);
+    const planned = req.planned_total != null ? Number(req.planned_total) : null;
+    const over = planned != null ? round2(total - planned) : 0;
+    const send = async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        const d = await R().command('SUBMIT', {
+          id: req.id,
+          version: req.version,
+          action_id: action.current,
+          ...sig.payload()
+        });
+        const done = d.replayed ? await R().command('GET', {
+          id: req.id
+        }) : d;
+        nav.refreshHome();
+        nav.replace({
+          name: 'sent',
+          detail: done
+        });
+      } catch (e) {
+        setError(e);
+        if (e.code === 'SF_VERSION_CONFLICT') await reload();
+      } finally {
+        setBusy(false);
+      }
+    };
+    const later = () => {
+      nav.toast('Tu borrador quedó guardado.');
+      nav.back();
+    };
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(StepHead, {
+      n: 3,
+      nav: nav,
+      onLater: later,
+      saved: saved
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("h2", {
+      style: {
+        fontSize: 24,
+        margin: 0
+      }
+    }, "Revisa y env\xEDa"), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2"
+    }, "Si algo est\xE1 mal, toca \xABCambiar\xBB.")), /*#__PURE__*/React.createElement("section", {
+      className: "sfr-hero"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "n"
+    }, req.name), /*#__PURE__*/React.createElement("div", {
+      className: "big"
+    }, money(total)), req.needed_on && /*#__PURE__*/React.createElement("div", {
+      className: "s"
+    }, "Para el ", fullDate(req.needed_on)), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-hero-t"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Subtotal"), /*#__PURE__*/React.createElement("span", null, money(sub))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "IVA"), /*#__PURE__*/React.createElement("span", null, money(vat))))), over > 0 && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note warn"
+    }, /*#__PURE__*/React.createElement("b", null, "Pasa de lo programado por ", money(over), "."), " Lo programado es ", money(planned), ". Puedes enviarla: quien autoriza lo ver\xE1 y decide."), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Lo que vas a comprar"), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => setStep(2)
+    }, "Cambiar")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card",
+      style: {
+        padding: '4px 16px'
+      }
+    }, list.map((c, i) => /*#__PURE__*/React.createElement("div", {
+      key: c.id,
+      style: {
+        display: 'flex',
+        gap: 12,
+        alignItems: 'center',
+        padding: '12px 0',
+        borderTop: i ? '1px solid #E6EAF1' : 'none'
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 16,
+        fontWeight: 800
+      }
+    }, c.description), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, line(c)), c.no_quote && !c.quotes.length && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 4
+      }
+    }, /*#__PURE__*/React.createElement(Tag, {
+      tone: "warn",
+      icon: "info"
+    }, "Sin cotizaci\xF3n"))), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 16,
+        fontWeight: 900,
+        fontVariantNumeric: 'tabular-nums'
+      }
+    }, money(c.total)))))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Lo que necesitas"), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => setStep(1)
+    }, "Cambiar")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kv2"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Partida"), /*#__PURE__*/React.createElement("span", null, req.budget_item && req.budget_item.name)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Localidad"), /*#__PURE__*/React.createElement("span", null, req.locality)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Monto programado"), /*#__PURE__*/React.createElement("span", null, planned != null ? money(planned) : 'Falta')), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Para el d\xEDa"), /*#__PURE__*/React.createElement("span", null, fullDate(req.needed_on))), req.beneficiaries != null && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Personas beneficiadas"), /*#__PURE__*/React.createElement("span", null, req.beneficiaries)), req.secretariat && m && m.secretariat && req.secretariat.id !== m.secretariat.id && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Para la secretar\xEDa"), /*#__PURE__*/React.createElement("span", null, req.secretariat.name)), /*#__PURE__*/React.createElement("div", {
+      className: "full"
+    }, /*#__PURE__*/React.createElement("b", null, "Justificaci\xF3n"), /*#__PURE__*/React.createElement("span", null, req.justification))))), /*#__PURE__*/React.createElement("section", {
+      className: "sfr-card"
+    }, /*#__PURE__*/React.createElement(SignatureChoice, _extends({
+      member: m
+    }, sig)), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut",
+      style: {
+        marginTop: 8
+      }
+    }, m && m.name, ", ", fullDate(new Date()))), error && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note err",
+      role: "alert"
+    }, error.code === 'SF_UNAVAILABLE' ? /*#__PURE__*/React.createElement(React.Fragment, null, "No hay conexi\xF3n y no se envi\xF3.", /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 600
+      }
+    }, "Tu borrador est\xE1 guardado. Revisa tu internet y toca \xABIntentar de nuevo\xBB.")) : R().message(error))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement(Btn, {
+      icon: "sign",
+      busy: busy,
+      disabled: !sig.ready || !list.length,
+      onClick: send
+    }, error && error.code === 'SF_UNAVAILABLE' ? 'Intentar de nuevo' : 'Enviar requisición')));
+  }
+  function Sent({
+    nav,
+    route
+  }) {
+    const d = route.detail,
+      a = (d.authorizers || [])[0];
+    const who = a ? first(a.name) : 'El autorizador';
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main",
+      style: {
+        paddingTop: 'max(32px, env(safe-area-inset-top))'
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        textAlign: 'center'
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-okc",
+      "aria-hidden": "true"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 38
+    })), /*#__PURE__*/React.createElement("h2", {
+      style: {
+        fontSize: 24,
+        margin: 0
+      }
+    }, "Tu requisici\xF3n ya se envi\xF3"), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2"
+    }, "No tienes que hacer nada por ahora.")), /*#__PURE__*/React.createElement("section", {
+      className: "sfr-hero"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "n"
+    }, d.name), /*#__PURE__*/React.createElement("div", {
+      className: "big"
+    }, money(d.total)), /*#__PURE__*/React.createElement("div", {
+      className: "s"
+    }, "Folio", d.is_test ? ' de prueba' : '', " ", d.folio)), a && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card",
+      style: {
+        padding: '12px 16px'
+      }
+    }, /*#__PURE__*/React.createElement(Person, {
+      p: a,
+      sub: "Revisa lo programado y los datos"
+    })), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "Qu\xE9 sigue"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card"
+    }, /*#__PURE__*/React.createElement(Steps, {
+      items: [{
+        t: 'La enviaste',
+        st: true
+      }, {
+        t: who + ' la revisa',
+        w: 'Ahora',
+        s: 'Ve lo programado y que los datos estén bien. Te avisaremos cuando responda.',
+        st: 'now'
+      }, {
+        t: 'Si la autoriza, haces la compra',
+        s: 'Pide y guarda tu comprobante.'
+      }, {
+        t: 'Subes la foto del comprobante',
+        s: 'Finanzas lo revisa y se cierra.'
+      }]
+    })))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement(Btn, {
+      onClick: nav.close
+    }, "Volver a Inicio"), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      style: {
+        alignSelf: 'center'
+      },
+      onClick: () => nav.reset({
+        name: 'mine'
+      })
+    }, "Ver mis requisiciones")), /*#__PURE__*/React.createElement(Confetti, null));
+  }
+
+  // ───────────── Detalle de quien pide (25 · 26): resumen, comprobantes, en qué va, conversación ─────────────
+  function Own({
+    nav,
+    r,
+    d,
+    act,
+    setSheet,
+    mode
+  }) {
+    const own = r.mine;
+    const reqs = r.messages.filter(x => x.kind === 'requirement' && !x.resolved_at);
+    const appr = r.concepts.filter(c => c.status === 'approved');
+    const extra = r.concepts.filter(c => c.added_after_approval && c.status !== 'approved' && c.status !== 'removed');
+    const [busy, setBusy] = useState(false);
+    const dup = async () => {
+      setBusy(true);
+      try {
+        const x = await R().command('DUPLICATE', {
+          id: r.id,
+          action_id: R().uuid()
+        });
+        nav.toast('Se creó una copia. Al enviarla recibe su propio folio.');
+        nav.replace({
+          name: 'wizard',
+          id: x.id,
+          step: 1
+        });
+      } catch (e) {
+        nav.toast(R().message(e));
+      } finally {
+        setBusy(false);
+      }
+    };
+    const st = STATE[r.state] || STATE.review;
+    const done = r.counts.approved > 0;
+    const approver = (r.concepts.find(c => c.decided_by && c.status === 'approved') || {}).decided_by;
+    const when = done && r.decided_at ? 'Autorizada el ' + shortDate(r.decided_at) + (approver ? ' por ' + approver.name : '') : r.submitted_at ? 'Enviada el ' + shortDate(r.submitted_at) : 'Aún sin enviar';
+    const proved = Number(r.proved_total || 0);
+    // Lo que ya regresó (devoluciones registradas; «No aplica» no es dinero que regresó). Lo de un concepto autorizado baja lo que falta.
+    const sets = (r.followup && r.followup.settlements || []).filter(x => x.kind === 'return');
+    const apprIds = appr.map(c => c.id);
+    const back = round2(sets.filter(x => !x.waived).reduce((a, x) => a + Number(x.amount), 0));
+    const settled = sets.filter(x => apprIds.includes(x.concept_id)).reduce((a, x) => a + Number(x.amount), 0);
+    const left = Math.max(0, round2(Number(r.approved_total || 0) - proved - settled));
+    const row = (icon, label, onClick, extraCls, chev = true, key) => /*#__PURE__*/React.createElement("button", {
+      key: key,
+      className: 'sfr-rowlink' + (extraCls ? ' ' + extraCls : ''),
+      disabled: key === 'dup' && busy,
+      onClick: onClick
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: icon,
+      size: 20
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, label), chev && /*#__PURE__*/React.createElement(Ico, {
+      name: "chevR",
+      size: 17
+    }));
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Detalle",
+      sub: r.folio || 'Aún sin folio',
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement("section", {
+      className: "sfr-hero"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "chip"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: st.icon,
+      size: 15
+    }), st.label), /*#__PURE__*/React.createElement("div", {
+      className: "n"
+    }, r.name), /*#__PURE__*/React.createElement("div", {
+      className: "big"
+    }, money(done ? r.approved_total : r.total)), /*#__PURE__*/React.createElement("div", {
+      className: "s"
+    }, when, r.is_test && ' · prueba'), done && r.approved_total !== r.total && /*#__PURE__*/React.createElement("div", {
+      className: "s"
+    }, "Pediste ", money(r.total)), !done && r.planned_total != null && /*#__PURE__*/React.createElement("div", {
+      className: "s"
+    }, "Lo programado: ", money(r.planned_total)), done && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-hero-t"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Comprobado"), /*#__PURE__*/React.createElement("span", null, money(proved))), left <= 0 && back > 0 ? /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Regres\xF3"), /*#__PURE__*/React.createElement("span", null, money(back))) : /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Falta"), /*#__PURE__*/React.createElement("span", null, money(left)))), /*#__PURE__*/React.createElement(FinalValue, {
+      v: r.final_value
+    })), own && r.info_open && r.last_question && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note warn"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, r.last_question.author && r.last_question.author.name), " ", r.last_question.correction ? 'te pide corregir tu requisición' : 'te preguntó'), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-quote"
+    }, "\xAB", r.last_question.body, "\xBB"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-btns",
+      style: {
+        flexDirection: 'column'
+      }
+    }, r.can.edit && /*#__PURE__*/React.createElement(Btn, {
+      kind: "sec",
+      icon: "pencil",
+      onClick: () => nav.go({
+        name: 'correct',
+        id: r.id
+      })
+    }, "Corregir requisici\xF3n"), /*#__PURE__*/React.createElement(Btn, {
+      kind: "sec",
+      icon: "message",
+      onClick: () => nav.go({
+        name: 'chat',
+        id: r.id
+      })
+    }, "Responder en la conversaci\xF3n"))), own && reqs.map(x => /*#__PURE__*/React.createElement("div", {
+      key: x.id,
+      className: "sfr-note warn"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, x.author && x.author.name), " te pide algo"), x.concept && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, "Sobre \xAB", x.concept, "\xBB"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-quote"
+    }, "\xAB", x.body, "\xBB"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-btns",
+      style: {
+        flexDirection: 'column'
+      }
+    }, /*#__PURE__*/React.createElement(Btn, {
+      kind: "ok",
+      icon: "check",
+      onClick: () => act('RESOLVE_REQUIREMENT', {
+        message_id: x.id
+      }, 'Listo: lo marcaste como atendido.')
+    }, "Ya lo atend\xED"), /*#__PURE__*/React.createElement(Btn, {
+      kind: "sec",
+      icon: "message",
+      onClick: () => nav.go({
+        name: 'chat',
+        id: r.id
+      })
+    }, "Responder en la conversaci\xF3n")))), r.status === 'deleted' && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note err"
+    }, "Esta requisici\xF3n est\xE1 borrada.", r.can.undelete && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => act('UNDELETE', {
+        id: r.id
+      }, 'Recuperaste la requisición.')
+    }, "Recuperar requisici\xF3n"))), own && appr.length > 0 && ['approved', 'to_prove'].includes(r.state) && (() => {
+      const k = r.proof_deadline;
+      const x = dueOf(k && k.due_on, k && k.days_left);
+      return /*#__PURE__*/React.createElement("div", {
+        className: "sfr-card",
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12
+        }
+      }, /*#__PURE__*/React.createElement(Ico, {
+        name: "clock",
+        size: 22
+      }), /*#__PURE__*/React.createElement("div", {
+        style: {
+          flex: 1,
+          minWidth: 0
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        className: "sfr-mut"
+      }, "Fecha l\xEDmite para comprobar"), /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: 17,
+          fontWeight: 800
+        }
+      }, k ? fullDate(k.due_on) : 'Sin fecha límite')), (x.late || x.soon) && /*#__PURE__*/React.createElement(DueTag, {
+        due: k.due_on,
+        left: k.days_left
+      }));
+    })(), appr.length > 0 && own ? /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Comprobantes"), /*#__PURE__*/React.createElement("span", {
+      className: "c"
+    }, r.counts.proved, " de ", appr.length, " listos")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list"
+    }, appr.map(c => {
+      const locked = c.receipts.some(x => x.status === 'accepted');
+      return /*#__PURE__*/React.createElement(ConceptCard, {
+        key: c.id,
+        c: c
+      }, c.receipts.map(x => /*#__PURE__*/React.createElement(Receipt, {
+        key: x.id,
+        x: x,
+        c: c,
+        r: r,
+        nav: nav,
+        act: act,
+        setSheet: setSheet
+      })), c.proof !== 'accepted' && c.proof !== 'in_review' && r.can.prove && /*#__PURE__*/React.createElement(Btn, {
+        kind: "sec",
+        icon: "upload",
+        onClick: () => nav.go({
+          name: 'receipt',
+          id: r.id,
+          concept_id: c.id
+        })
+      }, c.receipts.length ? 'Subir otro comprobante' : 'Subir comprobante'), c.change && c.change.status === 'pending' ? /*#__PURE__*/React.createElement("div", {
+        className: "sfr-mut2"
+      }, "Pediste ", c.change.kind === 'change' ? 'cambiarlo' : 'quitarlo', ": espera la decisi\xF3n.") : r.can.request_change && !locked && c.proof !== 'accepted' && /*#__PURE__*/React.createElement("button", {
+        className: "sfr-link",
+        style: {
+          alignSelf: 'flex-start'
+        },
+        onClick: () => nav.go({
+          name: 'change',
+          id: r.id,
+          concept_id: c.id
+        })
+      }, /*#__PURE__*/React.createElement(Ico, {
+        name: "pencil",
+        size: 16
+      }), "Pedir un cambio"), /*#__PURE__*/React.createElement(ChangeBanner, {
+        c: c,
+        r: r,
+        act: act,
+        setSheet: setSheet,
+        nav: nav
+      }));
+    }), extra.map(c => /*#__PURE__*/React.createElement(ConceptCard, {
+      key: c.id,
+      c: c
+    }, c.receipts.map(x => /*#__PURE__*/React.createElement(Receipt, {
+      key: x.id,
+      x: x,
+      c: c,
+      r: r,
+      nav: nav,
+      act: act,
+      setSheet: setSheet,
+      locked: true
+    }))))), r.can.prove && r.state !== 'closed' && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 12
+      }
+    }, /*#__PURE__*/React.createElement(Btn, {
+      kind: "sec",
+      icon: "plus",
+      onClick: () => nav.go({
+        name: 'expense',
+        id: r.id
+      })
+    }, "Agregar un gasto que no estaba"))) : /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "Conceptos"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list"
+    }, r.concepts.filter(c => c.status !== 'removed' || !own).map(c => /*#__PURE__*/React.createElement(ConceptCard, {
+      key: c.id,
+      c: c
+    }, /*#__PURE__*/React.createElement(QuoteButtons, {
+      c: c
+    }), /*#__PURE__*/React.createElement(ChangeBanner, {
+      c: c,
+      r: r,
+      act: act,
+      setSheet: setSheet,
+      nav: nav
+    }))))), !own && /*#__PURE__*/React.createElement(Summary, {
+      r: r
+    }), r.status === 'submitted' && /*#__PURE__*/React.createElement(Timeline, {
+      r: r
+    }), r.status !== 'draft' && r.can.message && /*#__PURE__*/React.createElement(ChatPreview, {
+      r: r,
+      nav: nav
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card sfr-rows"
+    }, row('clock', 'Historial de cambios', () => nav.go({
+      name: 'history',
+      id: r.id
+    }), '', true, 'his'), r.can.duplicate && row('copy', busy ? 'Un momento…' : 'Duplicar requisición', dup, '', true, 'dup'), r.can.delete && r.status === 'submitted' && row('trash', 'Borrar requisición', () => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
+      title: "\xBFBorrar esta requisici\xF3n?",
+      ask: "\xBFPor qu\xE9 la borras?",
+      examples: ['Ya no se necesita', 'La hice por error', 'Voy a hacer otra'],
+      info: "Puedes recuperarla despu\xE9s. Queda en el historial.",
+      cta: "S\xED, borrar",
+      danger: true,
+      onClose: () => setSheet(null),
+      onSend: async t => {
+        await act('DELETE', {
+          id: r.id,
+          version: r.version,
+          reason: t
+        }, 'Borraste la requisición.');
+      }
+    })), 'red', false, 'del'))));
+  }
+  // Comprobante: aceptado = con candado, ya no se corrige ni se quita.
+  const RECEIPT = {
+    in_review: ['En revisión con Finanzas', '#FEF0E0', '#8F4300'],
+    returned: ['Devuelto', '#FDE8E8', '#B71C1C'],
+    accepted: ['Aceptado', '#E6F4EA', '#1F6B3A']
+  };
+  function Receipt({
+    x,
+    c,
+    r,
+    nav,
+    act,
+    setSheet,
+    review,
+    locked
+  }) {
+    const s = locked && x.status === 'in_review' ? c.status === 'pending' ? ['Espera que se autorice', '#FEF0E0', '#8F4300'] : ['No se autorizó', '#E2E6EE', '#3D4A66'] : RECEIPT[x.status] || RECEIPT.in_review;
+    const can = r.mine && r.can.prove && !locked && x.status !== 'accepted';
+    return /*#__PURE__*/React.createElement("div", {
+      className: "sfr-rc"
+    }, x.files.map(f => /*#__PURE__*/React.createElement(FileChip, {
+      key: f.id,
+      file: f,
+      strike: x.status === 'returned'
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, x.folio ? 'Folio ' + x.folio : 'Sin folio', " \xB7 ", money(x.total), " \xB7 ", shortDate(x.paid_on), " \xB7 ", (PAY.find(p => p.id === x.payment) || {}).label, x.refund ? ' · reembolso' : ''), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-badge",
+      style: {
+        background: s[1],
+        color: s[2]
+      }
+    }, x.status === 'accepted' && !locked && /*#__PURE__*/React.createElement(Ico, {
+      name: "lock",
+      size: 14
+    }), s[0]), x.status === 'accepted' && r.mine && /*#__PURE__*/React.createElement("span", {
+      className: "sfr-mut"
+    }, " \xB7 Ya no se puede cambiar")), x.status === 'returned' && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note err",
+      style: {
+        padding: '10px 12px'
+      }
+    }, "Finanzas lo devolvi\xF3: \xAB", [...(x.return_reasons || []), x.return_note].filter(Boolean).join('. '), "\xBB"), can && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-rc-a"
+    }, /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => nav.go({
+        name: 'receipt',
+        id: r.id,
+        concept_id: c.id,
+        receipt_id: x.id
+      })
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "pencil",
+      size: 16
+    }), "Corregir"), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link gray",
+      onClick: () => setSheet(/*#__PURE__*/React.createElement(Sheet, {
+        title: "\xBFQuitar este comprobante?",
+        onClose: () => setSheet(null)
+      }, x.files.map(f => /*#__PURE__*/React.createElement("div", {
+        key: f.id,
+        className: "sfr-file"
+      }, /*#__PURE__*/React.createElement(Ico, {
+        name: "doc",
+        size: 18
+      }), /*#__PURE__*/React.createElement("span", null, f.name))), /*#__PURE__*/React.createElement("p", {
+        className: "sfr-mut2"
+      }, "Dejar\xE1 de contar como comprobante de \xAB", c.description, "\xBB. Queda en el historial y Finanzas ver\xE1 que lo quitaste."), /*#__PURE__*/React.createElement("div", {
+        className: "sfr-btns"
+      }, /*#__PURE__*/React.createElement(Btn, {
+        kind: "gray",
+        onClick: () => setSheet(null)
+      }, "Cancelar"), /*#__PURE__*/React.createElement(Btn, {
+        kind: "dan",
+        onClick: async () => {
+          try {
+            await act('REMOVE_RECEIPT', {
+              receipt_id: x.id
+            }, 'Quitaste el comprobante.');
+            setSheet(null);
+          } catch (e) {
+            nav.toast(R().message(e));
+          }
+        }
+      }, "S\xED, quitar"))))
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "trash",
+      size: 16
+    }), "Quitar")), review && r.can.review_receipts && x.status === 'in_review' && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-btns"
+    }, /*#__PURE__*/React.createElement(Btn, {
+      kind: "ok",
+      icon: "check",
+      onClick: () => act('REVIEW_RECEIPT', {
+        receipt_id: x.id,
+        receipt_version: x.version,
+        decision: 'accept'
+      }, 'Comprobante aceptado.').catch(e => nav.toast(R().message(e)))
+    }, "Aceptar"), /*#__PURE__*/React.createElement(Btn, {
+      kind: "dan",
+      onClick: () => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
+        title: "Devolver comprobante",
+        ask: "\xBFQu\xE9 debe corregir?",
+        examples: ['La foto no se lee', 'Falta el PDF de la factura', 'Falta el archivo XML de la factura', 'El total no coincide', 'La factura no está a nombre del sindicato'],
+        who: r.requester && r.requester.name,
+        cta: "Devolver",
+        danger: true,
+        onClose: () => setSheet(null),
+        onSend: t => act('REVIEW_RECEIPT', {
+          receipt_id: x.id,
+          receipt_version: x.version,
+          decision: 'return',
+          note: t
+        }, 'Se le avisó para que lo corrija.')
+      }))
+    }, "Devolver")));
+  }
+
+  // ── Comprobante · gasto agregado · cambio de algo autorizado (27 · 28 · 30) ──
+  function ReceiptFields({
+    f,
+    set,
+    errs
+  }) {
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFQu\xE9 tienes?",
+      error: errs.kind
+    }, /*#__PURE__*/React.createElement(Options, {
+      cls: "g2",
+      label: "\xBFQu\xE9 tienes?",
+      items: [{
+        id: 'factura',
+        label: 'Factura'
+      }, {
+        id: 'ticket',
+        label: 'Ticket o nota'
+      }],
+      value: f.kind,
+      onChange: v => set('kind', v)
+    })), f.kind === 'factura' && /*#__PURE__*/React.createElement(Field, {
+      label: "Folio de la factura",
+      id: "sf-fo",
+      hint: "Viene arriba a la derecha. Ej. A-1452"
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-fo",
+      className: "sfr-input",
+      maxLength: 60,
+      value: f.folio,
+      onChange: e => set('folio', e.target.value)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "Total pagado",
+      id: "sf-to",
+      error: errs.total
+    }, /*#__PURE__*/React.createElement(MoneyInput, {
+      id: "sf-to",
+      value: f.total,
+      onChange: v => set('total', v)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "Fecha de pago",
+      id: "sf-pd",
+      error: errs.paid_on
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-pd",
+      type: "date",
+      className: "sfr-input",
+      max: today(),
+      value: f.paid_on,
+      onChange: e => set('paid_on', e.target.value)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFC\xF3mo pagaste?",
+      error: errs.payment
+    }, /*#__PURE__*/React.createElement(Options, {
+      label: "\xBFC\xF3mo pagaste?",
+      items: PAY,
+      value: f.payment,
+      onChange: v => set('payment', v)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFHubo reembolso?",
+      hint: "Elige \xABS\xED\xBB si pagaste con tu dinero y Finanzas te lo tiene que devolver.",
+      error: errs.refund
+    }, /*#__PURE__*/React.createElement(Options, {
+      cls: "g2",
+      label: "\xBFHubo reembolso?",
+      items: [{
+        id: true,
+        label: 'Sí, pagué yo'
+      }, {
+        id: false,
+        label: 'No'
+      }],
+      value: f.refund,
+      onChange: v => set('refund', v)
+    })));
+  }
+  function checkReceipt(f, files) {
+    const e = {};
+    if (!files.length) e.files = 'Falta el archivo.';
+    if (!f.kind) e.kind = 'Elige si es factura o ticket.';
+    if (!(num(f.total) > 0)) e.total = 'Escribe el total y la fecha que vienen en el comprobante.';
+    if (!f.paid_on) e.paid_on = 'Escribe la fecha.';
+    if (!f.payment) e.payment = 'Elige cómo pagaste.';
+    if (f.refund === null) e.refund = 'Elige «Sí» o «No».';
+    return e;
+  }
+  function FilesField({
+    r,
+    files,
+    setFiles,
+    setErrs,
+    errs
+  }) {
+    return /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: errs.files ? 'sfr-field err' : '',
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6
+      }
+    }, /*#__PURE__*/React.createElement(Uploader, {
+      requisitionId: r.id,
+      kind: "receipt",
+      files: files,
+      setFiles: x => {
+        setFiles(x);
+        setErrs(e => ({
+          ...e,
+          files: null
+        }));
+      },
+      multiple: true,
+      accept: "application/pdf,image/*,.xml,application/xml,text/xml",
+      label: "Archivo"
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, "El PDF de la factura, o una foto donde se lean el total y la fecha."), errs.files && /*#__PURE__*/React.createElement("div", {
+      className: "e",
+      role: "alert"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "info",
+      size: 16
+    }), errs.files)));
+  }
+  function ReceiptForm({
+    nav,
+    route
+  }) {
+    const d = useDetail(route.id);
+    const r = d.data;
+    const c = r && r.concepts.find(x => x.id === route.concept_id);
+    const old = c && route.receipt_id ? c.receipts.find(x => x.id === route.receipt_id) : null;
+    const [f, setF] = useState(null),
+      [files, setFiles] = useState([]),
+      [fix, setFix] = useState([]),
+      [errs, setErrs] = useState({}),
+      [busy, setBusy] = useState(false),
+      [error, setError] = useState(null);
+    useEffect(() => {
+      if (!c || f) return;
+      setF(old ? {
+        kind: old.kind,
+        folio: old.folio || '',
+        total: String(Number(old.total)),
+        paid_on: old.paid_on,
+        payment: old.payment,
+        refund: old.refund
+      } : {
+        kind: null,
+        folio: '',
+        total: '',
+        paid_on: '',
+        payment: null,
+        refund: null
+      });
+      setFiles(old ? old.files : []);
+    }, [c && c.id]);
+    if (!r || !c || !f) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Subir comprobante",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, d.error ? /*#__PURE__*/React.createElement(ErrorNote, {
+      error: d.error
+    }) : /*#__PURE__*/React.createElement(Loading, null)));
+    const set = (k, v) => {
+      setF(x => ({
+        ...x,
+        [k]: v
+      }));
+      setErrs(e => ({
+        ...e,
+        [k]: null
+      }));
+    };
+    const send = async () => {
+      const e = checkReceipt(f, files);
+      setErrs(e);
+      if (Object.keys(e).length) return;
+      setBusy(true);
+      setError(null);
+      const before = old ? old.files.map(x => x.id) : [],
+        now = files.map(x => x.id);
+      try {
+        await R().command('SAVE_RECEIPT', {
+          concept_id: c.id,
+          receipt_id: old ? old.id : undefined,
+          receipt: {
+            kind: f.kind,
+            folio: f.kind === 'factura' ? f.folio : '',
+            total: num(f.total),
+            paid_on: f.paid_on,
+            payment: f.payment,
+            refund: f.refund,
+            note: old && fix.length ? fix.join('. ') : undefined
+          },
+          file_ids: now.filter(x => !before.includes(x)),
+          remove_file_ids: before.filter(x => !now.includes(x))
+        });
+        nav.toast(old ? 'Guardaste la corrección.' : 'Enviaste tu comprobante. Finanzas lo revisa.');
+        nav.refreshHome();
+        nav.back();
+      } catch (x) {
+        setError(x);
+      } finally {
+        setBusy(false);
+      }
+    };
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: old ? 'Corregir comprobante' : 'Subir comprobante',
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement("section", {
+      className: "sfr-cc"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-cc-h"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, "Comprobante de"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "t"
+    }, c.description), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(c.total))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, "Autorizado"))), /*#__PURE__*/React.createElement(FilesField, {
+      r: r,
+      files: files,
+      setFiles: setFiles,
+      setErrs: setErrs,
+      errs: errs
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement(ReceiptFields, {
+      f: f,
+      set: set,
+      errs: errs
+    })), old && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFQu\xE9 corregiste?",
+      hint: "Finanzas lo ver\xE1 en la conversaci\xF3n."
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-opts"
+    }, ['Cambié el archivo', 'Puse mal el total', 'Puse mal la fecha'].map(t => /*#__PURE__*/React.createElement("button", {
+      key: t,
+      type: "button",
+      className: "sfr-opt",
+      "aria-pressed": fix.includes(t),
+      onClick: () => setFix(x => x.includes(t) ? x.filter(y => y !== t) : [...x, t])
+    }, t))))), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: error
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement(Missing, {
+      n: Object.values(errs).filter(Boolean).length
+    }), /*#__PURE__*/React.createElement(Btn, {
+      busy: busy,
+      onClick: send
+    }, old ? 'Guardar corrección' : 'Enviar comprobante')));
+  }
+  function ExpenseForm({
+    nav,
+    route
+  }) {
+    const d = useDetail(route.id);
+    const r = d.data;
+    const [what, setWhat] = useState(''),
+      [why, setWhy] = useState(''),
+      [f, setF] = useState({
+        kind: null,
+        folio: '',
+        total: '',
+        paid_on: '',
+        payment: null,
+        refund: null
+      }),
+      [files, setFiles] = useState([]),
+      [errs, setErrs] = useState({}),
+      [busy, setBusy] = useState(false),
+      [error, setError] = useState(null);
+    if (!r) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Agregar un gasto",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, d.error ? /*#__PURE__*/React.createElement(ErrorNote, {
+      error: d.error
+    }) : /*#__PURE__*/React.createElement(Loading, null)));
+    const set = (k, v) => {
+      setF(x => ({
+        ...x,
+        [k]: v
+      }));
+      setErrs(e => ({
+        ...e,
+        [k]: null
+      }));
+    };
+    const authorizer = (r.readers.find(p => !r.requester || p.id !== r.requester.id) || {}).name || 'Quien autoriza';
+    const send = async () => {
+      const e = checkReceipt(f, files);
+      if (!what.trim()) e.what = 'Escribe qué compraste.';
+      if (!why.trim()) e.why = 'Escribe por qué no estaba.';
+      setErrs(e);
+      if (Object.keys(e).length) return;
+      setBusy(true);
+      setError(null);
+      try {
+        await R().command('ADD_EXPENSE', {
+          requisition_id: r.id,
+          description: what.trim(),
+          reason: why.trim(),
+          receipt: {
+            kind: f.kind,
+            folio: f.kind === 'factura' ? f.folio : '',
+            total: num(f.total),
+            paid_on: f.paid_on,
+            payment: f.payment,
+            refund: f.refund
+          },
+          file_ids: files.map(x => x.id)
+        });
+        nav.toast('Lo enviaste para autorizar.');
+        nav.refreshHome();
+        nav.back();
+      } catch (x) {
+        setError(x);
+      } finally {
+        setBusy(false);
+      }
+    };
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Agregar un gasto",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note warn"
+    }, /*#__PURE__*/React.createElement("b", null, "Es para algo que no pediste"), " en la requisici\xF3n. ", authorizer, " tiene que autorizarlo antes de que Finanzas lo revise."), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFQu\xE9 compraste?",
+      id: "sf-w",
+      error: errs.what
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-w",
+      className: "sfr-input",
+      maxLength: 300,
+      value: what,
+      onChange: e => {
+        setWhat(e.target.value);
+        setErrs(x => ({
+          ...x,
+          what: null
+        }));
+      }
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFPor qu\xE9 no estaba en la requisici\xF3n?",
+      id: "sf-y",
+      error: errs.why
+    }, /*#__PURE__*/React.createElement("textarea", {
+      id: "sf-y",
+      className: "sfr-input",
+      maxLength: 1000,
+      value: why,
+      onChange: e => {
+        setWhy(e.target.value);
+        setErrs(x => ({
+          ...x,
+          why: null
+        }));
+      }
+    }))), /*#__PURE__*/React.createElement(FilesField, {
+      r: r,
+      files: files,
+      setFiles: setFiles,
+      setErrs: setErrs,
+      errs: errs
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement(ReceiptFields, {
+      f: f,
+      set: set,
+      errs: errs
+    })), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: error
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement(Missing, {
+      n: Object.values(errs).filter(Boolean).length
+    }), /*#__PURE__*/React.createElement(Btn, {
+      busy: busy,
+      onClick: send
+    }, "Enviar para autorizar")));
+  }
+  function ChangeForm({
+    nav,
+    route
+  }) {
+    // Algo autorizado no se cambia directo: se pide y lo decide quien tenga el permiso de editar o quitar autorizados.
+    const d = useDetail(route.id);
+    const r = d.data;
+    const c = r && r.concepts.find(x => x.id === route.concept_id);
+    const [kind, setKind] = useState(null),
+      [q, setQ] = useState(''),
+      [p, setP] = useState(''),
+      [vm, setVm] = useState(null),
+      [pct, setPct] = useState(''),
+      [why, setWhy] = useState(''),
+      [files, setFiles] = useState([]),
+      [errs, setErrs] = useState({}),
+      [busy, setBusy] = useState(false),
+      [error, setError] = useState(null);
+    useEffect(() => {
+      if (c) {
+        setQ(String(Number(c.quantity)));
+        setP(String(Number(c.unit_price)));
+        setVm(vatMode(c.vat_rate));
+        setPct(vatMode(c.vat_rate) === 'otro' ? String(Math.round(Number(c.vat_rate) * 100)) : '');
+      }
+    }, [c && c.id]);
+    if (!r || !c) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Pedir un cambio",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, d.error ? /*#__PURE__*/React.createElement(ErrorNote, {
+      error: d.error
+    }) : /*#__PURE__*/React.createElement(Loading, null)));
+    const v = vatOf(vm, pct);
+    const send = async () => {
+      const e = {};
+      if (!kind) e.kind = 'Elige qué quieres hacer.';
+      if (!why.trim()) e.why = 'Escribe el motivo.';
+      if (kind === 'change' && (!(num(q) > 0) || !(num(p) >= 0))) e.values = 'Revisa la cantidad y el precio.';
+      if (kind === 'change' && v === null) e.vat = 'Escribe el porcentaje: un número entero del 1 al 99.';
+      setErrs(e);
+      if (Object.keys(e).length) return;
+      setBusy(true);
+      setError(null);
+      try {
+        await R().command('REQUEST_CHANGE', {
+          concept_id: c.id,
+          kind,
+          reason: why.trim(),
+          ...(kind === 'change' ? {
+            quantity: num(q),
+            unit_price: num(p),
+            vat_rate: v
+          } : {}),
+          file_ids: files.map(x => x.id)
+        });
+        nav.toast('Listo: se avisó a quien decide los cambios.');
+        nav.back();
+      } catch (x) {
+        setError(x);
+      } finally {
+        setBusy(false);
+      }
+    };
+    const tot = round2(round2((num(q) || 0) * (num(p) || 0)) * (1 + (v || 0)));
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Pedir un cambio",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement("section", {
+      className: "sfr-cc"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-cc-h"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "t"
+    }, c.description), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(c.total))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, line(c), " \xB7 Autorizado"))), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2"
+    }, "Este concepto ya est\xE1 autorizado. El cambio se aplica cuando lo apruebe quien decide los cambios; mientras, sigue como est\xE1."), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFQu\xE9 quieres hacer?",
+      error: errs.kind
+    }, /*#__PURE__*/React.createElement(Options, {
+      col: true,
+      label: "\xBFQu\xE9 quieres hacer?",
+      items: [{
+        id: 'change',
+        label: 'Cambiar cantidad o precio'
+      }, {
+        id: 'remove',
+        label: 'Quitar este concepto'
+      }],
+      value: kind,
+      onChange: x => {
+        setKind(x);
+        setErrs(e => ({
+          ...e,
+          kind: null
+        }));
+      }
+    }))), kind === 'change' && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement(Field, {
+      label: "Cantidad",
+      id: "sf-cq",
+      error: errs.values
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-cq",
+      className: "sfr-input",
+      inputMode: "decimal",
+      value: q,
+      onChange: e => setQ(e.target.value.replace(/[^\d.]/g, ''))
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "Precio de cada pieza, sin IVA",
+      id: "sf-cp"
+    }, /*#__PURE__*/React.createElement(MoneyInput, {
+      id: "sf-cp",
+      value: p,
+      onChange: setP
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "Impuesto",
+      error: errs.vat
+    }, /*#__PURE__*/React.createElement(VatPicker, {
+      mode: vm,
+      pct: pct,
+      setMode: x => {
+        setVm(x);
+        setErrs(e => ({
+          ...e,
+          vat: null
+        }));
+      },
+      setPct: x => {
+        setPct(x);
+        setErrs(e => ({
+          ...e,
+          vat: null
+        }));
+      }
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sum tot"
+    }, /*#__PURE__*/React.createElement("span", null, "Nuevo total"), /*#__PURE__*/React.createElement("span", null, money(tot))), /*#__PURE__*/React.createElement(Uploader, {
+      requisitionId: r.id,
+      kind: "quote",
+      files: files,
+      setFiles: setFiles,
+      label: "Cotizaci\xF3n nueva (opcional)"
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFPor qu\xE9?",
+      id: "sf-cw",
+      error: errs.why
+    }, /*#__PURE__*/React.createElement("textarea", {
+      id: "sf-cw",
+      className: "sfr-input",
+      maxLength: 1000,
+      value: why,
+      onChange: e => {
+        setWhy(e.target.value);
+        setErrs(x => ({
+          ...x,
+          why: null
+        }));
+      }
+    }))), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: error
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement(Btn, {
+      busy: busy,
+      onClick: send
+    }, "Enviar para que lo decidan")));
+  }
+  // Corregir requisición cuando te preguntaron algo (antes de que se apruebe nada).
+  function Correct({
+    nav,
+    route
+  }) {
+    return /*#__PURE__*/React.createElement(Wizard, {
+      nav: nav,
+      route: {
+        ...route,
+        step: 1
+      }
+    });
+  }
+  Object.assign(SFR, {
+    TODO_ICON,
+    SECTIONS,
+    sectionOf,
+    mineSub,
+    MineCard,
+    Mine,
+    Wizard,
+    StepHead,
+    Step1,
+    DocStatus,
+    Step2,
+    draftOf,
+    ConceptForm,
+    Step3,
+    Sent,
+    Own,
+    RECEIPT,
+    Receipt,
+    ReceiptFields,
+    checkReceipt,
+    FilesField,
+    ReceiptForm,
+    ExpenseForm,
+    ChangeForm,
+    Correct
+  });
+  Object.assign(SFR.screens, {
+    mine: Mine,
+    wizard: Wizard,
+    sent: Sent,
+    receipt: ReceiptForm,
+    expense: ExpenseForm,
+    change: ChangeForm,
+    correct: Correct
+  });
+})();
+})();
+/* @@file sutifinanzas-req-autoriza.jsx */
+(function(){
+function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
+// H-SUTIFINANZAS-REQUISICIONES-001 · Requisiciones: pantallas de quien autoriza (revisar, por autorizar, listas, detalle).
+// Rediseño · etapa 3: lo programado de cada requisición, autorizar con motivo cuando pasa de lo programado y si Finanzas ya la revisó.
+// Etapa 4: Finanzas usa las mismas piezas en su revisión previa (sin la línea de su propia revisión).
+(function () {
+  const {
+    useState,
+    useEffect
+  } = React;
+  const SFR = window.SutifinanzasReq;
+  const {
+    Btn,
+    ChangeBanner,
+    ConceptCard,
+    DOCS,
+    ErrorNote,
+    Field,
+    Head,
+    Ico,
+    Loading,
+    Options,
+    Person,
+    R,
+    ReasonSheet,
+    STATE,
+    Sheet,
+    SignatureChoice,
+    Tag,
+    Viewer,
+    dateText,
+    daysAgo,
+    fileKind,
+    fullDate,
+    line,
+    money,
+    round2,
+    shortDate,
+    useLoad,
+    useSig,
+    waitText,
+    whenText
+  } = SFR;
+  const sum = list => round2(list.reduce((a, c) => a + Number(c.total || 0), 0));
+  const sumOf = (list, k) => round2(list.reduce((a, c) => a + Number(c[k] || 0), 0));
+  const lower = s => s ? s.charAt(0).toLowerCase() + s.slice(1) : '';
+  const live = r => r.concepts.filter(c => c.status === 'pending' || c.status === 'approved');
+  // Lo programado (N1B): lo ya autorizado más lo que se va a autorizar (todo lo pendiente o un solo concepto).
+  function planOf(r, only) {
+    const P = r.planned_total == null ? null : Number(r.planned_total);
+    const appr = sum(r.concepts.filter(c => c.status === 'approved'));
+    const pend = only ? Number(only.total) : sum(r.concepts.filter(c => c.status === 'pending'));
+    const after = round2(appr + pend);
+    return {
+      P,
+      appr,
+      pend,
+      after,
+      left: P == null ? null : round2(P - appr),
+      over: P == null ? 0 : Math.max(0, round2(after - P))
+    };
+  }
+  // Quién de Finanzas: si hay una sola persona que revisa, su nombre; si no, «Finanzas».
+  const financeName = r => (r.finance_reviewers || []).length === 1 ? r.finance_reviewers[0].name : 'Finanzas';
+  const ago = v => {
+    const d = daysAgo(v);
+    return d <= 0 ? 'Llegó hoy' : d === 1 ? 'Desde ayer' : 'Hace ' + d + ' días';
+  };
+  function WaitTag({
+    at,
+    long
+  }) {
+    return /*#__PURE__*/React.createElement(Tag, {
+      tone: daysAgo(at) >= 2 ? 'warn' : 'gray',
+      icon: "clock"
+    }, long ? waitText(at) : ago(at));
+  }
+  // «Ahora»: lo que sigue después de autorizada (comprobar, revisión del comprobante o cerrada).
+  const nowText = s => s === 'approved' || s === 'to_prove' ? 'por comprobar' : lower((STATE[s] || STATE.approved).label);
+  const plural = (n, one, many) => n === 1 ? '1 ' + one : n + ' ' + many;
+  const REASONS = ['El evento no se puede mover', 'Se repondrá con otra partida', 'Es una urgencia'];
+
+  // Cotización (o el documento que sea): se abre en el visor dentro de la app.
+  function QuoteBtn({
+    f,
+    c,
+    link
+  }) {
+    const [v, setV] = useState(false);
+    const label = (DOCS.find(x => x.id === f.doc_type) || {
+      label: 'Cotización'
+    }).label;
+    const k = fileKind(f);
+    return /*#__PURE__*/React.createElement(React.Fragment, null, link ? /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => setV(true)
+    }, label) : /*#__PURE__*/React.createElement(Btn, {
+      kind: "sec",
+      icon: "doc",
+      onClick: () => setV(true)
+    }, "Ver ", lower(label), " (", k === 'Foto' ? 'foto' : k, ")"), v && /*#__PURE__*/React.createElement(Viewer, {
+      file: f,
+      title: label + (c && c.provider ? ' · ' + c.provider : ''),
+      onClose: () => setV(false)
+    }));
+  }
+  function Who({
+    r
+  }) {
+    return /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card"
+    }, /*#__PURE__*/React.createElement(Person, {
+      p: r.requester,
+      sub: r.requester_secretariat
+    }), r.secretariat && r.secretariat.name !== r.requester_secretariat && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut",
+      style: {
+        marginTop: 8
+      }
+    }, "Para: ", r.secretariat.name));
+  }
+  function Hero({
+    r,
+    list,
+    s
+  }) {
+    return /*#__PURE__*/React.createElement("section", {
+      className: "sfr-hero"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "n"
+    }, r.name), /*#__PURE__*/React.createElement("div", {
+      className: "big"
+    }, money(sum(list))), /*#__PURE__*/React.createElement("div", {
+      className: "s"
+    }, s, r.is_test && ' · prueba'), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-hero-t"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Subtotal"), /*#__PURE__*/React.createElement("span", null, money(sumOf(list, 'subtotal')))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "IVA"), /*#__PURE__*/React.createElement("span", null, money(sumOf(list, 'vat'))))), /*#__PURE__*/React.createElement(SFR.FinalValue, {
+      v: r.final_value
+    }));
+  }
+  function Planned({
+    p
+  }) {
+    if (p.P == null) return /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Lo programado")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card sfr-mut2"
+    }, "Esta requisici\xF3n no tiene monto programado."));
+    const over = p.over > 0;
+    return /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Lo programado"), over ? /*#__PURE__*/React.createElement(Tag, {
+      tone: "red",
+      icon: "info"
+    }, "No alcanza") : /*#__PURE__*/React.createElement(Tag, {
+      tone: "ok",
+      icon: "check"
+    }, "S\xED alcanza")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kvr"
+    }, /*#__PURE__*/React.createElement("span", null, "Programado"), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(p.P))), p.appr > 0 && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kvr"
+    }, /*#__PURE__*/React.createElement("span", null, "Ya autorizado"), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(p.appr))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kvr"
+    }, /*#__PURE__*/React.createElement("span", null, p.appr > 0 ? 'Por autorizar' : 'Esta requisición'), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(p.pend))), over ? /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kvr tot red"
+    }, /*#__PURE__*/React.createElement("span", null, "Pasa por"), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(p.over))) : /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kvr tot"
+    }, /*#__PURE__*/React.createElement("span", null, "Quedar\xEDan"), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(round2(p.P - p.after))))));
+  }
+  // Guía visual (24A): lo que se puede saber con los datos; «El total coincide con las cotizaciones» no se puede comprobar y no se muestra.
+  function Checklist({
+    r,
+    self
+  }) {
+    const cs = r.concepts.filter(c => (c.status === 'pending' || c.status === 'approved') && !c.added_after_approval);
+    const withDoc = cs.filter(c => c.quotes.length).length;
+    const items = [];
+    if (cs.length) items.push([withDoc === cs.length, cs.length === 1 ? withDoc ? 'Cotización en el concepto' : 'El concepto va sin cotización' : withDoc === cs.length ? 'Cotización en los ' + cs.length + ' conceptos' : 'Cotización en ' + withDoc + ' de ' + cs.length + ' conceptos']);
+    items.push([!!(r.budget_item && r.needed_on && r.locality), 'Partida, fecha y localidad'], [!!r.justification, r.beneficiaries != null ? 'Justificación y personas beneficiadas' : 'Justificación']);
+    const fr = r.finance_review;
+    const all = items.every(x => x[0]) && (self || !!fr);
+    return /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Datos de la requisici\xF3n"), all && /*#__PURE__*/React.createElement(Tag, {
+      tone: "ok",
+      icon: "check"
+    }, "Completos")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card",
+      style: {
+        padding: '4px 16px'
+      }
+    }, items.map(([ok, t]) => /*#__PURE__*/React.createElement("div", {
+      key: t,
+      className: 'sfr-chk ' + (ok ? 'ok' : 'warn')
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: ok ? 'check' : 'info',
+      size: 20
+    }), t)), fr ? /*#__PURE__*/React.createElement("div", {
+      className: "sfr-chk ok"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 20
+    }), "Revisada por ", fr.by && fr.by.name) : !self && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-chk warn"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "clock",
+      size: 20
+    }), financeName(r), " a\xFAn no la revisa")));
+  }
+  function Purpose({
+    r
+  }) {
+    return /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Para qu\xE9 es")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card"
+    }, /*#__PURE__*/React.createElement("p", {
+      style: {
+        fontSize: 16,
+        fontWeight: 600
+      }
+    }, r.justification), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kv2",
+      style: {
+        borderTop: '1px solid #E6EAF1',
+        marginTop: 12,
+        paddingTop: 12
+      }
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Para el d\xEDa"), /*#__PURE__*/React.createElement("span", null, fullDate(r.needed_on))), r.beneficiaries != null && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Personas beneficiadas"), /*#__PURE__*/React.createElement("span", null, r.beneficiaries)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Partida"), /*#__PURE__*/React.createElement("span", null, r.budget_item && r.budget_item.name)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Localidad"), /*#__PURE__*/React.createElement("span", null, r.locality)))));
+  }
+  function Concepts({
+    r,
+    children
+  }) {
+    const list = r.concepts.filter(c => c.status !== 'removed');
+    return /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, plural(list.length, 'concepto', 'conceptos'))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list"
+    }, list.map(c => /*#__PURE__*/React.createElement(ConceptCard, {
+      key: c.id,
+      c: c
+    }, c.quotes.map(f => /*#__PURE__*/React.createElement(QuoteBtn, {
+      key: f.id,
+      f: f,
+      c: c
+    })), !c.quotes.length && !c.no_quote && !c.added_after_approval && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, "Sin cotizaci\xF3n"), children(c)))));
+  }
+
+  // ── Autorizar (11 · 12 · 18 · 19 · 67 · 69): firma; si pasa de lo programado, también el motivo ──
+  function AuthorizeSheet({
+    nav,
+    r,
+    c,
+    act,
+    onClose,
+    onReject
+  }) {
+    const m = nav.home && nav.home.member;
+    const sig = useSig(m);
+    const p = planOf(r, c);
+    const over = p.over > 0;
+    const who = r.requester && r.requester.name || 'Quien pidió';
+    const fin = financeName(r);
+    const [pick, setPick] = useState(''),
+      [t, setT] = useState(''),
+      [note, setNote] = useState(''),
+      [showNote, setShowNote] = useState(false),
+      [busy, setBusy] = useState(false),
+      [err, setErr] = useState(null);
+    const reason = t.trim() || pick;
+    const others = c ? r.concepts.filter(x => x.status === 'pending' && x.id !== c.id).length : 0;
+    const go = async () => {
+      setBusy(true);
+      setErr(null);
+      try {
+        const pay = {
+          ...sig.payload(),
+          ...(note.trim() ? {
+            note: note.trim()
+          } : {}),
+          ...(over ? {
+            reason
+          } : {})
+        };
+        if (c) await act('DECIDE_CONCEPT', {
+          concept_id: c.id,
+          concept_version: c.version,
+          decision: 'approve',
+          ...pay
+        }, 'Autorizaste «' + c.description + '».');else await act('DECIDE_REQUISITION', {
+          id: r.id,
+          decision: 'approve',
+          ...pay
+        }, 'Autorizaste la requisición.');
+        onClose();
+      } catch (e) {
+        setErr(e);
+      } finally {
+        setBusy(false);
+      }
+    };
+    return /*#__PURE__*/React.createElement(Sheet, {
+      title: over ? '¿Autorizar aunque pase de lo programado?' : c ? '¿Autorizar este concepto?' : '¿Autorizar esta requisición?',
+      onClose: onClose
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-box"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "t"
+    }, c ? c.description : r.name), /*#__PURE__*/React.createElement("span", {
+      className: "m",
+      style: {
+        fontSize: 22,
+        fontWeight: 900
+      }
+    }, money(c ? c.total : p.pend))), c ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, r.name, " \xB7 ", r.folio), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, who), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, line(c), c.provider ? ' · ' + c.provider : '')) : /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, r.folio), p.P != null && (over ? /*#__PURE__*/React.createElement(React.Fragment, null, c && /*#__PURE__*/React.createElement("div", {
+      className: "l"
+    }, "Quedan ", money(Math.max(0, p.left)), " de lo programado"), /*#__PURE__*/React.createElement("div", {
+      className: "l red"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "info",
+      size: 16
+    }), "Pasa de lo programado por ", money(p.over))) : /*#__PURE__*/React.createElement("div", {
+      className: "l ok"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 16
+    }), "Dentro de lo programado"))), over && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Field, {
+      label: c ? '¿Por qué lo autorizas?' : '¿Por qué la autorizas?'
+    }, /*#__PURE__*/React.createElement(Options, {
+      items: REASONS,
+      value: t.trim() ? null : pick,
+      onChange: x => {
+        setPick(x);
+        setT('');
+      },
+      label: "Motivos de ejemplo"
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: "O escribe el motivo",
+      id: "sf-why"
+    }, /*#__PURE__*/React.createElement("textarea", {
+      id: "sf-why",
+      className: "sfr-input",
+      maxLength: 1000,
+      value: t,
+      onChange: e => setT(e.target.value)
+    }))), /*#__PURE__*/React.createElement(SignatureChoice, _extends({
+      member: m
+    }, sig)), showNote ? /*#__PURE__*/React.createElement(Field, {
+      label: 'Comentario para ' + who,
+      id: "sf-an"
+    }, /*#__PURE__*/React.createElement("textarea", {
+      id: "sf-an",
+      className: "sfr-input",
+      maxLength: 1000,
+      value: note,
+      onChange: e => setNote(e.target.value)
+    })) : /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      style: {
+        alignSelf: 'flex-start'
+      },
+      onClick: () => setShowNote(true)
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "plus",
+      size: 16
+    }), "Agregar un comentario (opcional)"), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2"
+    }, over ? 'El motivo queda en el historial. ' + fin + ' lo verá en el seguimiento.' : c ? who + ' recibe un aviso y ' + fin + ' le da seguimiento.' + (others ? ' Los demás conceptos siguen esperando tu decisión.' : '') : who + ' recibe un aviso y ' + fin + ' empieza el seguimiento.'), over && !reason && /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut",
+      style: {
+        textAlign: 'center'
+      }
+    }, "Elige o escribe el motivo para continuar."), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: err
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-btns"
+    }, /*#__PURE__*/React.createElement(Btn, {
+      kind: "gray",
+      onClick: onClose
+    }, "Cancelar"), /*#__PURE__*/React.createElement(Btn, {
+      busy: busy,
+      disabled: !sig.ready || over && !reason,
+      onClick: go
+    }, "Autorizar y firmar")), onReject && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link gray",
+      style: {
+        alignSelf: 'center'
+      },
+      onClick: onReject
+    }, "No autorizar este concepto"));
+  }
+  // Hojas de motivo: no autorizar un concepto, comentar, pedir información y rechazar (13 · 14 · 20 · 71).
+  function sheetsFor({
+    r,
+    act,
+    setSheet
+  }) {
+    const who = r.requester && r.requester.name || 'Quien pidió';
+    const close = () => setSheet(null);
+    return {
+      rejectConcept: c => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
+        title: '¿No autorizar «' + c.description + '»?',
+        sub: r.name + ' · ' + money(c.total),
+        ask: "\xBFPor qu\xE9 no lo autorizas?",
+        examples: ['Falta la cotización', 'El precio es muy alto', 'No es necesario ahora'],
+        info: who + ' recibirá el motivo. Los demás conceptos de su requisición siguen igual.',
+        cta: "No autorizar",
+        danger: true,
+        onClose: close,
+        onSend: t => act('DECIDE_CONCEPT', {
+          concept_id: c.id,
+          concept_version: c.version,
+          decision: 'reject',
+          note: t
+        }, 'Listo: no autorizaste «' + c.description + '».')
+      })),
+      comment: c => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
+        title: 'Comentario sobre «' + c.description + '»',
+        sub: r.name + ' · ' + money(c.total),
+        ask: '¿Qué le quieres decir a ' + who + '?',
+        examples: ['Busca otra cotización', '¿Puedes bajar la cantidad?', 'El precio se ve alto', 'Cuida lo programado'],
+        info: who + ' lo verá en este concepto y en la conversación de su requisición. El concepto sigue esperando tu decisión.',
+        cta: "Enviar comentario",
+        onClose: close,
+        onSend: t => act('COMMENT_CONCEPT', {
+          concept_id: c.id,
+          text: t,
+          client_id: R().uuid()
+        }, 'Comentario enviado.')
+      })),
+      info: () => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
+        title: "Pedir informaci\xF3n",
+        sub: r.name + ' · ' + (r.folio || ''),
+        ask: "\xBFQu\xE9 necesitas saber?",
+        examples: ['¿Me mandas otra cotización?', 'Falta la cotización', '¿Para cuántas personas es?'],
+        info: who + ' recibirá tu pregunta y la verá en la conversación.',
+        cta: "Enviar pregunta",
+        onClose: close,
+        onSend: t => act('DECIDE_REQUISITION', {
+          id: r.id,
+          decision: 'info',
+          text: t
+        }, 'Le preguntaste a ' + SFR.first(who) + '.')
+      })),
+      reject: () => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
+        title: "Rechazar requisici\xF3n",
+        sub: r.name + ' · ' + money(sum(live(r))),
+        ask: "\xBFPor qu\xE9 la rechazas?",
+        examples: [planOf(r).over > 0 ? 'Pasa de lo programado' : 'No hay presupuesto en esta partida', 'El gasto no corresponde al sindicato', 'El monto es muy alto'],
+        info: who + ' recibirá el motivo. Puede hacer otra requisición.',
+        cta: "Rechazar",
+        danger: true,
+        onClose: close,
+        onSend: t => act('DECIDE_REQUISITION', {
+          id: r.id,
+          decision: 'reject',
+          note: t
+        }, 'Rechazaste la requisición.')
+      }))
+    };
+  }
+
+  // ── Revisar requisición (15 · 66 · 17) ──
   function Decide({
     nav,
     r,
@@ -6038,105 +8784,29 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     route
   }) {
     const pend = r.concepts.filter(c => c.status === 'pending');
-    const who = r.requester && r.requester.name;
-    const approveConcept = c => setSheet(/*#__PURE__*/React.createElement(ApproveSheet, {
+    const p = planOf(r);
+    const over = p.over > 0;
+    const sh = sheetsFor({
+      r,
+      act,
+      setSheet
+    });
+    const approve = c => setSheet(/*#__PURE__*/React.createElement(AuthorizeSheet, {
       nav: nav,
-      title: '¿Aprobar «' + c.description + '»?',
-      sub: r.name + ' · ' + r.folio,
-      total: c.total,
-      who: who,
+      r: r,
+      c: c,
+      act: act,
       onClose: () => setSheet(null),
-      onReject: () => rejectConcept(c),
-      extra: /*#__PURE__*/React.createElement("div", {
-        className: "sfr-mut"
-      }, line(c), " \xB7 ", c.provider),
-      onSign: p => act('DECIDE_CONCEPT', {
-        concept_id: c.id,
-        concept_version: c.version,
-        decision: 'approve',
-        ...p
-      }, 'Aprobaste «' + c.description + '».')
-    }));
-    const rejectConcept = c => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
-      title: '¿No aprobar «' + c.description + '»?',
-      sub: r.name + ' · ' + money(c.total),
-      ask: "\xBFPor qu\xE9 no lo apruebas?",
-      examples: ['Falta la cotización', 'El precio es muy alto', 'No es necesario ahora'],
-      info: who + ' recibirá el motivo. Los demás conceptos de su requisición siguen igual.',
-      cta: "No aprobar",
-      danger: true,
-      onClose: () => setSheet(null),
-      onSend: t => act('DECIDE_CONCEPT', {
-        concept_id: c.id,
-        concept_version: c.version,
-        decision: 'reject',
-        note: t
-      }, 'Listo: no aprobaste «' + c.description + '».')
-    }));
-    const comment = c => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
-      title: 'Comentario sobre «' + c.description + '»',
-      sub: r.name + ' · ' + money(c.total),
-      ask: '¿Qué le quieres decir a ' + who + '?',
-      examples: ['Busca otra cotización', '¿Puedes bajar la cantidad?', 'El precio se ve alto', 'Cuida el presupuesto de la partida'],
-      info: who + ' lo verá en este concepto y en la conversación de su requisición. El concepto sigue esperando tu decisión.',
-      cta: "Enviar comentario",
-      onClose: () => setSheet(null),
-      onSend: t => act('COMMENT_CONCEPT', {
-        concept_id: c.id,
-        text: t,
-        client_id: R().uuid()
-      }, 'Comentario enviado.')
-    }));
-    const approveAll = () => setSheet(/*#__PURE__*/React.createElement(ApproveSheet, {
-      nav: nav,
-      title: "\xBFAprobar esta requisici\xF3n?",
-      sub: r.name + ' · ' + r.folio,
-      total: pend.reduce((a, c) => a + Number(c.total), 0),
-      who: who,
-      onClose: () => setSheet(null),
-      onSign: p => act('DECIDE_REQUISITION', {
-        id: r.id,
-        decision: 'approve',
-        ...p
-      }, 'Aprobaste la requisición.')
-    }));
-    const info = () => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
-      title: "Pedir informaci\xF3n",
-      sub: r.name + ' · ' + r.folio,
-      ask: "\xBFQu\xE9 necesitas saber?",
-      examples: ['¿Me mandas otra cotización?', 'Falta la cotización', '¿Para cuántas personas es?'],
-      info: who + ' recibirá tu pregunta y la verá en la conversación.',
-      cta: "Enviar pregunta",
-      onClose: () => setSheet(null),
-      onSend: t => act('DECIDE_REQUISITION', {
-        id: r.id,
-        decision: 'info',
-        text: t
-      }, 'Le preguntaste a ' + first(who) + '.')
-    }));
-    const reject = () => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
-      title: "Rechazar requisici\xF3n",
-      sub: r.name + ' · ' + money(r.total),
-      ask: "\xBFPor qu\xE9 la rechazas?",
-      examples: ['No hay presupuesto en esta partida', 'El gasto no corresponde al sindicato', 'El monto es muy alto'],
-      info: who + ' recibirá el motivo. Puede hacer otra requisición.',
-      cta: "Rechazar",
-      danger: true,
-      onClose: () => setSheet(null),
-      onSend: t => act('DECIDE_REQUISITION', {
-        id: r.id,
-        decision: 'reject',
-        note: t
-      }, 'Rechazaste la requisición.')
+      onReject: c ? () => sh.rejectConcept(c) : null
     }));
     const pos = route.queue ? route.queue.indexOf(r.id) : -1;
     const next = pos >= 0 && pos < route.queue.length - 1 ? route.queue[pos + 1] : null;
     return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Revisar",
+      title: "Revisar requisici\xF3n",
       sub: pos >= 0 ? pos + 1 + ' de ' + route.queue.length : null,
       onBack: nav.back,
       right: /*#__PURE__*/React.createElement("button", {
-        className: "sfr-icon",
+        className: "sfr-icon wine",
         "aria-label": "Conversaci\xF3n",
         onClick: () => nav.go({
           name: 'chat',
@@ -6148,51 +8818,45 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       }))
     }), /*#__PURE__*/React.createElement("main", {
       className: "sfr-main"
-    }, /*#__PURE__*/React.createElement(Summary, {
+    }, /*#__PURE__*/React.createElement(Who, {
       r: r
-    }), r.info_open && /*#__PURE__*/React.createElement("div", {
+    }), /*#__PURE__*/React.createElement(Hero, {
+      r: r,
+      list: live(r),
+      s: [r.folio, r.submitted_at && lower(waitText(r.submitted_at))].filter(Boolean).join(' · ')
+    }), over && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-alert"
+    }, /*#__PURE__*/React.createElement("b", null, /*#__PURE__*/React.createElement(Ico, {
+      name: "info",
+      size: 18
+    }), "Pasa de lo programado"), "Pasa por ", money(p.over), " de lo programado. Puedes autorizarla si escribes el motivo."), r.info_open && /*#__PURE__*/React.createElement("div", {
       className: "sfr-note warn"
-    }, "Esperas su respuesta: \xAB", r.last_question && r.last_question.body, "\xBB"), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, r.counts.all === 1 ? '1 concepto' : r.counts.all + ' conceptos'), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-list"
-    }, r.concepts.filter(c => c.status !== 'removed').map(c => /*#__PURE__*/React.createElement(ConceptCard, {
-      key: c.id,
-      c: c
-    }, /*#__PURE__*/React.createElement(QuoteButtons, {
-      c: c
-    }), c.status === 'pending' && /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: 'flex',
-        gap: 16,
-        flexWrap: 'wrap'
-      }
+    }, "Esperas su respuesta: \xAB", r.last_question && r.last_question.body, "\xBB"), /*#__PURE__*/React.createElement(Planned, {
+      p: p
+    }), /*#__PURE__*/React.createElement(Checklist, {
+      r: r
+    }), /*#__PURE__*/React.createElement(Concepts, {
+      r: r
+    }, c => /*#__PURE__*/React.createElement(React.Fragment, null, c.status === 'pending' && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-acts"
     }, /*#__PURE__*/React.createElement("button", {
       className: "sfr-link",
-      onClick: () => approveConcept(c)
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "check",
-      size: 16
-    }), "Aprobar"), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => comment(c)
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "message",
-      size: 16
-    }), "Comentar"), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      style: {
-        color: '#B3261E'
-      },
-      onClick: () => rejectConcept(c)
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "close",
-      size: 16
-    }), "No aprobar")), /*#__PURE__*/React.createElement(ChangeBanner, {
+      onClick: () => approve(c)
+    }, "Autorizar"), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link gray",
+      onClick: () => sh.comment(c)
+    }, "Comentar"), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link gray",
+      onClick: () => sh.rejectConcept(c)
+    }, "No autorizar")), /*#__PURE__*/React.createElement(ChangeBanner, {
       c: c,
       r: r,
       act: act,
       setSheet: setSheet,
       nav: nav
-    }))))), !pend.length && /*#__PURE__*/React.createElement("div", {
+    }))), /*#__PURE__*/React.createElement(Purpose, {
+      r: r
+    }), !pend.length && /*#__PURE__*/React.createElement("div", {
       className: "sfr-note ok"
     }, "Ya decidiste todos los conceptos.", next && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("button", {
       className: "sfr-link",
@@ -6206,25 +8870,135 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }))))), pend.length > 0 && /*#__PURE__*/React.createElement("div", {
       className: "sfr-foot"
     }, /*#__PURE__*/React.createElement(Btn, {
-      icon: "sign",
-      onClick: approveAll
-    }, "Aprobar"), /*#__PURE__*/React.createElement("div", {
+      icon: "check",
+      onClick: () => approve(null)
+    }, over ? 'Autorizar con motivo' : 'Autorizar'), /*#__PURE__*/React.createElement("div", {
       className: "sfr-btns"
     }, /*#__PURE__*/React.createElement(Btn, {
       kind: "sec",
-      icon: "message",
       disabled: r.info_open,
-      onClick: info
+      onClick: sh.info
     }, "Pedir informaci\xF3n"), /*#__PURE__*/React.createElement(Btn, {
-      kind: "dan",
-      onClick: reject
+      kind: "gray",
+      onClick: sh.reject
     }, "Rechazar"))));
   }
+
+  // ── Detalle de una requisición de otra persona (22): estado, conceptos y para qué es ──
+  function View({
+    nav,
+    r,
+    act,
+    setSheet
+  }) {
+    const appr = r.concepts.filter(c => c.status === 'approved');
+    const done = appr.length > 0;
+    const by = (appr.find(c => c.decided_by) || {}).decided_by;
+    const rej = r.concepts.find(c => c.status === 'rejected' && c.decided_by);
+    const st = STATE[r.state] || STATE.review;
+    const row = (icon, label, onClick) => /*#__PURE__*/React.createElement("button", {
+      className: "sfr-rowlink",
+      onClick: onClick
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: icon,
+      size: 20
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, label), /*#__PURE__*/React.createElement(Ico, {
+      name: "chevR",
+      size: 17
+    }));
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Detalle",
+      sub: r.folio || 'Aún sin folio',
+      onBack: nav.back,
+      right: r.can.message && /*#__PURE__*/React.createElement("button", {
+        className: "sfr-icon wine",
+        "aria-label": "Conversaci\xF3n",
+        onClick: () => nav.go({
+          name: 'chat',
+          id: r.id
+        })
+      }, /*#__PURE__*/React.createElement(Ico, {
+        name: "message",
+        size: 22
+      }))
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement(Who, {
+      r: r
+    }), /*#__PURE__*/React.createElement(Hero, {
+      r: r,
+      list: done ? appr : r.state === 'rejected' ? r.concepts.filter(c => c.status !== 'removed') : live(r),
+      s: r.submitted_at ? 'Enviada el ' + shortDate(r.submitted_at) : 'Aún sin enviar'
+    }), r.status === 'deleted' ? /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note err"
+    }, "Esta requisici\xF3n est\xE1 borrada.") : done ? /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note ok"
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        fontWeight: 900
+      }
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 18
+    }), "Autorizada", r.decided_at ? ' el ' + shortDate(r.decided_at) : '', by ? ' por ' + by.name : ''), /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: '#14213D',
+        fontWeight: 600
+      }
+    }, "Ahora: ", nowText(r.state), ".")) : r.state === 'rejected' ? /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note err"
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 900
+      }
+    }, "Rechazada", r.decided_at ? ' el ' + shortDate(r.decided_at) : '', rej && rej.decided_by ? ' por ' + rej.decided_by.name : ''), rej && rej.decision_note && /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: '#14213D',
+        fontWeight: 600
+      }
+    }, "Motivo: \xAB", rej.decision_note, "\xBB")) : /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note warn"
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 900
+      }
+    }, st.label), r.submitted_at && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 600
+      }
+    }, waitText(r.submitted_at), ".")), /*#__PURE__*/React.createElement(Concepts, {
+      r: r
+    }, c => /*#__PURE__*/React.createElement(ChangeBanner, {
+      c: c,
+      r: r,
+      act: act,
+      setSheet: setSheet,
+      nav: nav
+    })), /*#__PURE__*/React.createElement(Purpose, {
+      r: r
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card sfr-rows"
+    }, row('clock', 'Historial de cambios', () => nav.go({
+      name: 'history',
+      id: r.id
+    })))));
+  }
+
+  // ── Por autorizar (09 · 10 · 68 · 24 · 46) ──
   function Authorize({
     nav
   }) {
     const [tab, setTab] = useState('req'),
-      [flt, setFlt] = useState('all');
+      [flt, setFlt] = useState('all'),
+      [sheet, setSheet] = useState(null);
     const list = useLoad(async () => {
       const l = await R().command('LIST', {
         scope: 'pending'
@@ -6238,7 +9012,6 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         det: det.filter(Boolean)
       };
     }, []);
-    const [sheet, setSheet] = useState(null);
     const data = list.data;
     const none = !!data && !data.reqs.length;
     const done = useLoad(async () => {
@@ -6252,283 +9025,314 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }, [none]);
     const reqs = data ? data.reqs : [];
     const queue = reqs.map(x => x.id);
+    const byId = {};
+    (data ? data.det : []).forEach(r => {
+      byId[r.id] = r;
+    });
     const concepts = data ? data.det.flatMap(r => r.concepts.filter(c => c.status === 'pending').map(c => ({
       c,
       r
     }))) : [];
     const shown = concepts.filter(({
       c
-    }) => flt === 'all' || (flt === 'with' ? c.quotes.length > 0 : c.quotes.length === 0));
+    }) => flt === 'all' || (flt === 'with' ? c.quotes.length > 0 : !c.quotes.length));
+    const groups = [];
+    shown.forEach(x => {
+      let g = groups.find(y => y.r.id === x.r.id);
+      if (!g) {
+        g = {
+          r: x.r,
+          items: []
+        };
+        groups.push(g);
+      }
+      g.items.push(x.c);
+    });
     const act = async (action, payload, ok) => {
       await R().command(action, payload);
       nav.toast(ok);
       nav.refreshHome();
       await list.reload();
     };
-    const sum = v => v.reduce((a, x) => a + Number(x), 0);
-    const approve = ({
-      c,
-      r
-    }) => setSheet(/*#__PURE__*/React.createElement(ApproveSheet, {
+    const me = nav.home && nav.home.member && nav.home.member.id;
+    const close = () => setSheet(null);
+    const approve = (c, r) => setSheet(/*#__PURE__*/React.createElement(AuthorizeSheet, {
       nav: nav,
-      title: '¿Aprobar «' + c.description + '»?',
-      sub: r.name + ' · ' + r.folio,
-      total: c.total,
-      who: r.requester.name,
-      extra: /*#__PURE__*/React.createElement("div", {
-        className: "sfr-mut"
-      }, line(c), " \xB7 ", c.provider),
-      onClose: () => setSheet(null),
-      onReject: () => reject({
-        c,
-        r
-      }),
-      onSign: async p => {
-        await act('DECIDE_CONCEPT', {
-          concept_id: c.id,
-          concept_version: c.version,
-          decision: 'approve',
-          ...p
-        }, 'Aprobaste «' + c.description + '».');
-        await nav.refreshHome();
-      }
+      r: r,
+      c: c,
+      act: act,
+      onClose: close,
+      onReject: () => sheetsFor({
+        r,
+        act,
+        setSheet
+      }).rejectConcept(c)
     }));
-    const reject = ({
-      c,
-      r
-    }) => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
-      title: '¿No aprobar «' + c.description + '»?',
-      sub: r.name + ' · ' + money(c.total),
-      ask: "\xBFPor qu\xE9 no lo apruebas?",
-      examples: ['Falta la cotización', 'El precio es muy alto', 'No es necesario ahora'],
-      info: r.requester.name + ' recibirá el motivo. Los demás conceptos de su requisición siguen igual.',
-      cta: "No aprobar",
-      danger: true,
-      onClose: () => setSheet(null),
-      onSend: t => act('DECIDE_CONCEPT', {
-        concept_id: c.id,
-        concept_version: c.version,
-        decision: 'reject',
-        note: t
-      }, 'Listo.')
-    }));
-    const comment = ({
-      c,
-      r
-    }) => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
-      title: 'Comentario sobre «' + c.description + '»',
-      sub: r.name + ' · ' + money(c.total),
-      ask: '¿Qué le quieres decir a ' + r.requester.name + '?',
-      examples: ['Busca otra cotización', '¿Puedes bajar la cantidad?', 'El precio se ve alto', 'Cuida el presupuesto de la partida'],
-      info: r.requester.name + ' lo verá en este concepto y en la conversación de su requisición. El concepto sigue esperando tu decisión.',
-      cta: "Enviar comentario",
-      onClose: () => setSheet(null),
-      onSend: t => act('COMMENT_CONCEPT', {
-        concept_id: c.id,
-        text: t,
-        client_id: R().uuid()
-      }, 'Comentario enviado.')
-    }));
+    const totalOf = x => byId[x.id] ? sum(live(byId[x.id])) : Number(x.total);
     const Chip = window.ChipBar;
     const empty = data && (tab === 'req' ? !reqs.length : !concepts.length);
-    let lastReq = null;
     return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
       title: "Por autorizar",
       onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-tabs",
+      role: "tablist"
+    }, [['req', 'Por requisición'], ['con', 'Por concepto']].map(([id, l]) => /*#__PURE__*/React.createElement("button", {
+      key: id,
+      role: "tab",
+      "aria-selected": tab === id,
+      onClick: () => setTab(id)
+    }, l))), /*#__PURE__*/React.createElement("main", {
       className: "sfr-main"
-    }, /*#__PURE__*/React.createElement(Chip, {
-      items: [{
-        id: 'req',
-        label: 'Por requisición'
-      }, {
-        id: 'con',
-        label: 'Por concepto'
-      }],
-      value: tab,
-      onChange: setTab
-    }), /*#__PURE__*/React.createElement(ErrorNote, {
+    }, /*#__PURE__*/React.createElement(ErrorNote, {
       error: list.error,
       retry: list.reload
-    }), !data ? /*#__PURE__*/React.createElement(Loading, null) : empty ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Empty, {
-      icon: "checkCircle",
-      title: tab === 'req' ? 'Ya no tienes nada por autorizar' : 'Ya no tienes conceptos por autorizar',
-      text: "Te avisaremos cuando llegue otra requisici\xF3n."
-    }), (done.data || []).length > 0 && /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "Decididas hoy"), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-list"
-    }, done.data.map(x => /*#__PURE__*/React.createElement("button", {
-      key: x.id,
-      className: "sfr-item",
-      onClick: () => nav.go({
-        name: 'detail',
-        id: x.id,
-        mode: 'view'
-      })
-    }, /*#__PURE__*/React.createElement(Badge, {
-      state: x.state === 'rejected' ? 'rejected' : 'approved'
-    }), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-row",
+    }), !data ? /*#__PURE__*/React.createElement(Loading, null) : empty ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-done",
+      role: "status"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "c"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 30
+    })), /*#__PURE__*/React.createElement("b", null, tab === 'req' ? 'Ya no tienes nada por autorizar' : 'Ya no tienes conceptos por autorizar'), /*#__PURE__*/React.createElement("p", null, "Te avisaremos cuando llegue otra requisici\xF3n.")), (done.data || []).length > 0 && /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Decididas hoy")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card",
       style: {
-        marginTop: 8
+        padding: '4px 16px'
       }
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "t"
-    }, x.name), /*#__PURE__*/React.createElement("span", {
-      className: "m"
-    }, money(x.total))), /*#__PURE__*/React.createElement("span", {
+    }, done.data.map(x => {
+      const no = x.state === 'rejected';
+      return /*#__PURE__*/React.createElement("button", {
+        key: x.id,
+        className: "sfr-dec",
+        onClick: () => nav.go({
+          name: 'detail',
+          id: x.id,
+          mode: 'view'
+        })
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          minWidth: 0
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          display: 'block',
+          fontSize: 16,
+          fontWeight: 800
+        }
+      }, x.name), /*#__PURE__*/React.createElement("span", {
+        className: "sfr-mut2",
+        style: {
+          display: 'block'
+        }
+      }, x.requester.name), /*#__PURE__*/React.createElement("span", {
+        style: {
+          display: 'block',
+          fontSize: 14,
+          fontWeight: 800,
+          color: no ? '#B71C1C' : '#1F6B3A'
+        }
+      }, no ? 'Rechazada' : 'Autorizada')), /*#__PURE__*/React.createElement("span", {
+        style: {
+          flex: '0 0 auto',
+          fontSize: 17,
+          fontWeight: 800
+        }
+      }, money(no ? x.total : x.approved_total)));
+    })))) : tab === 'req' ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-tot"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, plural(reqs.length, 'requisición', 'requisiciones')), /*#__PURE__*/React.createElement("p", {
       className: "sfr-mut"
-    }, x.requester.name)))))) : tab === 'req' ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
-      className: "sfr-mut2"
-    }, /*#__PURE__*/React.createElement("b", null, reqs.length === 1 ? '1 requisición espera tu decisión' : reqs.length + ' requisiciones esperan tu decisión'), /*#__PURE__*/React.createElement("br", null), "Suman ", /*#__PURE__*/React.createElement("b", null, money(sum(reqs.map(x => x.total)))), ". La m\xE1s antigua va primero."), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-list"
-    }, reqs.map(x => /*#__PURE__*/React.createElement("button", {
-      key: x.id,
-      className: "sfr-item",
-      onClick: () => nav.go({
-        name: 'detail',
-        id: x.id,
-        mode: 'decide',
-        queue
-      })
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut",
-      style: {
-        fontWeight: 800
-      }
-    }, waitText(x.submitted_at)), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-row",
-      style: {
-        marginTop: 6
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "t"
-    }, x.name), /*#__PURE__*/React.createElement("span", {
+    }, "Revisa lo programado y que los datos est\xE9n bien.")), /*#__PURE__*/React.createElement("span", {
       className: "m"
-    }, money(x.total))), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut2",
-      style: {
-        display: 'block'
-      }
-    }, x.requester.name, " \xB7 ", x.secretariat.name), x.state === 'info' && /*#__PURE__*/React.createElement("span", {
-      className: "sfr-badge",
-      style: {
-        background: STATE.info.bg,
-        color: STATE.info.fg,
-        marginTop: 6
-      }
-    }, "Requiere informaci\xF3n"), x.counts.missing_quote > 0 && /*#__PURE__*/React.createElement("span", {
-      className: "sfr-badge",
-      style: {
-        background: '#FFF0E0',
-        color: '#8F4300',
-        marginTop: 6
-      }
-    }, "Incompleta: falta ", x.counts.missing_quote === 1 ? '1 cotización' : x.counts.missing_quote + ' cotizaciones'), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-row",
-      style: {
-        marginTop: 8
-      }
-    }, /*#__PURE__*/React.createElement("span", {
+    }, money(round2(reqs.reduce((a, x) => a + totalOf(x), 0))))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list"
+    }, reqs.map(x => {
+      const r = byId[x.id];
+      const p = r ? planOf(r) : null;
+      const miss = x.counts && x.counts.missing_quote || 0;
+      const noq = x.counts && x.counts.no_quote || 0;
+      return /*#__PURE__*/React.createElement("button", {
+        key: x.id,
+        className: "sfr-hc",
+        onClick: () => nav.go({
+          name: 'detail',
+          id: x.id,
+          mode: 'decide',
+          queue
+        })
+      }, /*#__PURE__*/React.createElement("span", {
+        className: "sfr-hc-h"
+      }, /*#__PURE__*/React.createElement("span", {
+        className: "sfr-row"
+      }, /*#__PURE__*/React.createElement("span", {
+        className: "t"
+      }, x.name), /*#__PURE__*/React.createElement("span", {
+        className: "m"
+      }, money(totalOf(x)))), /*#__PURE__*/React.createElement("span", {
+        className: "sfr-hc-meta"
+      }, x.requester.name, " \xB7 ", x.secretariat.name), /*#__PURE__*/React.createElement("span", {
+        className: "sfr-hc-tags"
+      }, /*#__PURE__*/React.createElement(WaitTag, {
+        at: x.submitted_at,
+        long: true
+      }), p && p.P != null && (p.over > 0 ? /*#__PURE__*/React.createElement(Tag, {
+        tone: "red",
+        icon: "info"
+      }, "Pasa de lo programado") : /*#__PURE__*/React.createElement(Tag, {
+        tone: "ok",
+        icon: "check"
+      }, "Dentro de lo programado")), x.state === 'info' && /*#__PURE__*/React.createElement(Tag, {
+        tone: "wine",
+        icon: "message"
+      }, "Requiere informaci\xF3n"), miss > 0 && /*#__PURE__*/React.createElement(Tag, {
+        tone: "red",
+        icon: "info"
+      }, miss === 1 ? 'Falta 1 cotización' : 'Faltan ' + miss + ' cotizaciones'), noq > 0 && /*#__PURE__*/React.createElement(Tag, {
+        tone: "warn",
+        icon: "info"
+      }, "Sin cotizaci\xF3n"))), /*#__PURE__*/React.createElement("span", {
+        className: "sfr-hc-r"
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          flex: 1,
+          minWidth: 0
+        }
+      }, /*#__PURE__*/React.createElement("b", null, "Revisar"), /*#__PURE__*/React.createElement("span", {
+        className: "x"
+      }, x.folio)), /*#__PURE__*/React.createElement(Ico, {
+        name: "chevR",
+        size: 18
+      })));
+    }))) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-tot"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, plural(concepts.length, 'concepto', 'conceptos')), /*#__PURE__*/React.createElement("p", {
       className: "sfr-mut"
-    }, x.folio), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-link",
-      style: {
-        padding: 0,
-        minHeight: 0
-      }
-    }, "Revisar", /*#__PURE__*/React.createElement(Ico, {
-      name: "chevR",
-      size: 16
-    }))))))) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
-      className: "sfr-mut2"
-    }, /*#__PURE__*/React.createElement("b", null, concepts.length === 1 ? '1 concepto espera tu decisión' : concepts.length + ' conceptos esperan tu decisión'), /*#__PURE__*/React.createElement("br", null), "Suman ", /*#__PURE__*/React.createElement("b", null, money(sum(concepts.map(x => x.c.total)))), ". Toca un concepto para aprobarlo."), /*#__PURE__*/React.createElement(Chip, {
+    }, "Revisa y autoriza uno por uno.")), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(sum(concepts.map(x => x.c))))), /*#__PURE__*/React.createElement(Chip, {
       items: [{
         id: 'all',
-        label: 'Todos · ' + concepts.length
+        label: 'Todos ' + concepts.length
       }, {
         id: 'with',
-        label: 'Con cotización · ' + concepts.filter(x => x.c.quotes.length).length
+        label: 'Con cotización ' + concepts.filter(x => x.c.quotes.length).length
       }, {
         id: 'without',
-        label: 'Sin cotización · ' + concepts.filter(x => !x.c.quotes.length).length
+        label: 'Sin cotización ' + concepts.filter(x => !x.c.quotes.length).length
       }],
       value: flt,
-      onChange: setFlt
+      onChange: setFlt,
+      style: {
+        flex: '0 0 auto'
+      }
     }), /*#__PURE__*/React.createElement("div", {
       className: "sfr-list"
-    }, shown.map(x => {
-      const head = lastReq !== x.r.id;
-      lastReq = x.r.id;
-      return /*#__PURE__*/React.createElement(React.Fragment, {
-        key: x.c.id
-      }, head && /*#__PURE__*/React.createElement("div", {
-        style: {
-          marginTop: 6
-        }
+    }, groups.map(({
+      r,
+      items
+    }) => {
+      const p = planOf(r);
+      const ap = r.concepts.filter(c => c.status === 'approved').length;
+      const all = live(r).length;
+      return /*#__PURE__*/React.createElement("div", {
+        key: r.id,
+        className: "sfr-cc"
+      }, /*#__PURE__*/React.createElement("div", {
+        className: "sfr-cc-h"
       }, /*#__PURE__*/React.createElement("div", {
         className: "sfr-row"
       }, /*#__PURE__*/React.createElement("span", {
         className: "t"
-      }, x.r.name), /*#__PURE__*/React.createElement("span", {
-        className: "sfr-mut"
-      }, daysAgo(x.r.submitted_at) <= 0 ? 'Llegó hoy' : daysAgo(x.r.submitted_at) === 1 ? 'Desde ayer' : 'Hace ' + daysAgo(x.r.submitted_at) + ' días')), /*#__PURE__*/React.createElement("div", {
-        className: "sfr-mut"
-      }, x.r.requester.name, " \xB7 ", x.r.folio), /*#__PURE__*/React.createElement("div", {
-        className: "sfr-mut"
-      }, "Para: ", x.r.secretariat.name, ", ", dateText(x.r.needed_on))), /*#__PURE__*/React.createElement("div", {
-        className: "sfr-card",
-        role: "button",
-        tabIndex: 0,
-        style: {
-          cursor: 'pointer'
-        },
-        onClick: e => {
-          if (e.target.closest('button')) return;
-          approve(x);
-        },
-        onKeyDown: e => {
-          if (e.key === 'Enter') approve(x);
-        }
-      }, /*#__PURE__*/React.createElement("div", {
-        className: "sfr-row"
-      }, /*#__PURE__*/React.createElement("span", {
-        className: "t"
-      }, x.c.description), /*#__PURE__*/React.createElement("span", {
+      }, r.name), /*#__PURE__*/React.createElement("span", {
         className: "m"
-      }, money(x.c.total))), /*#__PURE__*/React.createElement("div", {
-        className: "sfr-mut"
-      }, line(x.c)), /*#__PURE__*/React.createElement("div", {
+      }, money(sum(live(r))))), /*#__PURE__*/React.createElement("div", {
         className: "sfr-mut2"
-      }, x.c.provider), x.c.comments.length > 0 && /*#__PURE__*/React.createElement("div", {
-        className: "sfr-note info",
-        style: {
-          padding: '8px 12px',
-          marginTop: 6
-        }
-      }, "Tu comentario: \xAB", x.c.comments[x.c.comments.length - 1].body, "\xBB"), /*#__PURE__*/React.createElement("div", {
-        style: {
-          display: 'flex',
-          gap: 14,
-          flexWrap: 'wrap'
-        }
-      }, x.c.quotes.length ? x.c.quotes.slice(0, 1).map(f => /*#__PURE__*/React.createElement(QuoteLink, {
-        key: f.id,
-        f: f
-      })) : /*#__PURE__*/React.createElement("span", {
-        className: "sfr-mut",
-        style: {
-          alignSelf: 'center'
-        }
-      }, "Sin cotizaci\xF3n"), /*#__PURE__*/React.createElement("button", {
-        className: "sfr-link",
-        onClick: () => comment(x)
-      }, "Comentar"), /*#__PURE__*/React.createElement("button", {
-        className: "sfr-link",
-        style: {
-          color: '#B3261E'
-        },
-        onClick: () => reject(x)
-      }, "No aprobar"))));
+      }, r.requester.name, " \xB7 ", r.folio), /*#__PURE__*/React.createElement("div", {
+        className: "sfr-mut2"
+      }, ap > 0 && p.P != null ? p.left >= 0 ? 'Quedan ' + money(p.left) + ' de lo programado' : 'Ya pasa de lo programado por ' + money(-p.left) : 'Para: ' + r.secretariat.name + ', ' + dateText(r.needed_on)), /*#__PURE__*/React.createElement("div", {
+        className: "sfr-cc-tags"
+      }, ap > 0 ? /*#__PURE__*/React.createElement(Tag, {
+        tone: "ok",
+        icon: "check"
+      }, ap, " de ", all, " autorizados") : /*#__PURE__*/React.createElement(WaitTag, {
+        at: r.submitted_at
+      }))), /*#__PURE__*/React.createElement("div", null, items.map(c => {
+        const o = planOf(r, c).over;
+        const last = c.comments[c.comments.length - 1];
+        return /*#__PURE__*/React.createElement("div", {
+          key: c.id,
+          className: "sfr-cg-r"
+        }, /*#__PURE__*/React.createElement("div", {
+          className: "sfr-cg-t"
+        }, /*#__PURE__*/React.createElement("div", {
+          style: {
+            minWidth: 0
+          }
+        }, /*#__PURE__*/React.createElement("div", {
+          style: {
+            fontSize: 17,
+            fontWeight: 800,
+            lineHeight: 1.3
+          }
+        }, c.description), c.provider && /*#__PURE__*/React.createElement("div", {
+          className: "sfr-mut2"
+        }, c.provider), /*#__PURE__*/React.createElement("div", {
+          className: "sfr-mut"
+        }, line(c))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
+          style: {
+            fontSize: 17,
+            fontWeight: 800
+          }
+        }, money(c.total)), /*#__PURE__*/React.createElement("button", {
+          className: "sfr-mini",
+          onClick: () => approve(c, r)
+        }, "Autorizar"))), o > 0 && /*#__PURE__*/React.createElement("div", {
+          className: "sfr-alert",
+          style: {
+            padding: '10px 12px'
+          }
+        }, /*#__PURE__*/React.createElement("b", {
+          style: {
+            margin: 0,
+            fontSize: 15
+          }
+        }, /*#__PURE__*/React.createElement(Ico, {
+          name: "info",
+          size: 16
+        }), "Pasa de lo programado por ", money(o), ". Pide motivo.")), last && /*#__PURE__*/React.createElement("div", {
+          className: "sfr-box",
+          style: {
+            padding: '10px 12px',
+            fontSize: 15,
+            fontWeight: 600
+          }
+        }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, last.author && last.author.id === me ? 'Tu comentario' : 'Comentario de ' + (last.author && last.author.name), ":"), " \xAB", last.body, "\xBB")), /*#__PURE__*/React.createElement("div", {
+          className: "sfr-acts"
+        }, c.quotes.length ? /*#__PURE__*/React.createElement(QuoteBtn, {
+          f: c.quotes[0],
+          c: c,
+          link: true
+        }) : /*#__PURE__*/React.createElement("span", {
+          className: "warn"
+        }, "Sin cotizaci\xF3n"), /*#__PURE__*/React.createElement("button", {
+          className: "sfr-link gray",
+          onClick: () => sheetsFor({
+            r,
+            act,
+            setSheet
+          }).comment(c)
+        }, "Comentar"), /*#__PURE__*/React.createElement("button", {
+          className: "sfr-link gray",
+          onClick: () => sheetsFor({
+            r,
+            act,
+            setSheet
+          }).rejectConcept(c)
+        }, "No autorizar")));
+      })));
     })))), tab === 'req' && reqs.length > 0 && /*#__PURE__*/React.createElement("div", {
       className: "sfr-foot"
     }, /*#__PURE__*/React.createElement(Btn, {
@@ -6538,33 +9342,18 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         mode: 'decide',
         queue
       })
-    }, "Empezar a revisar")), sheet);
+    }, "Empezar por la m\xE1s antigua")), sheet);
   }
   function QuoteLink({
     f
   }) {
-    const [b, setB] = useState(false);
-    return /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      disabled: b,
-      onClick: async () => {
-        setB(true);
-        try {
-          const r = await R().open(f.id, false);
-          window.open(r.url, '_blank', 'noopener');
-        } catch (e) {
-          alert(R().message(e));
-        } finally {
-          setB(false);
-        }
-      }
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "eye",
-      size: 16
-    }), b ? 'Abriendo…' : 'Cotización');
+    return /*#__PURE__*/React.createElement(QuoteBtn, {
+      f: f,
+      link: true
+    });
   }
 
-  // ── Listas: aprobadas · rechazadas · pendientes (solo ver) (21 · 23 · 35) ──
+  // ── Listas: autorizadas · rechazadas · pendientes (solo ver) (21 · 23 · 35) ──
   function List({
     nav,
     route
@@ -6576,109 +9365,625 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       const t = setTimeout(() => setTerm(q.trim()), 300);
       return () => clearTimeout(t);
     }, [q]);
-    const list = useLoad(() => R().command('LIST', {
-      scope,
-      q: term || undefined
-    }), [scope, term]);
+    // Rechazadas: el motivo está en el detalle de cada una.
+    const list = useLoad(async () => {
+      const l = await R().command('LIST', {
+        scope,
+        q: term || undefined
+      });
+      const why = {};
+      if (scope === 'rejected') {
+        const det = await Promise.all(l.slice(0, 25).map(x => R().command('GET', {
+          id: x.id
+        }).catch(() => null)));
+        det.forEach(r => {
+          const c = r && r.concepts.find(c => c.status === 'rejected' && c.decision_note);
+          if (c) why[r.id] = c.decision_note;
+        });
+      }
+      return {
+        l,
+        why
+      };
+    }, [scope, term]);
     const counts = nav.home && nav.home.counts || {};
-    const Chip = window.ChipBar;
-    const items = list.data || [];
-    const title = scope === 'pending' ? 'Requisiciones pendientes' : scope === 'rejected' ? 'Requisiciones rechazadas' : 'Requisiciones aprobadas';
+    const items = list.data ? list.data.l : [];
+    const why = list.data ? list.data.why : {};
+    const title = scope === 'pending' ? 'Requisiciones pendientes' : scope === 'rejected' ? 'Requisiciones rechazadas' : 'Requisiciones autorizadas';
     return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
       title: title,
       onBack: nav.back
     }), /*#__PURE__*/React.createElement("main", {
       className: "sfr-main"
-    }, scope !== 'pending' && /*#__PURE__*/React.createElement(Chip, {
-      items: [{
-        id: 'approved',
-        label: 'Aprobadas · ' + (counts.approved || 0)
-      }, {
-        id: 'rejected',
-        label: 'Rechazadas · ' + (counts.rejected || 0)
-      }],
-      value: scope,
-      onChange: setScope
-    }), /*#__PURE__*/React.createElement("input", {
+    }, scope !== 'pending' && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-seg",
+      style: {
+        gridTemplateColumns: '1fr 1fr',
+        margin: 0
+      }
+    }, [['approved', 'Autorizadas', counts.approved], ['rejected', 'Rechazadas', counts.rejected]].map(([id, l, n]) => /*#__PURE__*/React.createElement("button", {
+      key: id,
+      "aria-pressed": scope === id,
+      onClick: () => setScope(id)
+    }, /*#__PURE__*/React.createElement("b", null, n || 0), /*#__PURE__*/React.createElement("span", null, l)))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-search"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "ic",
+      "aria-hidden": "true"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "search",
+      size: 20
+    })), /*#__PURE__*/React.createElement("input", {
       className: "sfr-input",
-      placeholder: "Buscar",
-      "aria-label": "Buscar",
+      enterKeyHint: "search",
+      maxLength: 80,
+      placeholder: "Nombre, folio o qui\xE9n pidi\xF3",
+      "aria-label": "Buscar por nombre, folio o qui\xE9n pidi\xF3",
       value: q,
       onChange: e => setQ(e.target.value)
-    }), /*#__PURE__*/React.createElement(ErrorNote, {
+    }), q && /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "x",
+      "aria-label": "Borrar b\xFAsqueda",
+      onClick: () => setQ('')
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "close",
+      size: 20
+    }))), /*#__PURE__*/React.createElement(ErrorNote, {
       error: list.error,
       retry: list.reload
-    }), list.loading && !list.data ? /*#__PURE__*/React.createElement(Loading, null) : !items.length ? /*#__PURE__*/React.createElement(Empty, {
-      icon: "search",
-      title: term ? 'No encontramos requisiciones' : 'No hay requisiciones aquí'
-    }) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
-      className: "sfr-mut2"
-    }, scope === 'pending' ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("b", null, items.length === 1 ? '1 requisición espera autorización' : items.length + ' requisiciones esperan autorización'), /*#__PURE__*/React.createElement("br", null), "Suman ", /*#__PURE__*/React.createElement("b", null, money(items.reduce((a, x) => a + Number(x.total), 0))), ". La m\xE1s antigua va primero.") : scope === 'approved' ? 'Suman ' + money(items.reduce((a, x) => a + Number(x.approved_total), 0)) + '. La más reciente va primero.' : 'La más reciente va primero.'), /*#__PURE__*/React.createElement("div", {
+    }), list.loading && !list.data ? /*#__PURE__*/React.createElement(Loading, null) : !items.length ? /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card sfr-mut2",
+      style: {
+        textAlign: 'center'
+      }
+    }, term ? 'No encontramos requisiciones con «' + term + '».' : 'No hay requisiciones aquí.') : /*#__PURE__*/React.createElement(React.Fragment, null, scope === 'approved' ? /*#__PURE__*/React.createElement("div", {
+      className: "sfr-tot"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Total autorizado"), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut"
+    }, "La m\xE1s reciente va primero.")), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(items.reduce((a, x) => a + Number(x.approved_total), 0)))) : scope === 'pending' ? /*#__PURE__*/React.createElement("div", {
+      className: "sfr-tot"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, plural(items.length, 'requisición espera', 'requisiciones esperan'), " autorizaci\xF3n"), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut"
+    }, "La m\xE1s antigua va primero.")), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(items.reduce((a, x) => a + Number(x.total), 0)))) : /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut",
+      style: {
+        margin: '0 4px'
+      }
+    }, "La m\xE1s reciente va primero."), /*#__PURE__*/React.createElement("div", {
       className: "sfr-list"
     }, (scope === 'pending' ? [...items].reverse() : items).map(x => /*#__PURE__*/React.createElement("button", {
       key: x.id,
-      className: "sfr-item",
+      className: "sfr-hc",
       onClick: () => nav.go({
         name: 'detail',
         id: x.id,
         mode: 'view'
       })
-    }, scope === 'pending' ? /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut",
-      style: {
-        fontWeight: 800
-      }
-    }, waitText(x.submitted_at)) : /*#__PURE__*/React.createElement("span", {
-      style: {
-        display: 'flex',
-        gap: 8,
-        flexWrap: 'wrap',
-        alignItems: 'center'
-      }
-    }, /*#__PURE__*/React.createElement(Badge, {
-      state: scope === 'rejected' ? 'rejected' : 'approved'
-    }), scope === 'approved' && /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut"
-    }, "Ahora: ", STATE[x.state].label)), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-row",
-      style: {
-        marginTop: 8
-      }
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-h"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-row"
     }, /*#__PURE__*/React.createElement("span", {
       className: "t"
     }, x.name), /*#__PURE__*/React.createElement("span", {
       className: "m"
     }, money(scope === 'approved' ? x.approved_total : x.total))), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut2",
+      className: "sfr-hc-meta"
+    }, x.requester.name, " \xB7 ", x.secretariat.name), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-meta"
+    }, x.folio, x.decided_at && scope !== 'pending' ? ' · ' + whenText(scope === 'rejected' ? 'Rechazada' : 'Autorizada', x.decided_at) : ''), /*#__PURE__*/React.createElement(SFR.FinalLine, {
+      v: x.final_value
+    }), scope === 'pending' && /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-tags"
+    }, /*#__PURE__*/React.createElement(WaitTag, {
+      at: x.submitted_at,
+      long: true
+    }), (x.counts.missing_quote || 0) > 0 && /*#__PURE__*/React.createElement(Tag, {
+      tone: "red",
+      icon: "info"
+    }, x.counts.missing_quote === 1 ? 'Falta 1 cotización' : 'Faltan ' + x.counts.missing_quote + ' cotizaciones'))), scope === 'rejected' ? /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-r",
       style: {
-        display: 'block'
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+        gap: 4,
+        padding: '10px 14px'
       }
-    }, x.requester.name, " \xB7 ", x.secretariat.name), x.counts.missing_quote > 0 && scope === 'pending' && /*#__PURE__*/React.createElement("span", {
-      className: "sfr-badge",
+    }, /*#__PURE__*/React.createElement(Tag, {
+      tone: "red",
+      icon: "ban"
+    }, "Rechazada"), why[x.id] && /*#__PURE__*/React.createElement("span", {
       style: {
-        background: '#FFF0E0',
-        color: '#8F4300',
-        marginTop: 6
+        fontSize: 15,
+        fontWeight: 600
       }
-    }, "Incompleta: falta ", x.counts.missing_quote === 1 ? '1 cotización' : x.counts.missing_quote + ' cotizaciones'), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-row",
+    }, /*#__PURE__*/React.createElement("b", {
       style: {
-        marginTop: 8
+        display: 'inline'
       }
+    }, "Motivo"), " \xAB", why[x.id], "\xBB")) : /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-r"
     }, /*#__PURE__*/React.createElement("span", {
-      className: "sfr-mut"
-    }, x.folio, x.decided_at && scope !== 'pending' ? ' · ' + whenText(scope === 'rejected' ? 'Rechazada' : 'Aprobada', x.decided_at) : ''), /*#__PURE__*/React.createElement("span", {
-      className: "sfr-link",
       style: {
-        padding: 0,
-        minHeight: 0
+        flex: 1,
+        minWidth: 0
       }
-    }, "Ver", /*#__PURE__*/React.createElement(Ico, {
+    }, /*#__PURE__*/React.createElement("b", null, scope === 'approved' ? 'Ahora: ' + nowText(x.state) : 'Ver')), /*#__PURE__*/React.createElement(Ico, {
+      name: "chevR",
+      size: 18
+    }))))))));
+  }
+  Object.assign(SFR, {
+    Decide,
+    View,
+    Authorize,
+    QuoteLink,
+    List,
+    planOf,
+    Who,
+    Hero,
+    Checklist,
+    Purpose,
+    Concepts,
+    WaitTag,
+    liveConcepts: live,
+    sumTotal: sum
+  });
+  Object.assign(SFR.screens, {
+    authorize: Authorize,
+    list: List
+  });
+})();
+})();
+/* @@file sutifinanzas-req-finanzas.jsx */
+(function(){
+function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
+// H-SUTIFINANZAS-REQUISICIONES-001 · Requisiciones: pantallas de Finanzas (seguimiento, clasificar, avisos, comprobaciones).
+// Rediseño · etapa 4: revisión previa sin autorizar (marcar revisada o pedir corrección) y fecha límite para comprobar.
+// Rediseño · etapa 5: seguimiento con el estilo nuevo, revisar comprobante, reembolsos y devoluciones, y terminar seguimiento.
+// Ajustes del 2026-12-28: la devolución pendiente impide terminar, «No aplica», corregir y borrar lo registrado.
+// Ajustes del 2026-12-29: los «Reintegros» se llaman «Devoluciones» y se muestra el valor final.
+(function () {
+  const {
+    useState,
+    useEffect,
+    useRef,
+    useCallback,
+    useMemo
+  } = React;
+  const SFR = window.SutifinanzasReq;
+  const {
+    Btn,
+    ChangeBanner,
+    DueTag,
+    Empty,
+    ErrorNote,
+    Field,
+    FileChip,
+    FinalLine,
+    FinalValue,
+    Head,
+    Ico,
+    Loading,
+    Missing,
+    MoneyInput,
+    Options,
+    Person,
+    QuoteButtons,
+    R,
+    ReasonSheet,
+    Sheet,
+    Suggest,
+    Tag,
+    Uploader,
+    dateText,
+    dueOf,
+    first,
+    fullDate,
+    line,
+    money,
+    plural,
+    round2,
+    shortDate,
+    timeText,
+    today,
+    useDetail,
+    useLoad,
+    waitText,
+    whenText
+  } = SFR;
+  // Piezas de la revisión de quien autoriza (se leen al pintar: viven en sutifinanzas-req-autoriza.jsx).
+  const Who = p => React.createElement(SFR.Who, p),
+    Hero = p => React.createElement(SFR.Hero, p),
+    Checklist = p => React.createElement(SFR.Checklist, p),
+    Purpose = p => React.createElement(SFR.Purpose, p),
+    Concepts = p => React.createElement(SFR.Concepts, p),
+    WaitTag = p => React.createElement(SFR.WaitTag, p);
+  const bossOf = r => (r.readers || []).find(p => !r.requester || p.id !== r.requester.id);
+  const quoteTag = x => {
+    const n = x.counts && x.counts.missing_quote || 0,
+      k = x.counts && x.counts.no_quote || 0;
+    return /*#__PURE__*/React.createElement(React.Fragment, null, n > 0 && /*#__PURE__*/React.createElement(Tag, {
+      tone: "red",
+      icon: "info"
+    }, n === 1 ? 'Falta 1 cotización' : 'Faltan ' + n + ' cotizaciones'), k > 0 && /*#__PURE__*/React.createElement(Tag, {
+      tone: "warn",
+      icon: "info"
+    }, "Sin cotizaci\xF3n"));
+  };
+
+  // ── Revisión previa (35 · 65): Finanzas revisa antes de que se autorice; no autoriza (respuestas 4 y 6A) ──
+  function ToReview({
+    nav
+  }) {
+    const list = useLoad(async () => {
+      const l = await R().command('LIST', {
+        scope: 'pending'
+      });
+      return [...l].sort((a, b) => String(a.submitted_at || '').localeCompare(String(b.submitted_at || '')));
+    }, []);
+    const items = list.data || [];
+    const todo = items.filter(x => !x.finance_reviewed),
+      done = items.filter(x => x.finance_reviewed);
+    const card = x => /*#__PURE__*/React.createElement("button", {
+      key: x.id,
+      className: "sfr-hc",
+      onClick: () => nav.go({
+        name: 'detail',
+        id: x.id
+      })
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-h"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "sfr-row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "t"
+    }, x.name), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(x.total))), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-meta"
+    }, x.requester.name, " \xB7 ", x.secretariat.name), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-meta"
+    }, x.folio), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-tags"
+    }, x.finance_reviewed ? /*#__PURE__*/React.createElement(Tag, {
+      tone: "ok",
+      icon: "check"
+    }, "Revisada") : /*#__PURE__*/React.createElement(WaitTag, {
+      at: x.submitted_at,
+      long: true
+    }), x.state === 'info' && /*#__PURE__*/React.createElement(Tag, {
+      tone: "wine",
+      icon: "message"
+    }, x.correction_open ? 'Pediste corrección' : 'Requiere información'), quoteTag(x))), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-r"
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, /*#__PURE__*/React.createElement("b", null, x.finance_reviewed ? 'Ver' : 'Revisar')), /*#__PURE__*/React.createElement(Ico, {
+      name: "chevR",
+      size: 18
+    })));
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Requisiciones por revisar",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement(ErrorNote, {
+      error: list.error,
+      retry: list.reload
+    }), !list.data ? /*#__PURE__*/React.createElement(Loading, null) : !items.length ? /*#__PURE__*/React.createElement(Empty, {
+      icon: "checkCircle",
+      title: "No hay requisiciones por revisar",
+      text: "Cuando alguien env\xEDe una, aparecer\xE1 aqu\xED."
+    }) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-tot"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, plural(todo.length, 'requisición', 'requisiciones')), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut"
+    }, "Cuando se autoriza una, pasa a tu seguimiento, la hayas revisado o no.")), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(round2(todo.reduce((a, x) => a + Number(x.total || 0), 0))))), todo.length ? /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list"
+    }, todo.map(card)) : /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card sfr-mut2",
+      style: {
+        textAlign: 'center'
+      }
+    }, "Ya revisaste todas."), done.length > 0 && /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Ya revisadas"), /*#__PURE__*/React.createElement("span", {
+      className: "c"
+    }, "Esperan la autorizaci\xF3n")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list"
+    }, done.map(card))))));
+  }
+  function Prereview({
+    nav,
+    r,
+    act,
+    setSheet
+  }) {
+    const who = r.requester && r.requester.name || 'quien pidió';
+    const name = first(who);
+    const me = nav.home && nav.home.member;
+    const fr = r.finance_review;
+    const boss = bossOf(r);
+    const bossName = boss ? first(boss.name) : 'Quien autoriza';
+    const q = r.info_open && r.last_question;
+    const [busy, setBusy] = useState(false);
+    const mark = async () => {
+      setBusy(true);
+      try {
+        await act('FINANCE_REVIEW', {
+          id: r.id
+        }, 'Marcaste «' + r.name + '» como revisada.');
+        nav.back();
+      } catch (e) {
+        nav.toast(R().message(e));
+        setBusy(false);
+      }
+    };
+    const fix = () => {
+      const client = R().uuid();
+      setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
+        title: 'Pedir corrección a ' + name,
+        sub: r.name + ' · ' + (r.folio || ''),
+        ask: '¿Qué debe corregir ' + name + '?',
+        examples: ['Falta la cotización de un concepto', 'El total no coincide con la cotización', 'Revisa la partida o la localidad'],
+        info: name + ' verá tu mensaje y la requisición pasa a «Requiere información». ' + bossName + ' la puede autorizar de todos modos.',
+        cta: "Enviar",
+        onClose: () => setSheet(null),
+        onSend: t => act('FINANCE_CORRECTION', {
+          id: r.id,
+          text: t,
+          client_id: client
+        }, 'Le pediste a ' + name + ' que la corrija.')
+      }));
+    };
+    const asked = q && (q.author && me && q.author.id === me.id ? q.correction ? 'Le pediste corregir' : 'Le preguntaste' : (q.author && q.author.name || '') + (q.correction ? ' pidió corregir' : ' preguntó'));
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Revisar requisici\xF3n",
+      sub: r.folio,
+      onBack: nav.back,
+      right: r.can.message && /*#__PURE__*/React.createElement("button", {
+        className: "sfr-icon wine",
+        "aria-label": "Conversaci\xF3n",
+        onClick: () => nav.go({
+          name: 'chat',
+          id: r.id
+        })
+      }, /*#__PURE__*/React.createElement(Ico, {
+        name: "message",
+        size: 22
+      }))
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement(Who, {
+      r: r
+    }), /*#__PURE__*/React.createElement(Hero, {
+      r: r,
+      list: SFR.liveConcepts(r),
+      s: r.submitted_at ? waitText(r.submitted_at) : ''
+    }), fr && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note ok"
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        fontWeight: 900
+      }
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 18
+    }), fr.by && me && fr.by.id === me.id ? 'La revisaste' : 'La revisó ' + (fr.by && fr.by.name), " el ", shortDate(fr.at)), /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: '#14213D',
+        fontWeight: 600
+      }
+    }, "Espera que ", bossName, " la autorice.")), q && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note warn"
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 900
+      }
+    }, "Requiere informaci\xF3n"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 600
+      }
+    }, asked, ": \xAB", q.body, "\xBB")), r.concepts.some(c => c.status === 'approved') && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note info"
+    }, "Ya hay conceptos autorizados.", /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => nav.replace({
+        name: 'detail',
+        id: r.id,
+        mode: 'follow'
+      })
+    }, "Ir al seguimiento", /*#__PURE__*/React.createElement(Ico, {
       name: "chevR",
       size: 16
-    })))))))));
+    })))), /*#__PURE__*/React.createElement(Checklist, {
+      r: r,
+      self: true
+    }), /*#__PURE__*/React.createElement(Concepts, {
+      r: r
+    }, c => /*#__PURE__*/React.createElement(ChangeBanner, {
+      c: c,
+      r: r,
+      act: act,
+      setSheet: setSheet,
+      nav: nav
+    })), /*#__PURE__*/React.createElement(Purpose, {
+      r: r
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card sfr-rows"
+    }, /*#__PURE__*/React.createElement("button", {
+      className: "sfr-rowlink",
+      onClick: () => nav.go({
+        name: 'history',
+        id: r.id
+      })
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "clock",
+      size: 20
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, "Historial de cambios"), /*#__PURE__*/React.createElement(Ico, {
+      name: "chevR",
+      size: 17
+    })))), r.can.finance_review && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut",
+      style: {
+        textAlign: 'center',
+        margin: 0
+      }
+    }, bossName, " autoriza. Al hacerlo, pasa a tu seguimiento."), !fr && /*#__PURE__*/React.createElement(Btn, {
+      icon: "check",
+      busy: busy,
+      onClick: mark
+    }, "Marcar como revisada"), /*#__PURE__*/React.createElement(Btn, {
+      kind: "sec",
+      disabled: r.info_open,
+      onClick: fix
+    }, "Pedir correcci\xF3n a ", name)));
   }
 
+  // ── Fecha límite para comprobar (N10): Finanzas la pone al entrar a su seguimiento y la puede cambiar ──
+  function DeadlineSheet({
+    r,
+    act,
+    onClose
+  }) {
+    const cur = r.proof_deadline && r.proof_deadline.due_on;
+    const name = first(r.requester && r.requester.name);
+    const [v, setV] = useState(cur || ''),
+      [busy, setBusy] = useState(false),
+      [err, setErr] = useState(null);
+    const save = async () => {
+      setBusy(true);
+      setErr(null);
+      try {
+        await act('SET_DEADLINE', {
+          id: r.id,
+          due_on: v
+        }, cur ? 'Cambiaste la fecha límite. Le avisamos a ' + name + '.' : 'Pusiste la fecha límite. Le avisamos a ' + name + '.');
+        onClose();
+      } catch (e) {
+        setErr(e);
+        setBusy(false);
+      }
+    };
+    return /*#__PURE__*/React.createElement(Sheet, {
+      title: cur ? 'Cambiar la fecha límite' : 'Fecha límite para comprobar',
+      onClose: onClose
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-box"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "t"
+    }, r.name), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(r.approved_total))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, r.folio, " \xB7 ", r.requester && r.requester.name), cur && /*#__PURE__*/React.createElement("div", {
+      className: "l"
+    }, "Ahora: ", fullDate(cur))), /*#__PURE__*/React.createElement(Field, {
+      label: '¿Hasta qué día puede subir sus comprobantes ' + name + '?',
+      id: "sf-due"
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-due",
+      type: "date",
+      className: "sfr-input",
+      value: v,
+      onChange: e => setV(e.target.value)
+    })), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2"
+    }, name, " recibe un aviso", cur ? ' con la fecha nueva' : '', ". Si la fecha pasa, solo se marca en rojo: no se bloquea nada."), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: err
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-btns"
+    }, /*#__PURE__*/React.createElement(Btn, {
+      kind: "gray",
+      onClick: onClose
+    }, "Cancelar"), /*#__PURE__*/React.createElement(Btn, {
+      busy: busy,
+      disabled: !v || v === cur,
+      onClick: save
+    }, "Guardar fecha")));
+  }
+  function Deadline({
+    r,
+    act,
+    setSheet
+  }) {
+    const k = r.proof_deadline;
+    const open = () => setSheet(/*#__PURE__*/React.createElement(DeadlineSheet, {
+      r: r,
+      act: act,
+      onClose: () => setSheet(null)
+    }));
+    const proving = ['approved', 'to_prove'].includes(r.state);
+    if (!k && !(r.can.set_deadline && proving)) return null;
+    return /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Fecha l\xEDmite para comprobar")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card",
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 17,
+        fontWeight: 800
+      }
+    }, k ? fullDate(k.due_on) : 'Sin fecha límite'), k && proving && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 6
+      }
+    }, /*#__PURE__*/React.createElement(DueTag, {
+      due: k.due_on,
+      left: k.days_left
+    }))), k && r.can.set_deadline && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-mini",
+      onClick: open
+    }, "Cambiar")), !k && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut2",
+      style: {
+        margin: 0
+      }
+    }, "Ponla para que ", first(r.requester && r.requester.name), " sepa hasta cu\xE1ndo puede subir sus comprobantes."), /*#__PURE__*/React.createElement(Btn, {
+      icon: "clock",
+      onClick: open
+    }, "Poner fecha l\xEDmite"))));
+  }
+  const Receipt = p => React.createElement(SFR.Receipt, p);
   // ── Seguimiento (33 · 36 · 37 · 38 · 39 · 40 · 42) ──
   function Classify({
     nav
@@ -6707,7 +10012,10 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         label: 'Terminadas · ' + (b.data || []).length
       }],
       value: tab,
-      onChange: setTab
+      onChange: setTab,
+      style: {
+        flex: '0 0 auto'
+      }
     }), /*#__PURE__*/React.createElement(ErrorNote, {
       error: a.error || b.error,
       retry: () => {
@@ -6756,7 +10064,17 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       style: {
         display: 'block'
       }
-    }, x.folio, x.decided_at && ' · ' + whenText('Autorizada', x.decided_at)), /*#__PURE__*/React.createElement("span", {
+    }, x.folio, x.decided_at && ' · ' + whenText('Autorizada', x.decided_at)), /*#__PURE__*/React.createElement(FinalLine, {
+      v: x.final_value
+    }), tab === 'classify' && (!x.finance_reviewed || x.over_reason_by) && /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hc-tags"
+    }, !x.finance_reviewed && /*#__PURE__*/React.createElement(Tag, {
+      tone: "gray",
+      icon: "info"
+    }, "Autorizada sin tu revisi\xF3n"), x.over_reason_by && /*#__PURE__*/React.createElement(Tag, {
+      tone: "gray",
+      icon: "info"
+    }, "Con motivo de ", first(x.over_reason_by))), /*#__PURE__*/React.createElement("span", {
       className: "sfr-mut",
       style: {
         display: 'block',
@@ -6766,6 +10084,265 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }, x.counts.classified === x.counts.approved ? 'Todos los conceptos clasificados' : x.counts.classified + ' de ' + (x.counts.approved === 1 ? '1 concepto clasificado' : x.counts.approved + ' conceptos clasificados'))))))));
   }
   const CLS = [['expense_type', 'Tipo de gasto'], ['description', 'Descripción'], ['budget_type', 'Presupuesto'], ['payment_type', 'Tipo de pago'], ['payment_method', 'Forma de pago'], ['refund', 'Reembolso'], ['receipt_type', 'Comprobante']];
+  // ── Etapa 5 · Comprobación, reembolsos y devoluciones (36 · 42 · 61 · 62 · 63 · 64; respuestas N2, N3A y reglas 10 y 11) ──
+  const METHODS = [{
+    id: 'transferencia',
+    label: 'Transferencia'
+  }, {
+    id: 'efectivo',
+    label: 'Efectivo'
+  }, {
+    id: 'cheque',
+    label: 'Cheque'
+  }];
+  const PAY_WORD = {
+    efectivo: 'en efectivo',
+    tarjeta: 'con tarjeta',
+    transferencia: 'por transferencia'
+  };
+  const joinY = l => l.length < 2 ? l[0] || '' : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1];
+  const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  const OK = '#1F6B3A',
+    WARN = '#8F4300';
+  // Lo que falta para terminar el seguimiento, en palabras (regla 11).
+  function missingText(r) {
+    const m = r.followup && r.followup.missing || {};
+    const l = [];
+    if (m.proofs > 0) l.push(m.proofs === 1 ? '1 comprobante' : m.proofs + ' comprobantes');
+    if (m.classify > 0) l.push(m.classify === 1 ? '1 clasificación' : m.classify + ' clasificaciones');
+    if (m.refunds > 0) l.push(m.refunds === 1 ? '1 reembolso' : m.refunds + ' reembolsos');
+    if (m.returns > 0) l.push(m.returns === 1 ? '1 devolución' : m.returns + ' devoluciones');
+    if (!l.length) return '';
+    return (l.length === 1 && /^1 /.test(l[0]) ? 'Falta ' : 'Faltan ') + joinY(l) + '.';
+  }
+  function refundState(x) {
+    if (Number(x.pending) > 0) return ['Por registrar', WARN];
+    if (x.waiting === 'returned') return ['Espera el comprobante correcto', WARN];
+    if (x.waiting === 'in_review') return ['Comprobante en revisión', WARN];
+    return ['Entregado', OK];
+  }
+  // Confirmar antes de borrar un registro (o quitar un «No aplica»).
+  function ConfirmSheet({
+    title,
+    sub,
+    text,
+    cta,
+    onConfirm,
+    onClose
+  }) {
+    const [busy, setBusy] = useState(false),
+      [err, setErr] = useState(null);
+    const go = async () => {
+      setBusy(true);
+      setErr(null);
+      try {
+        await onConfirm();
+        onClose();
+      } catch (e) {
+        setErr(e);
+        setBusy(false);
+      }
+    };
+    return /*#__PURE__*/React.createElement(Sheet, {
+      title: title,
+      onClose: onClose
+    }, sub && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, sub), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut",
+      style: {
+        margin: 0
+      }
+    }, text), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: err
+    }), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-btns"
+    }, /*#__PURE__*/React.createElement(Btn, {
+      kind: "gray",
+      onClick: onClose
+    }, "Cancelar"), /*#__PURE__*/React.createElement(Btn, {
+      kind: "dan",
+      busy: busy,
+      onClick: go
+    }, cta)));
+  }
+  // «No aplica» (decisión del 2026-12-28): una devolución que no es dinero que regrese; el motivo es opcional.
+  function WaiveSheet({
+    x,
+    onSend,
+    onClose
+  }) {
+    return /*#__PURE__*/React.createElement(ReasonSheet, {
+      title: "\xBFMarcar \xABNo aplica\xBB?",
+      sub: x.description + ' · ' + money(x.pending),
+      ask: "\xBFPor qu\xE9 no aplica? (opcional)",
+      optional: true,
+      examples: ['Finanzas le pagó directo al proveedor', 'No se le entregó ese dinero'],
+      info: "La devoluci\xF3n deja de estar pendiente. Si te equivocas, lo puedes quitar en el seguimiento.",
+      cta: "No aplica",
+      onSend: onSend,
+      onClose: onClose
+    });
+  }
+  // «Comprobación y reembolso» del seguimiento: comprobantes, cada reembolso y cada devolución, y lo ya registrado
+  // (Finanzas lo puede corregir o borrar si se equivocó).
+  function Proving({
+    r,
+    nav,
+    act,
+    setSheet
+  }) {
+    const f = r.followup;
+    const appr = r.concepts.filter(c => c.status === 'approved');
+    if (!f || !appr.length) return null;
+    const k = {
+      accepted: 0,
+      in_review: 0,
+      returned: 0,
+      missing: 0
+    };
+    appr.forEach(c => {
+      k[c.proof] = (k[c.proof] || 0) + 1;
+    });
+    const all = k.accepted === appr.length;
+    const sub = all ? appr.length === 1 ? '1 de 1, correcto' : appr.length + ' de ' + appr.length + ', correctos' : cap(joinY([k.in_review > 0 && k.in_review + ' por revisar', k.returned > 0 && (k.returned === 1 ? '1 devuelto' : k.returned + ' devueltos'), k.missing > 0 && (k.missing === 1 ? 'falta 1' : 'faltan ' + k.missing)].filter(Boolean)));
+    const proved = appr.reduce((a, c) => a + c.receipts.filter(x => x.status === 'accepted' || x.status === 'in_review').reduce((b, x) => b + Number(x.total), 0), 0);
+    const next = appr.map(c => c.receipts.find(x => x.status === 'in_review')).find(Boolean);
+    const who = r.requester && r.requester.name;
+    const row = (key, title, s, tone, amount, onClick) => {
+      const inner = /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", {
+        style: {
+          flex: 1,
+          minWidth: 0
+        }
+      }, /*#__PURE__*/React.createElement("span", {
+        style: {
+          display: 'block'
+        }
+      }, title), /*#__PURE__*/React.createElement("span", {
+        style: {
+          display: 'block',
+          fontSize: 14,
+          fontWeight: 800,
+          color: tone
+        }
+      }, s)), /*#__PURE__*/React.createElement("span", {
+        style: {
+          fontVariantNumeric: 'tabular-nums'
+        }
+      }, money(amount)), onClick && /*#__PURE__*/React.createElement(Ico, {
+        name: "chevR",
+        size: 18
+      }));
+      return onClick ? /*#__PURE__*/React.createElement("button", {
+        key: key,
+        className: "sfr-rowlink",
+        onClick: onClick
+      }, inner) : /*#__PURE__*/React.createElement("div", {
+        key: key,
+        className: "sfr-rowlink",
+        style: {
+          cursor: 'default'
+        }
+      }, inner);
+    };
+    const settle = (x, kind) => () => nav.go({
+      name: 'settle',
+      id: r.id,
+      concept_id: x.concept_id,
+      kind
+    });
+    const retState = x => {
+      if (Number(x.pending) > 0) return [x.reason === 'removed' ? 'Por registrar · se quitó después de autorizarse' : 'Por registrar · se comprobó de menos', WARN];
+      if (Number(x.waived) > 0) return [Number(x.registered) > 0 ? 'Registrado · el resto no aplica' : 'No aplica', '#3D4A66'];
+      return ['Registrado', OK];
+    };
+    const del = x => setSheet(/*#__PURE__*/React.createElement(ConfirmSheet, {
+      title: x.waived ? '¿Quitar «No aplica»?' : x.kind === 'refund' ? '¿Borrar este reembolso?' : '¿Borrar esta devolución?',
+      sub: x.concept + ' · ' + money(x.amount),
+      text: (x.waived ? 'La devolución volverá a quedar pendiente.' : x.kind === 'refund' ? 'Volverá a quedar pendiente y lo podrás registrar de nuevo.' : 'Volverá a quedar pendiente y la podrás registrar de nuevo.') + (r.followup_done_at ? ' El seguimiento se abrirá otra vez.' : '') + ' Queda en el historial.',
+      cta: x.waived ? 'Quitar «No aplica»' : 'Borrar',
+      onClose: () => setSheet(null),
+      onConfirm: () => act('DELETE_SETTLEMENT', {
+        settlement_id: x.id
+      }, x.waived ? 'Quitaste «No aplica».' : x.kind === 'refund' ? 'Borraste el reembolso.' : 'Borraste la devolución.')
+    }));
+    return /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, f.refunds.length || f.returns.length ? 'Comprobación y reembolso' : 'Comprobación')), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card sfr-rows"
+    }, row('rc', 'Comprobantes', sub, all ? OK : WARN, proved, next && r.can.review_receipts ? () => nav.go({
+      name: 'receipt_review',
+      id: r.id,
+      receipt_id: next.id
+    }) : null), f.refunds.map(x => {
+      const [s, t] = refundState(x);
+      const ready = Number(x.pending) > 0;
+      return row('rf' + x.concept_id, 'Reembolso a ' + who + (f.refunds.length > 1 ? ' · ' + x.description : ''), s, t, ready ? x.pending : Number(x.due) > 0 ? x.due : x.receipt && x.receipt.total, ready && r.can.settle ? settle(x, 'refund') : x.waiting === 'in_review' && x.receipt && r.can.review_receipts ? () => nav.go({
+        name: 'receipt_review',
+        id: r.id,
+        receipt_id: x.receipt.id
+      }) : null);
+    }), f.returns.map(x => {
+      const open = Number(x.pending) > 0;
+      const [s, t] = retState(x);
+      return row('rt' + x.concept_id, 'Devolución · ' + x.description, s, t, open ? x.pending : x.due, open && r.can.settle ? settle(x, 'return') : null);
+    })), f.settlements.length > 0 && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list",
+      style: {
+        marginTop: 10
+      }
+    }, f.settlements.map(x => /*#__PURE__*/React.createElement("div", {
+      key: x.id,
+      className: "sfr-card",
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-row"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "t"
+    }, x.waived ? 'No aplica' : x.kind === 'refund' ? 'Reembolso' : 'Devolución', " \xB7 ", x.concept), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(x.amount))), x.waived ? x.note && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, "\xAB", x.note, "\xBB") : /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, (METHODS.find(m => m.id === x.method) || {}).label, " \xB7 ", fullDate(x.paid_on), " \xB7 ", x.recipient), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut"
+    }, x.waived ? 'Lo marcó' : 'Lo registró', " ", x.by && x.by.name, " el ", shortDate(x.created_at), x.updated_at ? ' · lo corrigió ' + (x.updated_by ? x.updated_by.name : '') + ' el ' + shortDate(x.updated_at) : ''), x.files.map(fl => /*#__PURE__*/React.createElement(FileChip, {
+      key: fl.id,
+      file: fl,
+      title: x.kind === 'refund' ? 'Comprobante del reembolso' : 'Comprobante de la devolución'
+    })), r.can.settle && /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        justifyContent: 'space-around',
+        gap: 12,
+        borderTop: '1px solid #E6EAF1'
+      }
+    }, !x.waived && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link gray",
+      onClick: () => nav.go({
+        name: 'settle',
+        id: r.id,
+        concept_id: x.concept_id,
+        kind: x.kind,
+        settlement_id: x.id
+      })
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "pencil",
+      size: 16
+    }), "Corregir"), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => del(x)
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: x.waived ? 'close' : 'trash',
+      size: 16
+    }), x.waived ? 'Quitar «No aplica»' : 'Borrar'))))));
+  }
   function Follow({
     nav,
     r,
@@ -6774,7 +10351,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
   }) {
     const appr = r.concepts.filter(c => c.status === 'approved');
     const done = appr.filter(c => c.classified_at).length;
-    const pct = appr.length ? Math.round(100 * done / appr.length) : 0;
+    const left = appr.length - done;
     const notices = r.messages.filter(x => x.kind === 'observation' || x.kind === 'requirement');
     const approvedBy = (r.concepts.find(c => c.decided_by && c.status === 'approved') || {}).decided_by;
     const name = first(r.requester && r.requester.name);
@@ -6792,11 +10369,13 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         setBusy(false);
       }
     };
+    const miss = missingText(r);
     return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
       title: "Seguimiento",
+      sub: r.folio,
       onBack: nav.back,
       right: /*#__PURE__*/React.createElement("button", {
-        className: "sfr-icon",
+        className: "sfr-icon wine",
         "aria-label": "Conversaci\xF3n",
         onClick: () => nav.go({
           name: 'chat',
@@ -6809,49 +10388,169 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }), /*#__PURE__*/React.createElement("main", {
       className: "sfr-main"
     }, /*#__PURE__*/React.createElement("section", {
-      className: "sfr-card"
-    }, approvedBy && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut",
-      style: {
-        fontWeight: 800
-      }
-    }, "Autorizada por ", approvedBy.name, r.decided_at && ' · ' + shortDate(r.decided_at)), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-row",
-      style: {
-        marginTop: 6
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "t",
-      style: {
-        fontSize: 20
-      }
-    }, r.name), /*#__PURE__*/React.createElement("span", {
+      className: "sfr-hero"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "n"
+    }, r.name), /*#__PURE__*/React.createElement("div", {
+      className: "big"
+    }, money(r.approved_total)), /*#__PURE__*/React.createElement("div", {
+      className: "s"
+    }, approvedBy ? 'Autorizada por ' + approvedBy.name + (r.decided_at ? ' · ' + shortDate(r.decided_at) : '') : 'Autorizada', r.is_test && ' · prueba'), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-hero-t"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Clasificados"), /*#__PURE__*/React.createElement("span", null, done, " de ", appr.length)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Para el d\xEDa"), /*#__PURE__*/React.createElement("span", null, r.needed_on ? shortDate(r.needed_on) : 'Sin fecha'))), /*#__PURE__*/React.createElement(FinalValue, {
+      v: r.final_value
+    })), (r.approval_reasons || []).map(a => /*#__PURE__*/React.createElement("div", {
+      key: a.id,
+      className: "sfr-alert warn"
+    }, /*#__PURE__*/React.createElement("b", null, /*#__PURE__*/React.createElement(Ico, {
+      name: "info",
+      size: 18
+    }), first(a.by && a.by.name), " autoriz\xF3 aunque pasa de lo programado"), a.concept && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2"
+    }, "Sobre \xAB", a.concept, "\xBB"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-quote"
+    }, "\xAB", a.reason, "\xBB"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sep"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kvr"
+    }, /*#__PURE__*/React.createElement("span", null, "Lo programado"), /*#__PURE__*/React.createElement("span", {
       className: "m"
-    }, money(r.approved_total))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, r.folio, r.is_test && ' · prueba'), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-kv",
+    }, money(a.planned_total))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kvr"
+    }, /*#__PURE__*/React.createElement("span", null, "Autorizado"), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(a.approved_after))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kvr red"
+    }, /*#__PURE__*/React.createElement("span", null, "Pas\xF3 por"), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(a.over)))))), !r.finance_review && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note gray"
+    }, /*#__PURE__*/React.createElement("div", {
       style: {
-        marginTop: 10
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        fontWeight: 900
       }
-    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Pidi\xF3"), /*#__PURE__*/React.createElement("span", null, r.requester && r.requester.name)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Secretar\xEDa"), /*#__PURE__*/React.createElement("span", null, r.secretariat && r.secretariat.name)), r.requester_secretariat && r.secretariat && r.requester_secretariat !== r.secretariat.name && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Secretar\xEDa de quien captur\xF3"), /*#__PURE__*/React.createElement("span", null, r.requester_secretariat)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Partida"), /*#__PURE__*/React.createElement("span", null, r.budget_item && r.budget_item.name)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Para el d\xEDa"), /*#__PURE__*/React.createElement("span", null, dateText(r.needed_on)))), /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "info",
+      size: 18
+    }), "Se autoriz\xF3 sin tu revisi\xF3n"), /*#__PURE__*/React.createElement("div", {
       style: {
-        marginTop: 12
+        fontWeight: 600
       }
+    }, "Pas\xF3 directo a tu seguimiento.")), /*#__PURE__*/React.createElement(Deadline, {
+      r: r,
+      act: act,
+      setSheet: setSheet
+    }), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Conceptos"), /*#__PURE__*/React.createElement("span", {
+      className: "c"
+    }, left > 0 ? left === 1 ? 'Falta 1' : 'Faltan ' + left : 'Todos clasificados')), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list"
+    }, appr.map(c => /*#__PURE__*/React.createElement("div", {
+      key: c.id,
+      id: 'sfr-c-' + c.id,
+      className: "sfr-cc"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-cc-h"
     }, /*#__PURE__*/React.createElement("div", {
       className: "sfr-row"
-    }, /*#__PURE__*/React.createElement("b", null, done === appr.length ? 'Todos los conceptos clasificados' : done + ' de ' + appr.length + ' conceptos clasificados'), /*#__PURE__*/React.createElement("span", {
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "t"
+    }, c.description), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(c.total))), /*#__PURE__*/React.createElement("div", {
       className: "sfr-mut"
-    }, pct, "%")), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-prog",
+    }, line(c), c.provider ? ' · ' + c.provider : ''), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-cc-tags"
+    }, c.classified_at ? /*#__PURE__*/React.createElement(Tag, {
+      tone: "ok",
+      icon: "check"
+    }, "Clasificado") : /*#__PURE__*/React.createElement(Tag, {
+      tone: "warn"
+    }, "Falta clasificar"))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-cc-b"
+    }, c.classified_at && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kv",
       style: {
-        marginTop: 6
+        gridTemplateColumns: '1fr 1fr'
       }
-    }, /*#__PURE__*/React.createElement("i", {
+    }, CLS.map(([k, l]) => /*#__PURE__*/React.createElement("div", {
+      key: k
+    }, /*#__PURE__*/React.createElement("b", null, l), /*#__PURE__*/React.createElement("span", null, (c.classification || {})[k] || 'No aplica')))), /*#__PURE__*/React.createElement(QuoteButtons, {
+      c: c
+    }), c.receipts.map(x => /*#__PURE__*/React.createElement(React.Fragment, {
+      key: x.id
+    }, /*#__PURE__*/React.createElement(Receipt, {
+      x: x,
+      c: c,
+      r: r,
+      nav: nav,
+      act: act,
+      setSheet: setSheet
+    }), x.status === 'in_review' && r.can.review_receipts && /*#__PURE__*/React.createElement(Btn, {
+      kind: "sec",
+      icon: "doc",
+      onClick: () => nav.go({
+        name: 'receipt_review',
+        id: r.id,
+        receipt_id: x.id
+      })
+    }, "Revisar comprobante"))), /*#__PURE__*/React.createElement(ChangeBanner, {
+      c: c,
+      r: r,
+      act: act,
+      setSheet: setSheet,
+      nav: nav
+    }), r.can.classify && (c.classified_at ? /*#__PURE__*/React.createElement("div", {
       style: {
-        transform: 'scaleX(' + pct / 100 + ')'
+        display: 'flex',
+        justifyContent: 'space-around',
+        gap: 16,
+        flexWrap: 'wrap',
+        borderTop: '1px solid #E6EAF1'
       }
-    })))), notices.length > 0 && /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "Avisos que enviaste"), /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link gray",
+      onClick: () => nav.go({
+        name: 'classify_concept',
+        id: r.id,
+        concept_id: c.id
+      })
+    }, "Cambiar clasificaci\xF3n"), r.can.notice && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => nav.go({
+        name: 'notice',
+        id: r.id,
+        concept_id: c.id
+      })
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "bell",
+      size: 16
+    }), "Avisar")) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Btn, {
+      onClick: () => nav.go({
+        name: 'classify_concept',
+        id: r.id,
+        concept_id: c.id
+      })
+    }, "Clasificar"), r.can.notice && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link",
+      onClick: () => nav.go({
+        name: 'notice',
+        id: r.id,
+        concept_id: c.id
+      })
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "bell",
+      size: 16
+    }), "Avisar a ", name)))))))), /*#__PURE__*/React.createElement(Proving, {
+      r: r,
+      nav: nav,
+      act: act,
+      setSheet: setSheet
+    }), notices.length > 0 && /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "Avisos que enviaste"), /*#__PURE__*/React.createElement("div", {
       className: "sfr-list"
     }, notices.map(x => /*#__PURE__*/React.createElement("div", {
       key: x.id,
@@ -6884,134 +10583,791 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       }
     }, x.concept ? 'Sobre «' + x.concept + '» · ' : '', shortDate(x.created_at)), /*#__PURE__*/React.createElement("div", {
       className: "sfr-quote"
-    }, "\xAB", x.body, "\xBB"))))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "Conceptos"), /*#__PURE__*/React.createElement("p", {
-      className: "sfr-mut",
-      style: {
-        marginTop: -8,
-        marginBottom: 10
-      }
-    }, "Toca uno para clasificarlo"), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-list"
-    }, appr.map(c => /*#__PURE__*/React.createElement("div", {
-      key: c.id,
-      id: 'sfr-c-' + c.id,
-      className: "sfr-card",
-      style: {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 6
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-row"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "t"
-    }, c.description), /*#__PURE__*/React.createElement("span", {
-      className: "m"
-    }, money(c.total))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, line(c), " \xB7 ", c.provider), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
-      className: "sfr-badge",
-      style: c.classified_at ? {
-        background: '#E6F5EE',
-        color: '#12704B'
-      } : {
-        background: '#FDF4E3',
-        color: '#7D5108'
-      }
-    }, c.classified_at ? 'Clasificado' : 'Sin clasificar')), c.classified_at && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-kv",
-      style: {
-        gridTemplateColumns: '1fr 1fr'
-      }
-    }, CLS.map(([k, l]) => /*#__PURE__*/React.createElement("div", {
-      key: k
-    }, /*#__PURE__*/React.createElement("b", null, l), /*#__PURE__*/React.createElement("span", null, (c.classification || {})[k] || 'No aplica')))), /*#__PURE__*/React.createElement(QuoteButtons, {
-      c: c
-    }), c.receipts.map(x => /*#__PURE__*/React.createElement(Receipt, {
-      key: x.id,
-      x: x,
-      c: c,
-      r: r,
-      nav: nav,
-      act: act,
-      setSheet: setSheet,
-      review: true
-    })), /*#__PURE__*/React.createElement(ChangeBanner, {
-      c: c,
-      r: r,
-      act: act,
-      setSheet: setSheet,
-      nav: nav
-    }), r.can.classify && /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: 'flex',
-        gap: 16,
-        flexWrap: 'wrap'
-      }
-    }, /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => nav.go({
-        name: 'classify_concept',
-        id: r.id,
-        concept_id: c.id
-      })
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "folder",
-      size: 16
-    }), c.classified_at ? 'Cambiar clasificación' : 'Clasificar'), r.can.notice && /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      onClick: () => nav.go({
-        name: 'notice',
-        id: r.id,
-        concept_id: c.id
-      })
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "bell",
-      size: 16
-    }), "Avisar")))))), r.can.notice && /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'flex-start'
-      }
-    }, /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
+    }, "\xAB", x.body, "\xBB"))))), r.can.notice && /*#__PURE__*/React.createElement(Btn, {
+      kind: "sec",
+      icon: "bell",
       onClick: () => nav.go({
         name: 'notice',
         id: r.id
       })
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "bell",
-      size: 16
-    }), "Avisar a ", name, " sobre toda la requisici\xF3n"), ['approved', 'to_prove'].includes(r.state) && /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
+    }, "Avisar a ", name, " sobre toda la requisici\xF3n"), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("h2", null, "Datos"), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kv",
+      style: {
+        gridTemplateColumns: '1fr 1fr'
+      }
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Pidi\xF3"), /*#__PURE__*/React.createElement("span", null, r.requester && r.requester.name)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Secretar\xEDa"), /*#__PURE__*/React.createElement("span", null, r.secretariat && r.secretariat.name)), r.requester_secretariat && r.secretariat && r.requester_secretariat !== r.secretariat.name && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Secretar\xEDa de quien captur\xF3"), /*#__PURE__*/React.createElement("span", null, r.requester_secretariat)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Partida"), /*#__PURE__*/React.createElement("span", null, r.budget_item && r.budget_item.name)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Para el d\xEDa"), /*#__PURE__*/React.createElement("span", null, dateText(r.needed_on)))))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card sfr-rows"
+    }, ['approved', 'to_prove'].includes(r.state) && r.can.notice && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-rowlink",
       disabled: busy,
       onClick: remind
     }, /*#__PURE__*/React.createElement(Ico, {
       name: "clock",
-      size: 16
-    }), "Recordar a ", name), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
+      size: 20
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, "Recordar a ", name)), /*#__PURE__*/React.createElement("button", {
+      className: "sfr-rowlink",
       onClick: () => nav.go({
         name: 'history',
         id: r.id
       })
     }, /*#__PURE__*/React.createElement(Ico, {
       name: "clock",
-      size: 16
-    }), "Historial de cambios")), r.followup_done_at && /*#__PURE__*/React.createElement("div", {
+      size: 20
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, "Historial de cambios"), /*#__PURE__*/React.createElement(Ico, {
+      name: "chevR",
+      size: 17
+    }))), r.followup_done_at && /*#__PURE__*/React.createElement("div", {
       className: "sfr-note ok"
-    }, "Seguimiento terminado.")), r.can.classify && !r.followup_done_at && /*#__PURE__*/React.createElement("div", {
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        fontWeight: 900
+      }
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 18
+    }), "Seguimiento terminado"))), r.can.classify && !r.followup_done_at && /*#__PURE__*/React.createElement("div", {
       className: "sfr-foot"
-    }, /*#__PURE__*/React.createElement(Btn, {
+    }, miss && /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut",
+      style: {
+        textAlign: 'center',
+        margin: 0
+      }
+    }, miss), /*#__PURE__*/React.createElement(Btn, {
       icon: "check",
       disabled: !r.can.finish_followup,
       onClick: () => act('FINISH_FOLLOWUP', {
         id: r.id
-      }, 'Terminaste el seguimiento.').catch(e => nav.toast(R().message(e)))
+      }, 'Terminaste el seguimiento. Le avisamos a ' + name + '.').catch(e => nav.toast(R().message(e)))
     }, "Terminar seguimiento")));
   }
-  function ClassifyConcept({
+  // Revisar un comprobante (63 · 64): lo que subió, lo que capturó y qué revisar; aceptar o devolver con motivo.
+  function ReceiptReview({
+    nav,
+    route
+  }) {
+    const d = useDetail(route.id);
+    const r = d.data;
+    const [sheet, setSheet] = useState(null),
+      [busy, setBusy] = useState(false);
+    const gone = useRef(false);
+    const c = r && r.concepts.find(k => k.receipts.some(x => x.id === route.receipt_id));
+    const x = c && c.receipts.find(k => k.id === route.receipt_id);
+    if (!r || !x) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Revisar comprobante",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, d.error ? /*#__PURE__*/React.createElement(ErrorNote, {
+      error: d.error,
+      retry: d.reload
+    }) : !r ? /*#__PURE__*/React.createElement(Loading, null) : /*#__PURE__*/React.createElement(Empty, {
+      icon: "checkCircle",
+      title: "Este comprobante ya no est\xE1",
+      text: "Quien lo subi\xF3 lo quit\xF3."
+    })));
+    const who = r.requester && r.requester.name;
+    const name = first(who);
+    const can = x.status === 'in_review' && r.can.review_receipts && c.status === 'approved';
+    const over = Number(x.total) > Number(c.total);
+    const run = async (data, ok) => {
+      await R().command('REVIEW_RECEIPT', {
+        receipt_id: x.id,
+        receipt_version: x.version,
+        ...data
+      });
+      nav.refreshHome();
+      nav.toast(ok);
+    };
+    const accept = async () => {
+      setBusy(true);
+      try {
+        await run({
+          decision: 'accept'
+        }, 'Aceptaste el comprobante de «' + c.description + '».');
+        nav.back();
+      } catch (e) {
+        nav.toast(R().message(e));
+        setBusy(false);
+      }
+    };
+    const give = () => setSheet(/*#__PURE__*/React.createElement(ReasonSheet, {
+      title: "\xBFDevolver este comprobante?",
+      sub: c.description + ' · ' + money(x.total),
+      ask: '¿Qué debe corregir ' + name + '?',
+      examples: ['No se lee', 'El total no coincide', 'Falta el RFC del sindicato', 'Falta el XML'],
+      info: who + ' recibe el motivo y puede subir otro archivo.',
+      cta: "Devolver",
+      danger: true,
+      onClose: () => {
+        setSheet(null);
+        if (gone.current) nav.back();
+      },
+      onSend: async t => {
+        await run({
+          decision: 'return',
+          note: t
+        }, 'Le devolviste el comprobante a ' + name + '.');
+        gone.current = true;
+      }
+    }));
+    const PAYL = {
+      efectivo: 'Efectivo',
+      tarjeta: 'Tarjeta',
+      transferencia: 'Transferencia'
+    };
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Revisar comprobante",
+      sub: (r.folio || '') + ' · ' + r.name,
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card"
+    }, /*#__PURE__*/React.createElement(Person, {
+      p: r.requester,
+      sub: 'Lo subió el ' + shortDate(x.created_at) + ', ' + timeText(x.created_at)
+    })), /*#__PURE__*/React.createElement("section", {
+      className: "sfr-hero"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "n"
+    }, c.description), /*#__PURE__*/React.createElement("div", {
+      className: "big"
+    }, money(x.total)), /*#__PURE__*/React.createElement("div", {
+      className: "s"
+    }, x.kind === 'factura' ? 'Factura' + (x.folio ? ' ' + x.folio : '') : 'Ticket o nota', r.is_test && ' · prueba'), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-hero-t"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Autorizado"), /*#__PURE__*/React.createElement("span", null, money(c.total))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Comprobado"), /*#__PURE__*/React.createElement("span", null, money(x.total))))), x.status === 'accepted' && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note ok"
+    }, "Ya aceptaste este comprobante."), x.status === 'returned' && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note err"
+    }, "Lo devolviste: \xAB", [...(x.return_reasons || []), x.return_note].filter(Boolean).join('. '), "\xBB"), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Archivo")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card",
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8
+      }
+    }, x.files.map(f => /*#__PURE__*/React.createElement(FileChip, {
+      key: f.id,
+      file: f,
+      note: f.kind === 'xml' ? 'XML de la factura' : x.kind === 'factura' ? 'Factura' : 'Ticket o nota',
+      title: c.description
+    })))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Lo que captur\xF3 ", name)), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-kv",
+      style: {
+        gridTemplateColumns: '1fr 1fr'
+      }
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Folio"), /*#__PURE__*/React.createElement("span", null, x.folio || 'Sin folio')), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Total pagado"), /*#__PURE__*/React.createElement("span", null, money(x.total))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Fecha de pago"), /*#__PURE__*/React.createElement("span", null, dateText(x.paid_on, {
+      month: 'short',
+      year: 'numeric'
+    }).replace('.', ''))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Forma de pago"), /*#__PURE__*/React.createElement("span", null, PAYL[x.payment] || '')), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Reembolso"), /*#__PURE__*/React.createElement("span", null, x.refund ? 'Sí' : 'No'))), x.note && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-mut2",
+      style: {
+        marginTop: 8
+      }
+    }, "Corrigi\xF3: ", x.note))), /*#__PURE__*/React.createElement("section", null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-sec"
+    }, /*#__PURE__*/React.createElement("h2", null, "Revisa que")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-card",
+      style: {
+        paddingTop: 4,
+        paddingBottom: 4
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      className: 'sfr-chk' + (over ? '' : ' ok'),
+      style: over ? {
+        color: '#B3261E'
+      } : null
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: over ? 'info' : 'check',
+      size: 20
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, over ? 'Pasa de lo autorizado' : 'No pase de lo autorizado'), /*#__PURE__*/React.createElement("b", null, money(c.total))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-chk ok"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 20
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, "El folio y la fecha coincidan"), /*#__PURE__*/React.createElement("b", null, x.folio || shortDate(x.paid_on)))))), can && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, /*#__PURE__*/React.createElement(Btn, {
+      icon: "check",
+      busy: busy,
+      onClick: accept
+    }, "Aceptar comprobante"), /*#__PURE__*/React.createElement(Btn, {
+      kind: "gray",
+      disabled: busy,
+      onClick: give
+    }, "Devolver a ", name)), sheet);
+  }
+  // Reembolsos pendientes (61): para quien pagó con su dinero. Se registran sólo con el comprobante aceptado (regla 10).
+  function Refunds({
+    nav
+  }) {
+    const list = useLoad(() => R().command('LIST', {
+      scope: 'refunds'
+    }), []);
+    const items = list.data || [];
+    const total = items.reduce((a, x) => a + Number(Number(x.pending) > 0 ? x.pending : x.receipt && x.receipt.total || 0), 0);
+    const remind = async x => {
+      try {
+        await R().command('REMIND', {
+          id: x.requisition.id
+        });
+        nav.toast('Le recordamos a ' + first(x.requisition.requester.name) + '.');
+      } catch (e) {
+        nav.toast(R().message(e));
+      }
+    };
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Reembolsos",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement(ErrorNote, {
+      error: list.error,
+      retry: list.reload
+    }), !list.data ? /*#__PURE__*/React.createElement(Loading, null) : !items.length ? /*#__PURE__*/React.createElement(Empty, {
+      icon: "checkCircle",
+      title: "No hay reembolsos pendientes",
+      text: "Cuando aceptes el comprobante de alguien que pag\xF3 con su dinero, aparecer\xE1 aqu\xED."
+    }) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-tot"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, plural(items.length, 'reembolso', 'reembolsos')), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut"
+    }, "Para quien pag\xF3 con su dinero.")), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(total))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list"
+    }, items.map(x => {
+      const r = x.requisition;
+      const rc = x.receipt || {};
+      const ready = Number(x.pending) > 0;
+      const name = first(r.requester && r.requester.name);
+      return /*#__PURE__*/React.createElement("div", {
+        key: x.concept.id,
+        className: "sfr-cc"
+      }, /*#__PURE__*/React.createElement("div", {
+        className: "sfr-cc-h"
+      }, /*#__PURE__*/React.createElement("div", {
+        className: "sfr-row"
+      }, /*#__PURE__*/React.createElement("span", {
+        className: "t"
+      }, x.concept.description), /*#__PURE__*/React.createElement("span", {
+        className: "m"
+      }, money(ready ? x.pending : rc.total))), /*#__PURE__*/React.createElement("div", {
+        className: "sfr-mut2"
+      }, r.name, " \xB7 ", r.folio)), /*#__PURE__*/React.createElement("div", {
+        className: "sfr-cc-b"
+      }, /*#__PURE__*/React.createElement(Person, {
+        p: r.requester,
+        sub: rc.paid_on ? 'Pagó ' + (PAY_WORD[rc.payment] || '') + ' el ' + shortDate(rc.paid_on) : null
+      }), ready && /*#__PURE__*/React.createElement("div", {
+        className: "sfr-note ok"
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          fontWeight: 900
+        }
+      }, /*#__PURE__*/React.createElement(Ico, {
+        name: "check",
+        size: 18
+      }), "Comprobante correcto"), /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontWeight: 600
+        }
+      }, "Ya lo aceptaste. Falta registrar el reembolso.")), !ready && x.waiting === 'returned' && /*#__PURE__*/React.createElement("div", {
+        className: "sfr-note warn"
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontWeight: 900
+        }
+      }, "Espera el comprobante correcto"), /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontWeight: 600
+        }
+      }, "Devolviste el comprobante. ", name, " debe subir el correcto para poder reembolsarle.")), !ready && x.waiting === 'in_review' && /*#__PURE__*/React.createElement("div", {
+        className: "sfr-note warn"
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontWeight: 900
+        }
+      }, "Comprobante en revisi\xF3n"), /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontWeight: 600
+        }
+      }, "Ac\xE9ptalo para poder reembolsarle.")), !ready && x.waiting === 'in_review' && rc.id ? /*#__PURE__*/React.createElement(Btn, {
+        kind: "sec",
+        icon: "doc",
+        onClick: () => nav.go({
+          name: 'receipt_review',
+          id: r.id,
+          receipt_id: rc.id
+        })
+      }, "Revisar comprobante") : /*#__PURE__*/React.createElement(Btn, {
+        icon: "check",
+        disabled: !ready,
+        onClick: () => nav.go({
+          name: 'settle',
+          id: r.id,
+          concept_id: x.concept.id,
+          kind: 'refund'
+        })
+      }, "Registrar reembolso")), /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: 'flex',
+          justifyContent: 'space-around',
+          gap: 12,
+          borderTop: '1px solid #E6EAF1',
+          padding: '2px 12px'
+        }
+      }, /*#__PURE__*/React.createElement("button", {
+        className: "sfr-link gray",
+        onClick: () => nav.go({
+          name: 'detail',
+          id: r.id,
+          mode: 'follow'
+        })
+      }, "Ver requisici\xF3n"), !ready && /*#__PURE__*/React.createElement("button", {
+        className: "sfr-link",
+        onClick: () => remind(x)
+      }, /*#__PURE__*/React.createElement(Ico, {
+        name: "bell",
+        size: 16
+      }), "Recordar a ", name)));
+    })))));
+  }
+  // Devoluciones pendientes (N2 y N3A; antes «Reintegros»): el dinero que regresa a Finanzas. Si no es dinero que regrese: «No aplica».
+  function Returns({
+    nav
+  }) {
+    const list = useLoad(() => R().command('LIST', {
+      scope: 'returns'
+    }), []);
+    const items = list.data || [];
+    const total = items.reduce((a, x) => a + Number(x.pending), 0);
+    const [sheet, setSheet] = useState(null);
+    const waive = x => setSheet(/*#__PURE__*/React.createElement(WaiveSheet, {
+      x: {
+        description: x.concept.description,
+        pending: x.pending
+      },
+      onClose: () => setSheet(null),
+      onSend: async t => {
+        await R().command('REGISTER_SETTLEMENT', {
+          concept_id: x.concept.id,
+          kind: 'return',
+          waived: true,
+          ...(t ? {
+            note: t
+          } : {})
+        });
+        nav.toast('Marcaste la devolución «No aplica».');
+        nav.refreshHome();
+        list.reload();
+      }
+    }));
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: "Devoluciones",
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement(ErrorNote, {
+      error: list.error,
+      retry: list.reload
+    }), !list.data ? /*#__PURE__*/React.createElement(Loading, null) : !items.length ? /*#__PURE__*/React.createElement(Empty, {
+      icon: "checkCircle",
+      title: "No hay devoluciones pendientes",
+      text: "Aqu\xED aparece el dinero que debe regresar a Finanzas: lo que se comprob\xF3 de menos o un concepto que se quit\xF3 despu\xE9s de autorizarse."
+    }) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      className: "sfr-tot"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, plural(items.length, 'devolución', 'devoluciones')), /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut"
+    }, "Dinero que regresa a Finanzas.")), /*#__PURE__*/React.createElement("span", {
+      className: "m"
+    }, money(total))), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-list"
+    }, items.map(x => {
+      const r = x.requisition;
+      return /*#__PURE__*/React.createElement("div", {
+        key: x.concept.id,
+        className: "sfr-cc"
+      }, /*#__PURE__*/React.createElement("div", {
+        className: "sfr-cc-h"
+      }, /*#__PURE__*/React.createElement("div", {
+        className: "sfr-row"
+      }, /*#__PURE__*/React.createElement("span", {
+        className: "t"
+      }, x.concept.description), /*#__PURE__*/React.createElement("span", {
+        className: "m"
+      }, money(x.pending))), /*#__PURE__*/React.createElement("div", {
+        className: "sfr-mut2"
+      }, r.name, " \xB7 ", r.folio)), /*#__PURE__*/React.createElement("div", {
+        className: "sfr-cc-b"
+      }, /*#__PURE__*/React.createElement(Person, {
+        p: r.requester,
+        sub: r.secretariat && r.secretariat.name
+      }), /*#__PURE__*/React.createElement("div", null, x.reason === 'removed' ? /*#__PURE__*/React.createElement("div", {
+        className: "sfr-mut2"
+      }, "Se quit\xF3 despu\xE9s de autorizarse.") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+        className: "sfr-kvr"
+      }, /*#__PURE__*/React.createElement("span", null, "Autorizado"), /*#__PURE__*/React.createElement("span", {
+        className: "m"
+      }, money(x.authorized))), /*#__PURE__*/React.createElement("div", {
+        className: "sfr-kvr"
+      }, /*#__PURE__*/React.createElement("span", null, "Comprobado"), /*#__PURE__*/React.createElement("span", {
+        className: "m"
+      }, money(x.proved)))), Number(x.registered) > 0 && /*#__PURE__*/React.createElement("div", {
+        className: "sfr-kvr ok"
+      }, /*#__PURE__*/React.createElement("span", null, "Ya regres\xF3"), /*#__PURE__*/React.createElement("span", {
+        className: "m"
+      }, money(x.registered)))), /*#__PURE__*/React.createElement(Btn, {
+        icon: "check",
+        onClick: () => nav.go({
+          name: 'settle',
+          id: r.id,
+          concept_id: x.concept.id,
+          kind: 'return'
+        })
+      }, "Registrar devoluci\xF3n"), /*#__PURE__*/React.createElement(Btn, {
+        kind: "gray",
+        onClick: () => waive(x)
+      }, "No aplica")), /*#__PURE__*/React.createElement("div", {
+        style: {
+          display: 'flex',
+          justifyContent: 'center',
+          borderTop: '1px solid #E6EAF1',
+          padding: '2px 12px'
+        }
+      }, /*#__PURE__*/React.createElement("button", {
+        className: "sfr-link gray",
+        onClick: () => nav.go({
+          name: 'detail',
+          id: r.id,
+          mode: 'follow'
+        })
+      }, "Ver requisici\xF3n")));
+    })))), sheet);
+  }
+  // Registrar reembolso o devolución (62): forma, destinatario (viene quien pidió), fecha y comprobante. Quien pidió recibe un aviso.
+  // Con settlement_id corrige uno ya registrado (sin aviso; queda en el historial).
+  function Settle({
+    nav,
+    route
+  }) {
+    const d = useDetail(route.id);
+    const r = d.data;
+    const refund = route.kind !== 'return';
+    const action = useRef(R().uuid());
+    const edit = !!route.settlement_id;
+    const ln = r && r.followup && (refund ? r.followup.refunds : r.followup.returns).find(x => x.concept_id === route.concept_id);
+    const who = r && r.requester && r.requester.name || '';
+    const st = edit && r && r.followup ? r.followup.settlements.find(x => x.id === route.settlement_id) : null;
+    const [f, setF] = useState(null),
+      [files, setFiles] = useState([]),
+      [errs, setErrs] = useState({}),
+      [busy, setBusy] = useState(false),
+      [error, setError] = useState(null),
+      [sheet, setSheet] = useState(null);
+    useEffect(() => {
+      if (r && !f) {
+        if (st) {
+          setF({
+            method: st.method,
+            recipient: st.recipient || '',
+            paid_on: st.paid_on || today(),
+            amount: String(Number(st.amount))
+          });
+          setFiles(st.files || []);
+        } else if (!edit) setF({
+          method: null,
+          recipient: who,
+          paid_on: today(),
+          amount: ln ? String(Number(ln.pending)) : ''
+        });
+      }
+    }, [r && r.id]);
+    const title = edit ? refund ? 'Corregir reembolso' : 'Corregir devolución' : refund ? 'Registrar reembolso' : 'Registrar devolución';
+    const sub = r ? (r.folio || '') + ' · ' + r.name : null;
+    if (!r) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: title,
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, d.error ? /*#__PURE__*/React.createElement(ErrorNote, {
+      error: d.error,
+      retry: d.reload
+    }) : /*#__PURE__*/React.createElement(Loading, null)));
+    if (edit && (!st || st.waived)) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: title,
+      sub: sub,
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement(Empty, {
+      icon: "checkCircle",
+      title: "Este registro ya no est\xE1",
+      text: "Alguien lo borr\xF3 o ya no se puede corregir."
+    })));
+    if (!edit && (!ln || !(Number(ln.pending) > 0))) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: title,
+      sub: sub,
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, refund && ln && ln.waiting ? /*#__PURE__*/React.createElement(Empty, {
+      icon: "clock",
+      title: "A\xFAn no se puede registrar",
+      text: "Primero acepta el comprobante correcto."
+    }) : /*#__PURE__*/React.createElement(Empty, {
+      icon: "checkCircle",
+      title: refund ? 'Este reembolso ya se registró' : 'Esta devolución ya se registró',
+      text: "No queda nada por registrar en este concepto."
+    })));
+    if (!f) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: title,
+      sub: sub,
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement(Loading, null)));
+    const set = (k, v) => {
+      setF(x => ({
+        ...x,
+        [k]: v
+      }));
+      setErrs(e => ({
+        ...e,
+        [k]: null
+      }));
+    };
+    const rc = ln && ln.receipt;
+    const max = round2(Number(ln && ln.pending || 0) + (edit ? Number(st.amount) : 0));
+    const amount = refund ? edit ? Number(st.amount) : Number(ln.pending) : SFR.num(f.amount) || 0;
+    const send = async () => {
+      const e = {};
+      if (!f.method) e.method = refund ? 'Elige cómo se le devuelve.' : 'Elige cómo lo regresó.';
+      if (!f.recipient.trim()) e.recipient = 'Escribe el nombre.';
+      if (!f.paid_on) e.paid_on = 'Escribe la fecha.';
+      if (!files.length) e.files = 'Falta el comprobante.';
+      if (!refund) {
+        const a = SFR.num(f.amount);
+        if (!(a > 0)) e.amount = 'Escribe cuánto regresó.';else if (a > max + 0.001) e.amount = 'No puede pasar de ' + money(max) + '.';
+      }
+      setErrs(e);
+      if (Object.keys(e).length) return;
+      setBusy(true);
+      setError(null);
+      const data = {
+        method: f.method,
+        recipient: f.recipient.trim(),
+        paid_on: f.paid_on,
+        ...(refund ? {} : {
+          amount: SFR.num(f.amount)
+        }),
+        file_ids: files.map(x => x.id)
+      };
+      try {
+        if (edit) {
+          await R().command('UPDATE_SETTLEMENT', {
+            settlement_id: st.id,
+            ...data
+          });
+          nav.toast('Guardaste la corrección.');
+        } else {
+          await R().command('REGISTER_SETTLEMENT', {
+            action_id: action.current,
+            concept_id: ln.concept_id,
+            kind: refund ? 'refund' : 'return',
+            ...data
+          });
+          nav.toast((refund ? 'Registraste el reembolso.' : 'Registraste la devolución.') + ' Le avisamos a ' + first(who) + '.');
+        }
+        nav.refreshHome();
+        nav.back();
+      } catch (x) {
+        setError(x);
+      } finally {
+        setBusy(false);
+      }
+    };
+    const waive = () => setSheet(/*#__PURE__*/React.createElement(WaiveSheet, {
+      x: {
+        description: ln.description,
+        pending: ln.pending
+      },
+      onClose: () => setSheet(null),
+      onSend: async t => {
+        await R().command('REGISTER_SETTLEMENT', {
+          concept_id: ln.concept_id,
+          kind: 'return',
+          waived: true,
+          ...(t ? {
+            note: t
+          } : {})
+        });
+        nav.toast('Marcaste la devolución «No aplica».');
+        nav.refreshHome();
+        setTimeout(nav.back, 0);
+      }
+    }));
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
+      title: title,
+      sub: sub,
+      onBack: nav.back
+    }), /*#__PURE__*/React.createElement("main", {
+      className: "sfr-main"
+    }, /*#__PURE__*/React.createElement("section", {
+      className: "sfr-hero"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "n"
+    }, refund ? 'Reembolso a ' + who : 'Devolución de ' + who), /*#__PURE__*/React.createElement("div", {
+      className: "big"
+    }, money(amount)), /*#__PURE__*/React.createElement("div", {
+      className: "s"
+    }, ln && ln.description || st.concept, r.is_test && ' · prueba'), ln && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-hero-t"
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Autorizado"), /*#__PURE__*/React.createElement("span", null, money(ln.authorized))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("b", null, "Comprobado"), /*#__PURE__*/React.createElement("span", null, money(ln.proved))))), edit && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note gray"
+    }, "Corriges lo que registraste el ", shortDate(st.created_at), ". La correcci\xF3n queda en el historial."), !edit && refund && rc && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note ok"
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        fontWeight: 900
+      }
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "check",
+      size: 18
+    }), "Comprobante correcto"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontWeight: 600
+      }
+    }, "Aceptaste ", rc.kind === 'factura' ? 'la factura' : 'el ticket', " de ", first(who), rc.paid_on ? ', que pagó ' + (PAY_WORD[rc.payment] || '') + ' el ' + shortDate(rc.paid_on) : '', ".")), !edit && !refund && /*#__PURE__*/React.createElement("div", {
+      className: "sfr-note gray"
+    }, ln.reason === 'removed' ? 'El concepto se quitó después de autorizarse.' : 'Se comprobó menos de lo autorizado.', " Falta devolver ", money(ln.pending), "."), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-group"
+    }, !refund && /*#__PURE__*/React.createElement(Field, {
+      label: "\xBFCu\xE1nto regres\xF3?",
+      id: "sf-am",
+      error: errs.amount
+    }, /*#__PURE__*/React.createElement(MoneyInput, {
+      id: "sf-am",
+      value: f.amount,
+      onChange: v => set('amount', v)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: refund ? '¿Cómo se le devuelve?' : '¿Cómo lo regresó?',
+      error: errs.method
+    }, /*#__PURE__*/React.createElement(Options, {
+      label: refund ? '¿Cómo se le devuelve?' : '¿Cómo lo regresó?',
+      items: METHODS,
+      value: f.method,
+      onChange: v => set('method', v)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: refund ? 'Destinatario' : '¿Quién lo regresó?',
+      id: "sf-rc",
+      error: errs.recipient
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-rc",
+      className: "sfr-input",
+      maxLength: 160,
+      value: f.recipient,
+      onChange: e => set('recipient', e.target.value)
+    })), /*#__PURE__*/React.createElement(Field, {
+      label: refund ? 'Fecha del reembolso' : 'Fecha de la devolución',
+      id: "sf-sd",
+      error: errs.paid_on
+    }, /*#__PURE__*/React.createElement("input", {
+      id: "sf-sd",
+      type: "date",
+      className: "sfr-input",
+      value: f.paid_on,
+      onChange: e => set('paid_on', e.target.value)
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-field"
+    }, /*#__PURE__*/React.createElement(Uploader, {
+      requisitionId: r.id,
+      kind: "attachment",
+      files: files,
+      setFiles: x => {
+        setFiles(x);
+        setErrs(e => ({
+          ...e,
+          files: null
+        }));
+      },
+      label: refund ? 'Comprobante del reembolso' : 'Comprobante de la devolución',
+      hint: refund ? 'El recibo firmado, la transferencia o la foto del cheque.' : 'El recibo, la transferencia o la foto del cheque.'
+    }), errs.files && /*#__PURE__*/React.createElement("div", {
+      className: "e",
+      role: "alert"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: "info",
+      size: 16
+    }), errs.files))), /*#__PURE__*/React.createElement(ErrorNote, {
+      error: error
+    }), !edit && !refund && /*#__PURE__*/React.createElement("button", {
+      className: "sfr-link gray",
+      style: {
+        alignSelf: 'center'
+      },
+      onClick: waive
+    }, "No aplica: no hay dinero que regresar")), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-foot"
+    }, !edit && /*#__PURE__*/React.createElement("p", {
+      className: "sfr-mut",
+      style: {
+        textAlign: 'center',
+        margin: 0
+      }
+    }, who, " recibir\xE1 un aviso."), /*#__PURE__*/React.createElement(Missing, {
+      n: Object.values(errs).filter(Boolean).length
+    }), /*#__PURE__*/React.createElement(Btn, {
+      busy: busy,
+      onClick: send
+    }, edit ? 'Guardar corrección' : title)), sheet);
+  }
+  // Al guardar se pasa al siguiente concepto en la misma pantalla: cada concepto abre su propio formulario, limpio.
+  function ClassifyConcept(p) {
+    return /*#__PURE__*/React.createElement(ClassifyConceptForm, _extends({
+      key: p.route.concept_id
+    }, p));
+  }
+  function ClassifyConceptForm({
     nav,
     route
   }) {
@@ -7124,7 +11480,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         background: '#E8F0FE',
         color: '#2456C7',
         marginLeft: 8,
-        fontSize: 13
+        fontSize: 14
       }
     }, "Sugerido") : null;
     const n = Object.values(sug).filter(Boolean).length;
@@ -7465,6 +11821,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
   }) {
     const [flt, setFlt] = useState('all');
     const Chip = window.ChipBar;
+    const dueKey = r => (r.proof_deadline ? r.proof_deadline.due_on : '9999-12-31') + String(r.needed_on || '');
     const list = useLoad(async () => {
       const l = await R().command('LIST', {
         scope: 'proofs'
@@ -7472,10 +11829,10 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       const det = await Promise.all(l.slice(0, 30).map(x => R().command('GET', {
         id: x.id
       }).catch(() => null)));
-      return det.filter(Boolean).sort((a, b) => String(a.needed_on).localeCompare(String(b.needed_on)));
+      return det.filter(Boolean).sort((a, b) => dueKey(a).localeCompare(dueKey(b)));
     }, []);
     const items = list.data || [];
-    const late = r => r.needed_on && r.needed_on < today();
+    const late = r => !!(r.proof_deadline && dueOf(r.proof_deadline.due_on, r.proof_deadline.days_left).late);
     const shown = items.filter(r => flt === 'all' || (flt === 'late' ? late(r) : r.counts.returned > 0));
     const remind = async r => {
       try {
@@ -7519,7 +11876,10 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         label: 'Con devueltos · ' + items.filter(r => r.counts.returned > 0).length
       }],
       value: flt,
-      onChange: setFlt
+      onChange: setFlt,
+      style: {
+        flex: '0 0 auto'
+      }
     }), /*#__PURE__*/React.createElement("div", {
       className: "sfr-list"
     }, shown.map(r => {
@@ -7540,16 +11900,10 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
           gap: 8,
           flexWrap: 'wrap'
         }
-      }, r.needed_on && /*#__PURE__*/React.createElement("span", {
-        className: "sfr-badge",
-        style: late(r) ? {
-          background: '#FDEAEA',
-          color: '#B3261E'
-        } : {
-          background: '#FDF4E3',
-          color: '#7D5108'
-        }
-      }, (late(r) ? 'Venció el ' : 'Vence el ') + dateText(r.needed_on)), r.counts.returned > 0 && /*#__PURE__*/React.createElement("span", {
+      }, /*#__PURE__*/React.createElement(DueTag, {
+        due: r.proof_deadline && r.proof_deadline.due_on,
+        left: r.proof_deadline && r.proof_deadline.days_left
+      }), r.counts.returned > 0 && /*#__PURE__*/React.createElement("span", {
         className: "sfr-badge",
         style: {
           background: '#FDEAEA',
@@ -7565,7 +11919,9 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         className: "sfr-mut2"
       }, r.requester.name, " \xB7 ", r.secretariat.name), /*#__PURE__*/React.createElement("div", {
         className: "sfr-mut"
-      }, r.folio, r.decided_at && ' · ' + whenText('Aprobada', r.decided_at)), /*#__PURE__*/React.createElement("div", {
+      }, r.folio, r.decided_at && ' · ' + whenText('Aprobada', r.decided_at)), /*#__PURE__*/React.createElement(FinalLine, {
+        v: r.final_value
+      }), /*#__PURE__*/React.createElement("div", {
         className: "sfr-row"
       }, /*#__PURE__*/React.createElement("b", null, ok, " de ", ap.length, " comprobantes"), /*#__PURE__*/React.createElement("span", {
         className: "sfr-mut"
@@ -7637,10 +11993,9 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       key: x.receipt_id,
       className: "sfr-item",
       onClick: () => nav.go({
-        name: 'detail',
+        name: 'receipt_review',
         id: x.requisition.id,
-        mode: 'follow',
-        concept: x.concept.id
+        receipt_id: x.receipt_id
       })
     }, /*#__PURE__*/React.createElement("span", {
       className: "sfr-mut",
@@ -7665,880 +12020,39 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       className: "sfr-mut"
     }, x.requisition.folio, " \xB7 ", x.kind === 'factura' ? 'Factura' : 'Ticket o nota', " \xB7 aprobado ", money(x.concept.total))))))));
   }
-
-  // ── Comprobante · gasto agregado · cambio de algo autorizado (27 · 28 · 30) ──
-  function ReceiptFields({
-    f,
-    set,
-    errs
-  }) {
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Field, {
-      label: "\xBFQu\xE9 tienes?",
-      error: errs.kind
-    }, /*#__PURE__*/React.createElement(Options, {
-      label: "\xBFQu\xE9 tienes?",
-      items: [{
-        id: 'factura',
-        label: 'Factura'
-      }, {
-        id: 'ticket',
-        label: 'Ticket o nota'
-      }],
-      value: f.kind,
-      onChange: v => set('kind', v)
-    })), f.kind === 'factura' && /*#__PURE__*/React.createElement(Field, {
-      label: "Folio de la factura",
-      id: "sf-fo",
-      hint: "Viene arriba a la derecha. Ej. A-1452"
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-fo",
-      className: "sfr-input",
-      maxLength: 60,
-      value: f.folio,
-      onChange: e => set('folio', e.target.value)
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "Total pagado",
-      id: "sf-to",
-      error: errs.total
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-to",
-      className: "sfr-input",
-      inputMode: "decimal",
-      placeholder: "$",
-      value: f.total,
-      onChange: e => set('total', e.target.value.replace(/[^\d.]/g, ''))
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "Fecha de pago",
-      id: "sf-pd",
-      error: errs.paid_on
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-pd",
-      type: "date",
-      className: "sfr-input",
-      max: today(),
-      value: f.paid_on,
-      onChange: e => set('paid_on', e.target.value)
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "\xBFC\xF3mo pagaste?",
-      error: errs.payment
-    }, /*#__PURE__*/React.createElement(Options, {
-      label: "\xBFC\xF3mo pagaste?",
-      items: PAY,
-      value: f.payment,
-      onChange: v => set('payment', v)
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "\xBFHubo reembolso?",
-      hint: "Elige \xABS\xED\xBB si pagaste con tu dinero y Finanzas te lo tiene que devolver.",
-      error: errs.refund
-    }, /*#__PURE__*/React.createElement(Options, {
-      label: "\xBFHubo reembolso?",
-      items: [{
-        id: true,
-        label: 'Sí, pagué yo'
-      }, {
-        id: false,
-        label: 'No'
-      }],
-      value: f.refund,
-      onChange: v => set('refund', v)
-    })));
-  }
-  function checkReceipt(f, files) {
-    const e = {};
-    if (!files.length) e.files = 'Falta el archivo.';
-    if (!f.kind) e.kind = 'Elige si es factura o ticket.';
-    if (!(num(f.total) > 0)) e.total = 'Escribe el total y la fecha que vienen en el comprobante.';
-    if (!f.paid_on) e.paid_on = 'Escribe la fecha.';
-    if (!f.payment) e.payment = 'Elige cómo pagaste.';
-    if (f.refund === null) e.refund = 'Elige «Sí» o «No».';
-    return e;
-  }
-  function ReceiptForm({
-    nav,
-    route
-  }) {
-    const d = useDetail(route.id);
-    const r = d.data;
-    const c = r && r.concepts.find(x => x.id === route.concept_id);
-    const old = c && route.receipt_id ? c.receipts.find(x => x.id === route.receipt_id) : null;
-    const [f, setF] = useState(null),
-      [files, setFiles] = useState([]),
-      [fix, setFix] = useState([]),
-      [errs, setErrs] = useState({}),
-      [busy, setBusy] = useState(false),
-      [error, setError] = useState(null);
-    useEffect(() => {
-      if (!c || f) return;
-      setF(old ? {
-        kind: old.kind,
-        folio: old.folio || '',
-        total: String(Number(old.total)),
-        paid_on: old.paid_on,
-        payment: old.payment,
-        refund: old.refund
-      } : {
-        kind: null,
-        folio: '',
-        total: '',
-        paid_on: '',
-        payment: null,
-        refund: null
-      });
-      setFiles(old ? old.files : []);
-    }, [c && c.id]);
-    if (!r || !c || !f) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Subir comprobante",
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, d.error ? /*#__PURE__*/React.createElement(ErrorNote, {
-      error: d.error
-    }) : /*#__PURE__*/React.createElement(Loading, null)));
-    const set = (k, v) => {
-      setF(x => ({
-        ...x,
-        [k]: v
-      }));
-      setErrs(e => ({
-        ...e,
-        [k]: null
-      }));
-    };
-    const send = async () => {
-      const e = checkReceipt(f, files);
-      setErrs(e);
-      if (Object.keys(e).length) return;
-      setBusy(true);
-      setError(null);
-      const before = old ? old.files.map(x => x.id) : [],
-        now = files.map(x => x.id);
-      try {
-        await R().command('SAVE_RECEIPT', {
-          concept_id: c.id,
-          receipt_id: old ? old.id : undefined,
-          receipt: {
-            kind: f.kind,
-            folio: f.kind === 'factura' ? f.folio : '',
-            total: num(f.total),
-            paid_on: f.paid_on,
-            payment: f.payment,
-            refund: f.refund,
-            note: old && fix.length ? fix.join('. ') : undefined
-          },
-          file_ids: now.filter(x => !before.includes(x)),
-          remove_file_ids: before.filter(x => !now.includes(x))
-        });
-        nav.toast(old ? 'Guardaste la corrección.' : 'Enviaste tu comprobante. Finanzas lo revisa.');
-        nav.refreshHome();
-        nav.back();
-      } catch (x) {
-        setError(x);
-      } finally {
-        setBusy(false);
-      }
-    };
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: old ? 'Corregir comprobante' : 'Subir comprobante',
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement("section", {
-      className: "sfr-card"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, "Comprobante de"), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-row"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "t"
-    }, c.description), /*#__PURE__*/React.createElement("span", {
-      className: "m"
-    }, money(c.total))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, "Aprobado")), /*#__PURE__*/React.createElement("div", {
-      className: errs.files ? 'sfr-field err' : ''
-    }, /*#__PURE__*/React.createElement(Uploader, {
-      requisitionId: r.id,
-      kind: "receipt",
-      files: files,
-      setFiles: x => {
-        setFiles(x);
-        setErrs(e => ({
-          ...e,
-          files: null
-        }));
-      },
-      multiple: true,
-      accept: "application/pdf,image/*,.xml,application/xml,text/xml",
-      label: "Archivo"
-    }), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, "El PDF de la factura, o una foto donde se lean el total y la fecha."), errs.files && /*#__PURE__*/React.createElement("div", {
-      className: "e"
-    }, errs.files)), /*#__PURE__*/React.createElement(ReceiptFields, {
-      f: f,
-      set: set,
-      errs: errs
-    }), old && /*#__PURE__*/React.createElement(Field, {
-      label: "\xBFQu\xE9 corregiste?",
-      hint: "Finanzas lo ver\xE1 en la conversaci\xF3n."
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-opts"
-    }, ['Cambié el archivo', 'Puse mal el total', 'Puse mal la fecha'].map(t => /*#__PURE__*/React.createElement("button", {
-      key: t,
-      type: "button",
-      className: "sfr-opt",
-      "aria-pressed": fix.includes(t),
-      onClick: () => setFix(x => x.includes(t) ? x.filter(y => y !== t) : [...x, t])
-    }, t)))), /*#__PURE__*/React.createElement(ErrorNote, {
-      error: error
-    })), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-foot"
-    }, /*#__PURE__*/React.createElement(Missing, {
-      n: Object.values(errs).filter(Boolean).length
-    }), /*#__PURE__*/React.createElement(Btn, {
-      busy: busy,
-      onClick: send
-    }, old ? 'Guardar corrección' : 'Enviar comprobante')));
-  }
-  function ExpenseForm({
-    nav,
-    route
-  }) {
-    const d = useDetail(route.id);
-    const r = d.data;
-    const [what, setWhat] = useState(''),
-      [why, setWhy] = useState(''),
-      [f, setF] = useState({
-        kind: null,
-        folio: '',
-        total: '',
-        paid_on: '',
-        payment: null,
-        refund: null
-      }),
-      [files, setFiles] = useState([]),
-      [errs, setErrs] = useState({}),
-      [busy, setBusy] = useState(false),
-      [error, setError] = useState(null);
-    if (!r) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Agregar un gasto",
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, d.error ? /*#__PURE__*/React.createElement(ErrorNote, {
-      error: d.error
-    }) : /*#__PURE__*/React.createElement(Loading, null)));
-    const set = (k, v) => {
-      setF(x => ({
-        ...x,
-        [k]: v
-      }));
-      setErrs(e => ({
-        ...e,
-        [k]: null
-      }));
-    };
-    const authorizer = (r.readers.find(p => !r.requester || p.id !== r.requester.id) || {}).name || 'Quien autoriza';
-    const send = async () => {
-      const e = checkReceipt(f, files);
-      if (!what.trim()) e.what = 'Escribe qué compraste.';
-      if (!why.trim()) e.why = 'Escribe por qué no estaba.';
-      setErrs(e);
-      if (Object.keys(e).length) return;
-      setBusy(true);
-      setError(null);
-      try {
-        await R().command('ADD_EXPENSE', {
-          requisition_id: r.id,
-          description: what.trim(),
-          reason: why.trim(),
-          receipt: {
-            kind: f.kind,
-            folio: f.kind === 'factura' ? f.folio : '',
-            total: num(f.total),
-            paid_on: f.paid_on,
-            payment: f.payment,
-            refund: f.refund
-          },
-          file_ids: files.map(x => x.id)
-        });
-        nav.toast('Lo enviaste para autorizar.');
-        nav.refreshHome();
-        nav.back();
-      } catch (x) {
-        setError(x);
-      } finally {
-        setBusy(false);
-      }
-    };
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Agregar un gasto",
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement("p", {
-      className: "sfr-mut2"
-    }, "Es para algo que ", /*#__PURE__*/React.createElement("b", null, "no pediste"), " en la requisici\xF3n. ", authorizer, " tiene que autorizarlo antes de que Finanzas lo revise."), /*#__PURE__*/React.createElement(Field, {
-      label: "\xBFQu\xE9 compraste?",
-      id: "sf-w",
-      error: errs.what
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-w",
-      className: "sfr-input",
-      maxLength: 300,
-      value: what,
-      onChange: e => {
-        setWhat(e.target.value);
-        setErrs(x => ({
-          ...x,
-          what: null
-        }));
-      }
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "\xBFPor qu\xE9 no estaba en la requisici\xF3n?",
-      id: "sf-y",
-      error: errs.why
-    }, /*#__PURE__*/React.createElement("textarea", {
-      id: "sf-y",
-      className: "sfr-input",
-      maxLength: 1000,
-      value: why,
-      onChange: e => {
-        setWhy(e.target.value);
-        setErrs(x => ({
-          ...x,
-          why: null
-        }));
-      }
-    })), /*#__PURE__*/React.createElement("div", {
-      className: errs.files ? 'sfr-field err' : ''
-    }, /*#__PURE__*/React.createElement(Uploader, {
-      requisitionId: r.id,
-      kind: "receipt",
-      files: files,
-      setFiles: x => {
-        setFiles(x);
-        setErrs(e => ({
-          ...e,
-          files: null
-        }));
-      },
-      multiple: true,
-      accept: "application/pdf,image/*,.xml,application/xml,text/xml",
-      label: "Archivo"
-    }), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, "El PDF de la factura, o una foto donde se lean el total y la fecha."), errs.files && /*#__PURE__*/React.createElement("div", {
-      className: "e"
-    }, errs.files)), /*#__PURE__*/React.createElement(ReceiptFields, {
-      f: f,
-      set: set,
-      errs: errs
-    }), /*#__PURE__*/React.createElement(ErrorNote, {
-      error: error
-    })), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-foot"
-    }, /*#__PURE__*/React.createElement(Missing, {
-      n: Object.values(errs).filter(Boolean).length
-    }), /*#__PURE__*/React.createElement(Btn, {
-      busy: busy,
-      onClick: send
-    }, "Enviar para autorizar")));
-  }
-  function ChangeForm({
-    nav,
-    route
-  }) {
-    // Algo autorizado no se cambia directo: se pide y lo decide quien tenga el permiso de editar o quitar autorizados.
-    const d = useDetail(route.id);
-    const r = d.data;
-    const c = r && r.concepts.find(x => x.id === route.concept_id);
-    const [kind, setKind] = useState(null),
-      [q, setQ] = useState(''),
-      [p, setP] = useState(''),
-      [v, setV] = useState(null),
-      [why, setWhy] = useState(''),
-      [files, setFiles] = useState([]),
-      [errs, setErrs] = useState({}),
-      [busy, setBusy] = useState(false),
-      [error, setError] = useState(null);
-    useEffect(() => {
-      if (c) {
-        setQ(String(Number(c.quantity)));
-        setP(String(Number(c.unit_price)));
-        setV(Number(c.vat_rate));
-      }
-    }, [c && c.id]);
-    if (!r || !c) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Pedir un cambio",
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, d.error ? /*#__PURE__*/React.createElement(ErrorNote, {
-      error: d.error
-    }) : /*#__PURE__*/React.createElement(Loading, null)));
-    const send = async () => {
-      const e = {};
-      if (!kind) e.kind = 'Elige qué quieres hacer.';
-      if (!why.trim()) e.why = 'Escribe el motivo.';
-      if (kind === 'change' && (!(num(q) > 0) || !(num(p) >= 0))) e.values = 'Revisa la cantidad y el precio.';
-      setErrs(e);
-      if (Object.keys(e).length) return;
-      setBusy(true);
-      setError(null);
-      try {
-        await R().command('REQUEST_CHANGE', {
-          concept_id: c.id,
-          kind,
-          reason: why.trim(),
-          ...(kind === 'change' ? {
-            quantity: num(q),
-            unit_price: num(p),
-            vat_rate: v
-          } : {}),
-          file_ids: files.map(x => x.id)
-        });
-        nav.toast('Listo: se avisó a quien decide los cambios.');
-        nav.back();
-      } catch (x) {
-        setError(x);
-      } finally {
-        setBusy(false);
-      }
-    };
-    const tot = round2(round2((num(q) || 0) * (num(p) || 0)) * (1 + (v || 0)));
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Pedir un cambio",
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement("section", {
-      className: "sfr-card"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-row"
-    }, /*#__PURE__*/React.createElement("span", {
-      className: "t"
-    }, c.description), /*#__PURE__*/React.createElement("span", {
-      className: "m"
-    }, money(c.total))), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, line(c), " \xB7 Autorizado")), /*#__PURE__*/React.createElement("p", {
-      className: "sfr-mut2"
-    }, "Este concepto ya est\xE1 autorizado. El cambio se aplica cuando lo apruebe quien decide los cambios; mientras, sigue como est\xE1."), /*#__PURE__*/React.createElement(Field, {
-      label: "\xBFQu\xE9 quieres hacer?",
-      error: errs.kind
-    }, /*#__PURE__*/React.createElement(Options, {
-      col: true,
-      label: "\xBFQu\xE9 quieres hacer?",
-      items: [{
-        id: 'change',
-        label: 'Cambiar cantidad o precio'
-      }, {
-        id: 'remove',
-        label: 'Quitar este concepto'
-      }],
-      value: kind,
-      onChange: x => {
-        setKind(x);
-        setErrs(e => ({
-          ...e,
-          kind: null
-        }));
-      }
-    })), kind === 'change' && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Field, {
-      label: "Cantidad",
-      id: "sf-cq",
-      error: errs.values
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-cq",
-      className: "sfr-input",
-      inputMode: "decimal",
-      value: q,
-      onChange: e => setQ(e.target.value.replace(/[^\d.]/g, ''))
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "Precio de cada pieza, sin IVA",
-      id: "sf-cp"
-    }, /*#__PURE__*/React.createElement("input", {
-      id: "sf-cp",
-      className: "sfr-input",
-      inputMode: "decimal",
-      value: p,
-      onChange: e => setP(e.target.value.replace(/[^\d.]/g, ''))
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "IVA"
-    }, /*#__PURE__*/React.createElement(Options, {
-      label: "IVA",
-      items: VAT,
-      value: v,
-      onChange: setV
-    })), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-sum tot"
-    }, /*#__PURE__*/React.createElement("span", null, "Nuevo total"), /*#__PURE__*/React.createElement("span", null, money(tot))), /*#__PURE__*/React.createElement(Uploader, {
-      requisitionId: r.id,
-      kind: "quote",
-      files: files,
-      setFiles: setFiles,
-      label: "Cotizaci\xF3n nueva (opcional)"
-    })), /*#__PURE__*/React.createElement(Field, {
-      label: "\xBFPor qu\xE9?",
-      id: "sf-cw",
-      error: errs.why
-    }, /*#__PURE__*/React.createElement("textarea", {
-      id: "sf-cw",
-      className: "sfr-input",
-      maxLength: 1000,
-      value: why,
-      onChange: e => {
-        setWhy(e.target.value);
-        setErrs(x => ({
-          ...x,
-          why: null
-        }));
-      }
-    })), /*#__PURE__*/React.createElement(ErrorNote, {
-      error: error
-    })), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-foot"
-    }, /*#__PURE__*/React.createElement(Btn, {
-      busy: busy,
-      onClick: send
-    }, "Enviar para que lo decidan")));
-  }
-  // Corregir requisición cuando te preguntaron algo (antes de que se apruebe nada).
-  function Correct({
-    nav,
-    route
-  }) {
-    return /*#__PURE__*/React.createElement(Wizard, {
-      nav: nav,
-      route: {
-        ...route,
-        step: 1
-      }
-    });
-  }
-
-  // ── Conversación (17 · 31 · sin mensajes · no se envió · adjuntar) ──
-  function Chat({
-    nav,
-    route
-  }) {
-    const d = useDetail(route.id);
-    const r = d.data;
-    const [t, setT] = useState(''),
-      [failed, setFailed] = useState([]),
-      [busy, setBusy] = useState(false),
-      [attach, setAttach] = useState(false),
-      [files, setFiles] = useState([]);
-    const end = useRef(null);
-    useEffect(() => {
-      end.current && end.current.scrollIntoView({
-        block: 'end'
-      });
-    }, [r && r.messages.length, failed.length]);
-    useEffect(() => {
-      const i = setInterval(() => {
-        if (!document.hidden) d.reload();
-      }, 20000);
-      return () => clearInterval(i);
-    }, [route.id]);
-    if (!r) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Conversaci\xF3n",
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, d.error ? /*#__PURE__*/React.createElement(ErrorNote, {
-      error: d.error
-    }) : /*#__PURE__*/React.createElement(Loading, null)));
-    const send = async (text, client = R().uuid(), fids = files.map(x => x.id)) => {
-      if (!text.trim()) return;
-      setBusy(true);
-      setFailed(x => x.filter(y => y.client !== client));
-      try {
-        const x = await R().command('SEND_MESSAGE', {
-          requisition_id: r.id,
-          text: text.trim(),
-          client_id: client,
-          file_ids: fids
-        });
-        d.set(x);
-        setT('');
-        setFiles([]);
-      } catch (e) {
-        setFailed(x => [...x, {
-          client,
-          text,
-          fids
-        }]);
-        setT('');
-      } finally {
-        setBusy(false);
-      }
-    };
-    const others = r.readers.filter(p => !r.mine || !r.requester || p.id !== r.requester.id).map(p => p.name);
-    const quick = r.mine ? ['Ya lo corregí', 'Lo subo hoy', '¿Qué me falta?', 'Gracias'] : ['¿Me mandas otra cotización?', 'Ya la aprobé', 'Gracias'];
-    const label = {
-      question: 'Pregunta',
-      comment: 'Comentario',
-      observation: 'Observación',
-      requirement: 'Requerimiento'
-    };
-    let lastDay = null;
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Conversaci\xF3n",
-      sub: (r.folio || '') + ' · ' + r.name,
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("div", {
-      style: {
-        background: '#fff',
-        padding: '0 16px 10px',
-        borderBottom: '1px solid #E6EAF1'
-      },
-      className: "sfr-mut"
-    }, "Te leen: ", r.mine ? others.length ? others.join(' y ') + ' y Finanzas' : 'Finanzas' : [r.requester && r.requester.name, 'Finanzas'].filter(Boolean).join(' y ')), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main",
-      style: {
-        gap: 10
-      }
-    }, r.submitted_at && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-sys"
-    }, r.requester && r.requester.name, " envi\xF3 la requisici\xF3n \xB7 ", shortDate(r.submitted_at), ", ", timeText(r.submitted_at)), !r.messages.length && !failed.length && /*#__PURE__*/React.createElement(Empty, {
-      icon: "message",
-      title: "A\xFAn no hay mensajes",
-      text: "Escribe aqu\xED si tienes una duda sobre esta requisici\xF3n. Todos los que la revisan leen lo mismo."
-    }), r.messages.map(m => {
-      const day = dayKey(m.created_at);
-      const head = day !== lastDay;
-      lastDay = day;
-      return /*#__PURE__*/React.createElement(React.Fragment, {
-        key: m.id
-      }, head && /*#__PURE__*/React.createElement("div", {
-        className: "sfr-sys"
-      }, daysAgo(m.created_at) === 0 ? 'Hoy' : daysAgo(m.created_at) === 1 ? 'Ayer' : shortDate(m.created_at)), /*#__PURE__*/React.createElement("div", {
-        className: 'sfr-msg' + (m.mine ? ' me' : '')
-      }, !m.mine && /*#__PURE__*/React.createElement("div", {
-        style: {
-          fontWeight: 800,
-          fontSize: 14
-        }
-      }, m.author && m.author.name), label[m.kind] && /*#__PURE__*/React.createElement("div", {
-        className: "k"
-      }, label[m.kind], m.concept ? ' · ' + m.concept : ''), /*#__PURE__*/React.createElement("div", null, m.body), m.files.map(f => /*#__PURE__*/React.createElement(FileChip, {
-        key: f.id,
-        file: f
-      })), /*#__PURE__*/React.createElement("div", {
-        style: {
-          fontSize: 13,
-          opacity: .75,
-          textAlign: 'right'
-        }
-      }, timeText(m.created_at), m.mine && m.read ? ' · Leído' : '')));
-    }), failed.map(x => /*#__PURE__*/React.createElement("div", {
-      key: x.client,
-      className: "sfr-msg me",
-      style: {
-        opacity: .75
-      }
-    }, /*#__PURE__*/React.createElement("div", null, x.text), /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontSize: 13,
-        fontWeight: 800
-      }
-    }, "No se envi\xF3 \xB7 ", /*#__PURE__*/React.createElement("button", {
-      className: "sfr-link",
-      style: {
-        color: '#fff',
-        padding: 0,
-        minHeight: 0
-      },
-      onClick: () => send(x.text, x.client, x.fids)
-    }, "Reintentar")))), /*#__PURE__*/React.createElement("div", {
-      ref: end
-    })), r.can.message && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-foot"
-    }, /*#__PURE__*/React.createElement("div", {
-      className: "sfr-opts",
-      style: {
-        flexWrap: 'nowrap',
-        overflowX: 'auto'
-      }
-    }, quick.map(q => /*#__PURE__*/React.createElement("button", {
-      key: q,
-      className: "sfr-opt",
-      style: {
-        flex: '0 0 auto'
-      },
-      onClick: () => send(q)
-    }, q))), files.map(f => /*#__PURE__*/React.createElement(FileChip, {
-      key: f.id,
-      file: f,
-      onRemove: () => setFiles(x => x.filter(y => y.id !== f.id))
-    })), /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: 'flex',
-        gap: 8
-      }
-    }, /*#__PURE__*/React.createElement("button", {
-      className: "sfr-icon",
-      "aria-label": "Adjuntar",
-      onClick: () => setAttach(true)
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "link",
-      size: 20
-    })), /*#__PURE__*/React.createElement("input", {
-      className: "sfr-input",
-      placeholder: "Mensaje",
-      "aria-label": "Mensaje",
-      maxLength: 2000,
-      value: t,
-      onChange: e => setT(e.target.value),
-      onKeyDown: e => {
-        if (e.key === 'Enter' && !busy) send(t);
-      }
-    }), /*#__PURE__*/React.createElement("button", {
-      className: "sfr-icon",
-      style: {
-        background: '#910022',
-        color: '#fff'
-      },
-      "aria-label": "Enviar",
-      disabled: busy || !t.trim(),
-      onClick: () => send(t)
-    }, /*#__PURE__*/React.createElement(Ico, {
-      name: "arrowR",
-      size: 20
-    })))), attach && /*#__PURE__*/React.createElement(Sheet, {
-      title: "Adjuntar",
-      onClose: () => setAttach(false)
-    }, r.mine && r.can.prove ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontWeight: 800,
-        fontSize: 17
-      }
-    }, "\xBFEs una factura o un ticket?"), /*#__PURE__*/React.createElement("p", {
-      className: "sfr-mut2"
-    }, "S\xFAbelo en su concepto para que cuente como comprobante. Aqu\xED solo se ve en la conversaci\xF3n."), /*#__PURE__*/React.createElement(Btn, {
-      onClick: () => {
-        setAttach(false);
-        nav.replace({
-          name: 'detail',
-          id: r.id
-        });
-      }
-    }, "Ir a mis comprobantes")) : null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontWeight: 800
-      }
-    }, r.mine && r.can.prove ? 'Solo para la conversación' : 'Archivo para la conversación'), /*#__PURE__*/React.createElement(Uploader, {
-      requisitionId: r.id,
-      kind: "attachment",
-      files: [],
-      setFiles: fn => {
-        setFiles(x => fn(x));
-        setAttach(false);
-      },
-      label: " ",
-      multiple: true
-    }), /*#__PURE__*/React.createElement(Btn, {
-      kind: "sec",
-      onClick: () => setAttach(false)
-    }, "Cancelar")));
-  }
-  // ── Historial de cambios ──
-  const EVENT = {
-    DRAFT_CREATED: 'Creó el borrador',
-    SUBMITTED: 'Envió la requisición',
-    CORRECTED: 'Corrigió la requisición',
-    CONCEPT_ADDED: 'Agregó un concepto',
-    CONCEPT_CORRECTED: 'Corrigió un concepto',
-    CONCEPT_REMOVED: 'Quitó un concepto',
-    CONCEPT_APPROVED: 'Aprobó',
-    CONCEPT_REJECTED: 'No aprobó',
-    CONCEPT_COMMENTED: 'Comentó',
-    INFO_REQUESTED: 'Pidió información',
-    MESSAGE_SENT: 'Escribió en la conversación',
-    REQUIREMENT_RESOLVED: 'Marcó un aviso como atendido',
-    OBSERVATION_SENT: 'Envió una observación',
-    REQUIREMENT_SENT: 'Envió un requerimiento',
-    CLASSIFIED: 'Clasificó',
-    RECLASSIFIED: 'Cambió la clasificación',
-    FOLLOWUP_FINISHED: 'Terminó el seguimiento',
-    REMINDER_SENT: 'Envió un recordatorio',
-    RECEIPT_UPLOADED: 'Subió un comprobante',
-    RECEIPT_CORRECTED: 'Corrigió un comprobante',
-    RECEIPT_REMOVED: 'Quitó un comprobante',
-    RECEIPT_ACCEPTED: 'Aceptó el comprobante',
-    RECEIPT_RETURNED: 'Devolvió el comprobante',
-    EXPENSE_ADDED: 'Agregó un gasto que no estaba',
-    CHANGE_REQUESTED: 'Pidió cambiar algo autorizado',
-    REMOVAL_REQUESTED: 'Pidió quitar algo autorizado',
-    CHANGE_APPROVED: 'Aprobó el cambio',
-    REMOVAL_APPROVED: 'Aprobó quitarlo',
-    CHANGE_REJECTED: 'No aprobó el cambio',
-    REMOVAL_REJECTED: 'No aprobó quitarlo',
-    DELETED: 'Borró la requisición',
-    RESTORED: 'Recuperó la requisición',
-    DUPLICATED: 'Creó esta copia',
-    MIGRATED: 'Se trajo de Glide'
-  };
-  function History({
-    nav,
-    route
-  }) {
-    const h = useLoad(() => R().command('HISTORY', {
-      id: route.id
-    }), [route.id]);
-    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Head, {
-      title: "Historial de cambios",
-      onBack: nav.back
-    }), /*#__PURE__*/React.createElement("main", {
-      className: "sfr-main"
-    }, /*#__PURE__*/React.createElement(ErrorNote, {
-      error: h.error,
-      retry: h.reload
-    }), !h.data ? /*#__PURE__*/React.createElement(Loading, null) : /*#__PURE__*/React.createElement("div", {
-      className: "sfr-card",
-      style: {
-        padding: '4px 16px'
-      }
-    }, h.data.map(e => /*#__PURE__*/React.createElement("div", {
-      key: e.id,
-      style: {
-        padding: '12px 0',
-        borderBottom: '1px solid #E6EAF1'
-      }
-    }, /*#__PURE__*/React.createElement("div", {
-      style: {
-        fontWeight: 800
-      }
-    }, e.actor && e.actor.name || 'Sistema', " \xB7 ", EVENT[e.action] || e.action, e.concept ? ' «' + e.concept + '»' : '', e.after && e.after.self ? ' (se autoaprobó)' : ''), e.note && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut2"
-    }, "\xAB", e.note, "\xBB"), e.action === 'DUPLICATED' && /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, "Copia de ", e.before && e.before.from || 'una requisición'), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-mut"
-    }, fullDate(e.created_at), ", ", timeText(e.created_at)))))));
-  }
-  const SCREENS = {
-    mine: Mine,
-    wizard: Wizard,
-    sent: Sent,
-    detail: Detail,
-    chat: Chat,
-    history: History,
-    receipt: ReceiptForm,
-    expense: ExpenseForm,
-    change: ChangeForm,
-    correct: Correct,
-    authorize: Authorize,
-    list: List,
+  Object.assign(SFR, {
+    METHODS,
+    missingText,
+    ConfirmSheet,
+    WaiveSheet,
+    Proving,
+    ReceiptReview,
+    Refunds,
+    Returns,
+    Settle,
+    Classify,
+    CLS,
+    Follow,
+    ClassifyConcept,
+    Notice,
+    Proofs,
+    Receipts,
+    ToReview,
+    Prereview,
+    DeadlineSheet
+  });
+  Object.assign(SFR.screens, {
+    receipt_review: ReceiptReview,
+    refunds: Refunds,
+    returns: Returns,
+    settle: Settle,
     classify: Classify,
     classify_concept: ClassifyConcept,
     notice: Notice,
     proofs: Proofs,
-    receipts: Receipts
-  };
-  window.SutifinanzasHome = SutifinanzasHome;
+    receipts: Receipts,
+    to_review: ToReview
+  });
 })();
 })();
 /* @@file sutifinanzas-requisiciones-admin.jsx */

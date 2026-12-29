@@ -1,5 +1,14 @@
 # Sistemas Google legacy
 
+## Libro «Finanzas»: copia del rediseño de Requisiciones — publicado 2026-12-29 (ADR-134)
+
+Sigue siendo copia y sólo en filas propias de SutiApp (columna «ID»); las de Glide no se tocan. En
+«Requisición» se llena «Gran total Proyectado» (monto programado) y «Valor final», columna nueva BE que se
+agregó al publicar a la derecha de la última que ya existía, sin mover ninguna; si ese encabezado faltara,
+esa celda no se escribe. En «Gasto por secretaría», si Finanzas registró el reembolso del concepto: «Reembolso» (la
+forma: Transferencia, Efectivo o Cheque), «Destinatario» y «Fecha de transferencia»; si no, «Reembolso» sigue
+con lo de la clasificación. Las devoluciones no tienen columna propia: sólo se reflejan en «Valor final».
+
 ## Espejo de afiliados SUTISSSTESON — 2026-11-19 (ADR-115)
 
 Hoja nueva, no legacy: copia derivada de solo lectura de `public.affiliates` que escribe la Edge

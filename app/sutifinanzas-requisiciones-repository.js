@@ -60,12 +60,27 @@
     SF_LAST_MANAGER:'Debe quedar al menos una persona que administre SUTIFINANZAS.',
     SF_SELF_REMOVAL_DENIED:'No puedes quitarte a ti.',
     SF_TEMPLATE_PLACEHOLDER_INVALID:'Usa solo {folio}, {requisicion}, {concepto}, {nombre}, {monto}, {motivo} o {texto}.',
+    SF_QUOTE_REQUIRED:'Cada concepto necesita su cotización o la casilla «Aún no tengo cotización».',
+    SF_CONCEPT_PROVED:'Finanzas ya aceptó un comprobante de ese concepto: ya no se puede cambiar.',
+    SF_REQUISITION_CLOSED:'Esta requisición ya se cerró: no se le pueden agregar gastos.',
+    SF_VAT_INVALID:'Revisa el IVA: escribe un porcentaje entero del 1 al 99.',
+    SF_DOC_TYPE_INVALID:'Elige qué documento es: cotización, factura, ticket o nota, u otro.',
+    SF_REASON_REQUIRED:'Pasa de lo programado: elige o escribe por qué la autorizas.',
+    SF_DEADLINE_DENIED:'Solo se pone fecha límite a una requisición con algo autorizado.',
+    SF_PROOFS_PENDING:'Faltan comprobantes por aceptar antes de terminar el seguimiento.',
+    SF_REFUNDS_PENDING:'Falta registrar un reembolso antes de terminar el seguimiento.',
+    SF_RETURNS_PENDING:'Falta registrar una devolución, o marcarla «No aplica», antes de terminar el seguimiento.',
+    SF_REFUND_NOT_READY:'Primero acepta el comprobante correcto para poder registrar el reembolso.',
+    SF_NOTHING_PENDING:'Ya no queda nada por registrar en este concepto. Actualizamos la pantalla.',
+    SF_AMOUNT_INVALID:'Revisa el monto: debe ser mayor a cero y no pasar de lo que falta.',
+    SF_SETTLEMENT_DENIED:'Esta requisición no admite reembolsos ni devoluciones.',
     SF_UNAVAILABLE:'No hay conexión con SUTIFINANZAS. Revisa tu internet e intenta de nuevo.',
   };
-  const FIELDS={name:'el nombre de la requisición',needed_on:'el día que lo necesitas',budget_item_id:'la partida',locality:'la localidad',justification:'la justificación',
+  const FIELDS={name:'el nombre de la requisición',planned_total:'el monto programado',needed_on:'el día que lo necesitas',budget_item_id:'la partida',locality:'la localidad',justification:'la justificación',
     description:'el concepto',quantity:'la cantidad',unit:'la unidad',unit_price:'el precio',vat_rate:'el IVA',total:'el total',paid_on:'la fecha de pago',kind:'el tipo',
     payment:'cómo pagaste',refund:'si hubo reembolso',reason:'el motivo',text:'el mensaje',note:'el motivo',reasons:'el motivo',title:'el título',body:'el texto',email:'el correo',
-    expense_type:'el tipo de gasto',budget_type:'el tipo de presupuesto',payment_type:'el tipo de pago',payment_method:'la forma de pago',receipt_type:'el tipo de comprobante',receipt:'los datos del comprobante'};
+    expense_type:'el tipo de gasto',budget_type:'el tipo de presupuesto',payment_type:'el tipo de pago',payment_method:'la forma de pago',receipt_type:'el tipo de comprobante',receipt:'los datos del comprobante',due_on:'la fecha límite',
+    method:'la forma de pago',recipient:'el destinatario',amount:'el monto'};
   class SFError extends Error{constructor(code,field){super(code);this.code=code;this.field=field||null;}}
   function wrap(error){
     const raw=String(error&&(error.message||error.code)||'');

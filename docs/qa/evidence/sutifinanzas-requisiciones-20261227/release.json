@@ -161,7 +161,7 @@
   "edge-verify": {
     "status": "PASS",
     "refusalWithoutSession": 401,
-    "at": "2026-12-28T04:44:07.929Z"
+    "at": "2026-12-29T15:56:02.546Z"
   },
   "edge-verify-extra": {
     "status": "PASS",
@@ -338,12 +338,12 @@
     "status": "PASS",
     "edgeSha256": {
       "index.ts": "660e2d0fbafd609b8610790dcd344b28f9a55e837e8049f8559fe2b64cc0e082",
-      "sheet.mjs": "b2d694b7af2cb984a4d23c8ef1427c90d5a1380f14ceb886d0164072ade0329d"
+      "sheet.mjs": "63bac1ca2f7b577ca1ecffa5f14310f825b762472a258d92a273e3ac7a3140b9"
     },
-    "previousVersion": 1,
-    "version": 2,
+    "previousVersion": 2,
+    "version": 3,
     "verifyJwt": false,
-    "at": "2026-12-28T04:44:06.219Z"
+    "at": "2026-12-29T15:55:51.260Z"
   },
   "switch-on": {
     "status": "PASS",

@@ -3460,8 +3460,14 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
 .sfr-acc-h{width:100%;min-height:78px;padding:14px 16px;border:none;border-radius:20px;background:#fff;display:flex;align-items:center;gap:14px;text-align:left;cursor:pointer}
 .sfr-acc-h:focus-visible,.sfr-hc:focus-visible,.sfr-seg button:focus-visible,.sfr-rowlink:focus-visible,.sfr-more:focus-visible,.sfr-new:focus-visible{outline:2px solid #910022;outline-offset:2px}
 .sfr-acc-ic{flex:0 0 auto;width:50px;height:50px;border-radius:16px;background:#fff;color:#910022;display:grid;place-items:center;box-shadow:0 10px 22px -6px rgba(145,0,34,.3),0 6px 14px -4px rgba(20,33,61,.18)}
+.sfr-shim{position:relative;display:block;overflow:hidden;-webkit-mask:var(--icono) center/contain no-repeat;mask:var(--icono) center/contain no-repeat}
+.sfr-shim i{position:absolute;top:0;left:0;width:300%;height:100%;background:linear-gradient(110deg,#910022 40%,#ff9db3 50%,#910022 60%);transform:translateX(-66.6667%);animation:sfr-shim 2s ease-in-out infinite}
+@keyframes sfr-shim{0%,12%{transform:translateX(-66.6667%)}52%,100%{transform:translateX(0)}}
+.sfr-shim.still i{animation:none}
+@media (prefers-reduced-motion:reduce){.sfr-shim i{animation:none}}
 .sfr-acc-t{display:block;font-size:16px;font-weight:800;line-height:1.3}.sfr-acc-s{display:block;margin-top:1px;font-size:14px;font-weight:600;line-height:1.35;color:#4F586C}
 .sfr-acc-p{padding:4px 16px 12px}.sfr-acc-p[hidden]{display:none}
+.sfr-pop{position:absolute;background:#fff;border-radius:20px;padding:14px 16px 12px;overflow-y:auto;overscroll-behavior:contain;outline:none;box-shadow:0 22px 44px -14px rgba(20,33,61,.42),0 6px 16px -6px rgba(20,33,61,.18)}
 .sfr .sfr-new{width:100%;min-height:48px;margin:0 0 10px;padding:0 14px;border:none;border-radius:14px;background:#FBEEF1;color:#910022;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:800;cursor:pointer}
 .sfr-seg{display:grid;gap:4px;background:#EEF1F6;border-radius:18px;padding:4px;margin:4px 0 12px}
 .sfr-seg button{min-height:60px;padding:4px 0;border:none;border-radius:14px;background:none;color:#3D4A66;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
@@ -4712,8 +4718,54 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       size: 17
     })));
   }
+  // Brillo del icono de la tarjeta de Inicio (orden del propietario, 2026-12-29): el mismo dibujo del icono se usa como
+  // máscara sobre un degradado que se mueve, así sólo brillan sus líneas; la caja blanca no cambia. Si el navegador no
+  // sabe usar máscaras, queda el icono de siempre.
+  function ShimmerIco({
+    name,
+    size
+  }) {
+    const ref = useRef(null),
+      [url, setUrl] = useState(null);
+    React.useLayoutEffect(() => {
+      const s = ref.current && ref.current.querySelector('svg');
+      const C = window.CSS;
+      if (!s || !C || !C.supports || !(C.supports('mask-image', 'url(x)') || C.supports('-webkit-mask-image', 'url(x)'))) return;
+      const c = s.cloneNode(true);
+      c.removeAttribute('style');
+      c.removeAttribute('aria-hidden');
+      c.setAttribute('stroke', '#000');
+      setUrl('url("data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(c)) + '")');
+    }, []);
+    const M = window.MOTION,
+      still = !!(M && M.reduced && M.reduced());
+    if (url) return /*#__PURE__*/React.createElement("span", {
+      className: 'sfr-shim' + (still ? ' still' : ''),
+      "aria-hidden": "true",
+      style: {
+        width: size,
+        height: size,
+        '--icono': url
+      }
+    }, /*#__PURE__*/React.createElement("i", null));
+    return /*#__PURE__*/React.createElement("span", {
+      ref: ref,
+      "aria-hidden": "true",
+      style: {
+        display: 'grid'
+      }
+    }, /*#__PURE__*/React.createElement(Ico, {
+      name: name,
+      size: size
+    }));
+  }
+  // placement 'lip' (orden del propietario, 2026-12-29): la tarjeta va en el lugar de la franja curva del encabezado
+  // de Inicio, montada a media altura sobre su borde rojo, y se queda fija con él; al abrirla, su contenido flota encima de los anuncios, justo debajo de la barra, y se cierra
+  // con la flecha, tocando fuera o con Esc. Sin tarjeta que mostrar, la franja queda como siempre (fallback).
   function SutifinanzasHome({
-    app
+    app,
+    placement,
+    fallback
   }) {
     const [h, setH] = useState(null);
     const [vis, setVis] = useState(null);
@@ -4723,6 +4775,52 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       [lists, setLists] = useState({}),
       [mine, setMine] = useState(null);
     const panel = useRef(null);
+    const lip = placement === 'lip',
+      bar = useRef(null),
+      [pos, setPos] = useState(null);
+    // Franja: se mide al abrir (y si cambia el tamaño de la ventana). Mientras está abierta, la capa transparente
+    // recibe los toques de fuera, así que la página no se desplaza y la medida sigue siendo válida.
+    React.useLayoutEffect(() => {
+      if (!lip) return;
+      if (!open) {
+        setPos(null);
+        return;
+      }
+      // Termina arriba de la barra de abajo; en un celular chico, si ahí no cabe, baja hasta el borde de la pantalla
+      // (encima de esa barra) y lo que no quepa se desplaza dentro del menú.
+      const place = () => {
+        const b = bar.current;
+        if (!b) return;
+        const r = b.getBoundingClientRect(),
+          nav = document.querySelector('[data-app-bottom-nav]');
+        const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight,
+          floor = navTop - r.bottom - 20 >= 240 ? navTop - 20 : window.innerHeight - 12;
+        setPos({
+          top: Math.round(r.bottom + 8),
+          left: Math.round(r.left),
+          width: Math.round(r.width),
+          max: Math.max(120, Math.round(floor - r.bottom - 8))
+        });
+      };
+      place();
+      window.addEventListener('resize', place);
+      const esc = e => {
+        if (e.key !== 'Escape') return;
+        setOpen(false);
+        const x = bar.current && bar.current.querySelector('button');
+        if (x) x.focus();
+      };
+      document.addEventListener('keydown', esc);
+      return () => {
+        window.removeEventListener('resize', place);
+        document.removeEventListener('keydown', esc);
+      };
+    }, [lip, open]);
+    useEffect(() => {
+      if (lip && open && pos && panel.current) panel.current.focus({
+        preventScroll: true
+      });
+    }, [lip, open, !!pos]);
     useEffect(() => {
       ensureRoot();
       readHash();
@@ -4816,9 +4914,9 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
         easing: M.ease.enter,
         fill: 'none'
       });
-    }, [open]);
-    if (!h || !m || !vis || vis.visible === false) return null;
-    if (role === 'requester' && !m.can_request) return null;
+    }, [open, lip && !!pos]);
+    if (!h || !m || !vis || vis.visible === false) return fallback || null;
+    if (role === 'requester' && !m.can_request) return fallback || null;
     const go = r => openModule(r);
     const todo = (h.todo || []).length;
     const M = window.MOTION,
@@ -4867,21 +4965,7 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     if (role !== 'requester' && (m.can_request || todo > 0)) foot.push(row('Mis requisiciones', () => go({
       name: 'mine'
     }), 'mi'));
-    return /*#__PURE__*/React.createElement("section", {
-      className: "sfr",
-      style: {
-        position: 'static',
-        display: 'block',
-        background: 'none',
-        zIndex: 'auto',
-        padding: '0 20px',
-        marginBottom: 18
-      },
-      "data-sutifinanzas-home": "true",
-      "aria-label": "Requisiciones"
-    }, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement("div", {
-      className: "sfr-acc"
-    }, /*#__PURE__*/React.createElement("h2", {
+    const head = /*#__PURE__*/React.createElement("h2", {
       style: {
         margin: 0,
         fontSize: 'inherit'
@@ -4890,12 +4974,12 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       type: "button",
       className: "sfr-acc-h",
       "aria-expanded": open,
-      "aria-controls": "sfr-home-panel",
+      "aria-controls": !lip || open ? 'sfr-home-panel' : undefined,
       onClick: () => setOpen(o => !o)
     }, /*#__PURE__*/React.createElement("span", {
       className: "sfr-acc-ic",
       "aria-hidden": "true"
-    }, /*#__PURE__*/React.createElement(Ico, {
+    }, /*#__PURE__*/React.createElement(ShimmerIco, {
       name: "receipt",
       size: 25
     })), /*#__PURE__*/React.createElement("span", {
@@ -4918,12 +5002,8 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
     }, /*#__PURE__*/React.createElement(Ico, {
       name: "chevD",
       size: 20
-    })))), /*#__PURE__*/React.createElement("div", {
-      id: "sfr-home-panel",
-      ref: panel,
-      className: "sfr-acc-p",
-      hidden: !open
-    }, m.can_request && /*#__PURE__*/React.createElement("button", {
+    }))));
+    const content = /*#__PURE__*/React.createElement(React.Fragment, null, m.can_request && /*#__PURE__*/React.createElement("button", {
       className: "sfr-new",
       onClick: () => go({
         name: 'wizard',
@@ -5001,7 +5081,72 @@ function _extends() { return _extends = Object.assign ? Object.assign.bind() : f
       style: {
         marginTop: 10
       }
-    }, "M\xF3dulo apagado: s\xF3lo quien administra lo ve y los folios son de prueba."))));
+    }, "M\xF3dulo apagado: s\xF3lo quien administra lo ve y los folios son de prueba."));
+    // En lugar de la franja curva (imagen 9 del propietario): la barra va montada sobre el borde del encabezado, con
+    // la mitad de arriba sobre el rojo y la de abajo sobre el fondo, a todo lo ancho y sin borde. El contenido abierto
+    // va en una capa propia sobre la app (debajo de la del módulo), porque el encabezado recorta lo que sale de él.
+    if (lip) return /*#__PURE__*/React.createElement("section", {
+      className: "sfr",
+      style: {
+        position: 'relative',
+        display: 'block',
+        zIndex: 2,
+        margin: '16px -18px 0',
+        padding: '0 18px 12px',
+        background: 'linear-gradient(to bottom,transparent calc((100% - 12px) / 2),var(--bg) calc((100% - 12px) / 2))'
+      },
+      "data-sutifinanzas-home": "true",
+      "aria-label": "Requisiciones"
+    }, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-acc",
+      ref: bar
+    }, head), open && pos && ReactDOM.createPortal(/*#__PURE__*/React.createElement("div", {
+      className: "sfr",
+      "data-sutifinanzas-home-panel": "true",
+      style: {
+        position: 'fixed',
+        inset: 0,
+        zIndex: 9000,
+        background: 'none',
+        display: 'block'
+      },
+      onClick: e => {
+        if (e.target === e.currentTarget) setOpen(false);
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      id: "sfr-home-panel",
+      ref: panel,
+      className: "sfr-pop",
+      tabIndex: -1,
+      role: "region",
+      "aria-label": "Requisiciones",
+      style: {
+        top: pos.top,
+        left: pos.left,
+        width: pos.width,
+        maxHeight: pos.max
+      }
+    }, content)), document.body));
+    return /*#__PURE__*/React.createElement("section", {
+      className: "sfr",
+      style: {
+        position: 'static',
+        display: 'block',
+        background: 'none',
+        zIndex: 'auto',
+        padding: '0 20px',
+        marginBottom: 18
+      },
+      "data-sutifinanzas-home": "true",
+      "aria-label": "Requisiciones"
+    }, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement("div", {
+      className: "sfr-acc"
+    }, head, /*#__PURE__*/React.createElement("div", {
+      id: "sfr-home-panel",
+      ref: panel,
+      className: "sfr-acc-p",
+      hidden: !open
+    }, content)));
   }
 
   // ───────────── Detalle (requiere información · comprobantes · seguimiento · autorizar) ─────────────
@@ -38551,9 +38696,8 @@ Object.assign(window, {
       noticias: () => React.createElement(Noticias, {
         app
       }),
-      ecosistema: () => React.createElement(React.Fragment, null, window.SutifinanzasHome ? React.createElement(window.SutifinanzasHome, {
-        app
-      }) : null, React.createElement(window.VotingHome, {
+      // Requisiciones ya no va aquí: vive en la franja del encabezado de Inicio (app.jsx · TopBar).
+      ecosistema: () => React.createElement(React.Fragment, null, React.createElement(window.VotingHome, {
         app
       }), React.createElement(Ecosistema, {
         app
@@ -114679,7 +114823,14 @@ Object.assign(window, {
       }) : '—', 'cash'), balChip('Mi ahorro', savingsBalance.label, 'piggy', {
         'data-home-savings-balance': savingsBalance.value == null ? '' : String(savingsBalance.value),
         'data-savings-balance-state': savingsBalance.status
-      }))), sheetLip());
+      }))),
+      // Inicio: en lugar de la franja curva va la barra de Requisiciones, montada sobre el borde del encabezado y
+      // fija con él (orden del propietario, 2026-12-29); a quien no la ve le queda la franja de siempre.
+      window.SutifinanzasHome ? React.createElement(window.SutifinanzasHome, {
+        app,
+        placement: 'lip',
+        fallback: sheetLip()
+      }) : sheetLip());
     }
 
     // other tabs: gradient header with title + bell + sheet lip

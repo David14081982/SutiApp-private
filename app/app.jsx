@@ -132,7 +132,9 @@
           React.createElement('div', { ref: chipsRef, 'data-home-financial-chips': 'complete', 'data-home-credit-state': availableCreditReady ? 'ready' : financial.status === 'error' ? 'error' : 'loading', 'data-home-savings-state': savingsBalance.status, style: { display: 'flex', gap: 11, marginTop: 16, willChange: 'transform, opacity', transformOrigin: '50% 0' } },
             balChip('Préstamo disponible', availableCreditReady ? window.money(availableCredit, { dec: Number.isInteger(availableCredit) ? 0 : 2 }) : '—', 'cash'),
             balChip('Mi ahorro', savingsBalance.label, 'piggy', { 'data-home-savings-balance': savingsBalance.value == null ? '' : String(savingsBalance.value), 'data-savings-balance-state': savingsBalance.status }))),
-        sheetLip());
+        // Inicio: en lugar de la franja curva va la barra de Requisiciones, montada sobre el borde del encabezado y
+        // fija con él (orden del propietario, 2026-12-29); a quien no la ve le queda la franja de siempre.
+        window.SutifinanzasHome ? React.createElement(window.SutifinanzasHome, { app, placement: 'lip', fallback: sheetLip() }) : sheetLip());
     }
 
     // other tabs: gradient header with title + bell + sheet lip

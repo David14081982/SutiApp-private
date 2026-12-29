@@ -114,6 +114,34 @@ Pendiente de vigilar: la primera requisición real con el diseño nuevo y su cop
 Pregunta abierta del propietario sin respuesta: si una requisición termina sin devoluciones, la app no muestra el
 valor final (el libro sí); queda así mientras no decida otra cosa.
 
+## Barra de Inicio y brillo del icono (2026-12-29)
+
+Orden del propietario: Requisiciones arriba de los anuncios, en el espacio de la franja curva que siempre quedaba
+vacía, inmóvil al desplazar, «como la 9» (mitad sobre el rojo de la cabecera, sin la franja); el menú se despliega
+encima de los anuncios; sólo en Inicio. Después: brillo rosa claro que recorre sólo las líneas del icono, la caja
+blanca igual, para los 3 tipos de usuario.
+
+- `app/app.jsx` · TopBar de Inicio: en lugar de `sheetLip()` monta `SutifinanzasHome` con `placement: 'lip'` y
+  `fallback: sheetLip()`. Las demás pestañas siguen con la franja.
+- `app/screens-home-r2.jsx`: la sección `ecosistema` ya no pinta la tarjeta (sigue `VotingHome` + `Ecosistema`).
+- `app/screens-sutifinanzas-requisiciones.jsx`: modo `lip` (sección a todo lo ancho con la mitad de arriba
+  transparente y la de abajo del color del fondo; el contenido abierto va en una capa propia sobre la app y debajo
+  de la del módulo, porque el encabezado recorta lo que sale de él; Esc, tocar fuera y foco). `ShimmerIco`:
+  serializa el `<svg>` del icono actual a `url("data:image/svg+xml,…")` y lo usa como `mask` (y `-webkit-mask`)
+  de un degradado `110deg #910022 40% · #ff9db3 50% · #910022 60%`, 2 s `ease-in-out` en bucle (pausa al inicio,
+  0–12 %, y al final, 52–100 %), tal cual lo pidió el propietario. El recorrido se hace moviendo con `transform`
+  una capa del triple de ancho (mismo resultado que `background-position: 100% → 0%`). Con
+  `prefers-reduced-motion` o `MOTION.reduced()` no se anima. Sin soporte de máscaras, queda el icono de siempre.
+
+Pruebas (2026-12-29): página local armada con `build-pages-site.js` y la sesión de prueba del propietario (sólo
+lectura; «quien pide» simulado en el navegador): barra fija al desplazar, menú debajo de la barra y arriba de la
+navegación, foco dentro del menú, tocar fuera cierra sin abrir lo de abajo, Esc cierra y regresa el foco, sin
+tarjeta queda la franja, celular de 360×640 y texto grande; brillo en movimiento con la caja blanca igual (50×50,
+radio y sombra idénticos) y quieto con movimiento reducido. Banco local, vista `lip`, personas sintéticas que
+administran, revisan (Finanzas), autorizan y piden: mismo resultado; accesibilidad 0 fallas.
+
+Vuelta atrás: `git revert` del commit y republicar (sólo frontend).
+
 ## EVIDENCE
 
 `docs/qa/evidence/sutifinanzas-requisiciones-20261227/database-tests.json`, `edge-tests.json` y

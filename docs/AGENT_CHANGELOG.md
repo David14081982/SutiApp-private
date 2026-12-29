@@ -1,5 +1,24 @@
 # Bitácora de agentes
 
+## H-SUTIFINANZAS-REDISENO-010 — 2026-12-29 — PUBLICADO AL SUBIR A MAIN (v2026122902)
+
+Inicio, por orden del propietario («quiero que se vea como la 9 y quede estático» y el brillo del icono de
+«Requisiciones»; «Al terminar haz push commit, y publicalo»). Sólo frontend: sin base, función ni libro.
+La barra de Requisiciones ocupa el lugar de la franja curva del encabezado de Inicio: montada a la mitad sobre
+el borde de la cabecera, con las esquinas redondeadas, sin la franja ni su asa, y fija al desplazar (va dentro del
+encabezado que ya se encoge). Al abrirla, su contenido flota encima de los anuncios, justo debajo de la barra y
+arriba de la barra de navegación; se cierra con la flecha, tocando fuera o con Esc. A quien no ve la tarjeta le
+queda la franja de siempre; las demás pestañas no cambian. Ya no se pinta dentro de la página de Inicio.
+Brillo: el mismo dibujo del icono (`receipt`) se usa como máscara sobre un degradado guinda → rosa → guinda que
+lo recorre de izquierda a derecha cada 2 s; la caja blanca no cambia y el icono es decorativo (`aria-hidden`).
+Se mueve con `transform` (no con `background-position`) por la regla del sistema de movimiento; con movimiento
+reducido, el icono queda quieto. Archivos: `app/app.jsx` (TopBar), `app/screens-home-r2.jsx`,
+`app/screens-sutifinanzas-requisiciones.jsx`, paquete y versión 2026122902.
+Pruebas: app local con la sesión de prueba (barra fija, menú abierto debajo de la barra y sobre la navegación,
+foco, tocar fuera, Esc, sin tarjeta, otras pestañas, celular chico, texto grande); banco local con los 4 tipos de
+persona (caja igual, mismo dibujo, animación viva; con movimiento reducido, sin animar); accesibilidad sin fallas.
+[Auditoría](audits/H-SUTIFINANZAS-REDISENO.md#barra-de-inicio-y-brillo-del-icono-2026-12-29).
+
 ## H-SUTIFINANZAS-REDISENO-009 — 2026-12-29 — PUBLISHED
 
 Rediseño de Requisiciones de SUTIFINANZAS (ADR-134), rama `rediseno-requisiciones`, etapas 0 a 7 con el visto

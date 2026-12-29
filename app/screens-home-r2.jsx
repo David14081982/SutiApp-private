@@ -311,7 +311,8 @@
     const blocks = {
       banner_convenio: () => React.createElement(Banner, { app }),
       noticias: () => React.createElement(Noticias, { app }),
-      ecosistema: () => React.createElement(React.Fragment, null, window.SutifinanzasHome ? React.createElement(window.SutifinanzasHome, { app }) : null, React.createElement(window.VotingHome, { app }), React.createElement(Ecosistema, { app })),
+      // Requisiciones ya no va aquí: vive en la franja del encabezado de Inicio (app.jsx · TopBar).
+      ecosistema: () => React.createElement(React.Fragment, null, React.createElement(window.VotingHome, { app }), React.createElement(Ecosistema, { app })),
       comite: () => React.createElement(Comite, { app }),
     };
     // M2.1 · coreografía real: cada bloque entra al entrar en viewport, una sola

@@ -140,7 +140,17 @@ tarjeta queda la franja, celular de 360×640 y texto grande; brillo en movimient
 radio y sombra idénticos) y quieto con movimiento reducido. Banco local, vista `lip`, personas sintéticas que
 administran, revisan (Finanzas), autorizan y piden: mismo resultado; accesibilidad 0 fallas.
 
-Vuelta atrás: `git revert` del commit y republicar (sólo frontend).
+Resultado de la publicación (2026-12-29, orden del propietario «Al terminar haz push commit, y publicalo»):
+commit `f90ceda` en `main` (12 archivos; los que sólo cambiaban por fin de línea quedaron fuera). Pages run
+`52581656276` PASS. sutiapp.com sirve `bundle.js?v=2026122902`, `sw.js?v=2026122902` y la caché
+`sutiapp-v2026122902`; el paquete en vivo es idéntico al del commit (SHA-256
+`bec3c48cc72e3dcb8bc4eabea40976b566d4040a98ab828fa25785886f77f5ea`). Regresión de imágenes en vivo
+(`test-global-image-regression-production-live.js`, paquete esperado = commit) PASS: 0 errores del navegador,
+0 cambios en datos de producción, 0 URL crudas registradas. Revisión en vivo con la cuenta de prueba (sólo
+lectura): barra presente, brillo en movimiento, caja blanca 50×50 con el mismo radio y sombra. Con el módulo
+apagado en producción, sólo quien administra ve la tarjeta; los demás conservan la franja de siempre.
+
+Vuelta atrás: `git revert f90ceda` y republicar (sólo frontend).
 
 ## EVIDENCE
 

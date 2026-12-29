@@ -1,6 +1,6 @@
 # Bitácora de agentes
 
-## H-SUTIFINANZAS-REDISENO-010 — 2026-12-29 — PUBLICADO AL SUBIR A MAIN (v2026122902)
+## H-SUTIFINANZAS-REDISENO-010 — 2026-12-29 — PUBLISHED (v2026122902)
 
 Inicio, por orden del propietario («quiero que se vea como la 9 y quede estático» y el brillo del icono de
 «Requisiciones»; «Al terminar haz push commit, y publicalo»). Sólo frontend: sin base, función ni libro.
@@ -17,6 +17,9 @@ reducido, el icono queda quieto. Archivos: `app/app.jsx` (TopBar), `app/screens-
 Pruebas: app local con la sesión de prueba (barra fija, menú abierto debajo de la barra y sobre la navegación,
 foco, tocar fuera, Esc, sin tarjeta, otras pestañas, celular chico, texto grande); banco local con los 4 tipos de
 persona (caja igual, mismo dibujo, animación viva; con movimiento reducido, sin animar); accesibilidad sin fallas.
+Publicado: commit `f90ceda` en `main`, Pages run `52581656276` PASS; sutiapp.com con v2026122902 y paquete
+idéntico al del commit; regresión de imágenes en vivo PASS (0 errores, 0 cambios en datos); revisión en vivo con
+la cuenta de prueba: barra y brillo presentes, caja blanca igual.
 [Auditoría](audits/H-SUTIFINANZAS-REDISENO.md#barra-de-inicio-y-brillo-del-icono-2026-12-29).
 
 ## H-SUTIFINANZAS-REDISENO-009 — 2026-12-29 — PUBLISHED

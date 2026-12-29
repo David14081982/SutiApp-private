@@ -103,7 +103,16 @@ queda en lo comprobado; «Destinatario» de la clasificación no cambia).
    columnas existentes no se movieron ni cambiaron.
 5. Permiso «Revisa» del propietario retirado con `ADMIN_REVOKE` y su sesión (evento `PERMISSION_REVOKED`):
    conserva «Administra»; queda una persona con «Revisa» en Finanzas; sólo cambió ese permiso.
-6. Frontend v2026122901: este commit en `main`; Pages lo despliega al subirlo.
+6. Frontend v2026122901: commit `ed0ec65` en `main` (39 archivos; los que sólo cambiaban por fin de línea
+   quedaron fuera). Pages run `52559059185` PASS (verificaciones de Auth y de solicitudes incluidas).
+   sutiapp.com sirve `bundle.js?v=2026122901`, `sw.js?v=2026122901` y la caché `sutiapp-v2026122901`; el
+   paquete en vivo es idéntico al del commit (SHA-256 `f83b1ca4bb22dd425bf83c36f58b19057ea41392c0aa1050c9c4177a19b1e558`).
+   Regresión de imágenes en vivo (`test-global-image-regression-production-live.js`, paquete esperado = commit)
+   PASS: 0 errores del navegador, 0 cambios en datos de producción, 0 URL crudas registradas.
+
+Pendiente de vigilar: la primera requisición real con el diseño nuevo y su copia al libro (aún 0 requisiciones).
+Pregunta abierta del propietario sin respuesta: si una requisición termina sin devoluciones, la app no muestra el
+valor final (el libro sí); queda así mientras no decida otra cosa.
 
 ## EVIDENCE
 

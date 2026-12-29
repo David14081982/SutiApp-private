@@ -7,7 +7,9 @@ bueno del propietario en cada una. Publicado el 2026-12-29 por orden del propiet
 (revertido) y `apply` PASS (24 tablas existentes comparadas, 0 filas cambiadas), `verify` PASS; función
 `sutifinanzas-requisiciones` v2 → v3 (`edge-update`, `edge-verify` PASS); encabezado «Valor final» en la columna
 nueva BE de «Requisición» (ninguna columna se movió); permiso «Revisa» del propietario retirado con
-`ADMIN_REVOKE` (N4B; Finanzas conserva una persona con «Revisa»). Cinco migraciones
+`ADMIN_REVOKE` (N4B; Finanzas conserva una persona con «Revisa»); frontend en `main` `ed0ec65`, Pages run
+`52559059185` PASS, sutiapp.com con v2026122901 y paquete idéntico al del commit, regresión de imágenes en vivo
+PASS (0 errores, 0 cambios en datos). Cinco migraciones
 nuevas, cada una con su recuperación y guardada por la huella exacta de lo que reemplaza
 (`20261228000300` quien pide, `0400` quien autoriza, `0500` Finanzas revisa, `0600` seguimiento,
 reembolsos, devoluciones y valor final, `0700` avisos y recordatorio diario); pantallas nuevas en

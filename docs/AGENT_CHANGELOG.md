@@ -1,5 +1,17 @@
 # Bitácora de agentes
 
+## H-SUTIFINANZAS-REDISENO-011 — 2026-12-29 — PUBLISHED (v2026122904)
+
+Arreglo de pantalla en Requisiciones, por pedido del propietario (encontrado al preparar los manuales). Dentro de
+la columna con desplazamiento propio del módulo (`.sfr-main`), las tarjetas `.sfr-cc` (con `overflow:hidden`) se
+encogían cuando el contenido no cabía: en «Subir comprobante» la tarjeta «Comprobante de … · Autorizado» quedaba
+en 0 px, y en el paso 2 de «Nueva requisición», con 3 o más conceptos en un celular, la lista se cortaba (no se
+veían los últimos conceptos ni «Agregar concepto»). Una regla `.sfr-main>.sfr-cc{flex-shrink:0}` en
+`app/screens-sutifinanzas-requisiciones.jsx`; el paquete cambia sólo en esa línea. Sin cambios de base, función,
+permisos ni libro.
+Pruebas: 60/60 y 13/13 PASS; banco local con datos sintéticos, 17 pantallas de las 3 personas sin tarjetas
+aplastadas (antes del arreglo: 2). [Auditoría](audits/H-SUTIFINANZAS-REDISENO.md).
+
 ## H-SUTIFINANZAS-VER-COMO-001 — 2026-12-29 — PUBLISHED (v2026122903)
 
 «Ver Requisiciones como» (ADR-135), por pedido del propietario: modo de prueba sólo para su cuenta, reconocida

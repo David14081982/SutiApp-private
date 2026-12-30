@@ -152,6 +152,26 @@ apagado en producción, sólo quien administra ve la tarjeta; los demás conserv
 
 Vuelta atrás: `git revert f90ceda` y republicar (sólo frontend).
 
+## Tarjetas aplastadas (2026-12-29, v2026122904)
+
+Encontrado al tomar las imágenes de los manuales. `.sfr-main` es una columna flex de alto fijo con
+desplazamiento propio; sus hijos pueden encogerse, y una tarjeta `.sfr-cc` (que recorta con `overflow:hidden`)
+no tiene tamaño mínimo, así que absorbía todo lo que faltaba:
+
+- «Subir comprobante»: la tarjeta «Comprobante de … · Autorizado» medía 0 px.
+- Paso 2 de «Nueva requisición»: con 6 conceptos la tarjeta mostraba 435 de 1044 px; en un celular, desde unos 3
+  conceptos, no se veían los últimos ni «Agregar concepto».
+- «Pedir un cambio» tiene la misma estructura (no fallaba con su contenido actual).
+
+Arreglo: `.sfr-main>.sfr-cc{flex-shrink:0}` en `app/screens-sutifinanzas-requisiciones.jsx` (las tarjetas
+dentro de listas no cambian). Paquete regenerado: sólo cambia esa línea.
+
+Pruebas (2026-12-29): base local 60/60 y 13/13 PASS. Banco local con personas sintéticas, 390×844: sonda que
+busca hijos directos de `.sfr-main` más chicos que su contenido en 17 pantallas (quien pide, quien autoriza y
+Finanzas): 2 fallas antes, 0 después.
+
+Vuelta atrás: `git revert` del commit y republicar (sólo frontend).
+
 ## EVIDENCE
 
 `docs/qa/evidence/sutifinanzas-requisiciones-20261227/database-tests.json`, `edge-tests.json` y

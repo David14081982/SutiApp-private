@@ -1,5 +1,19 @@
 # Registro de decisiones arquitectónicas
 
+## H-SUTIFINANZAS-FOLIO-NOMBRE — folio de 2026, filas nuevas del libro y nombre completo, 2026-12-31 (ADR-136)
+
+Órdenes del propietario (2026-12-31), tras la primera requisición real:
+- 2026 sigue la numeración del libro: la primera requisición real pasa de REQ-2026-1 a **REQ-2026-747** (número
+  elegido por el propietario aunque la última de Glide también diga REQ-2026-747) y el contador de 2026 queda en
+  747. La regla del 2026-12-27 sigue igual: el 1 de enero empieza REQ-2027-1; ya nadie captura en Glide.
+- Una fila nueva del libro va **justo debajo de la última fila que tiene ID**, aunque haya renglones vacíos en
+  medio: se inserta el renglón y se escribe en una sola petición (nunca `values.append`, que se detiene en el
+  primer hueco). Lo mismo en las listas de secretarías y claves (por la clave).
+- «Nombre» y «CAPTURÓ» llevan el **nombre completo de la ficha**, tal como está, de quien hizo la requisición; la
+  requisición y las pantallas siguen con el nombre guardado.
+- La foto del libro se reemplaza copiándola byte a byte y envolviéndola (patrón de ADR-134); vuelta atrás
+  `supabase/recovery/20261231000100_sutifinanzas_nombre_completo.sql`, **antes** de la de la etapa 5.
+
 ## H-SUTIFINANZAS-VER-COMO — «Ver Requisiciones como», 2026-12-29 (ADR-135)
 
 El propietario pidió un modo de prueba sólo para su cuenta y aprobó el plan (2026-12-29). Decisiones:

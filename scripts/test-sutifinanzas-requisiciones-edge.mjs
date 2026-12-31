@@ -164,7 +164,31 @@ await check('sheet mapping: Requisición H/I = secretaría del gasto; Gasto F/G/
   assert.equal(sheet.expenseCells(s, { id: CON, status: 'approved', settlement: { method: 'cheque', recipient: 'Persona B', paid_on: '2026-12-28' } })['Reembolso'], 'Cheque');
 });
 
-await check('sheet copy: never touches Glide rows, updates only its own UUID rows, appends new ones with RAW', async () => {
+// Peticiones a Google que insertan renglones nuevos (insertDimension + updateCells en una sola petición).
+const insertBatches = (calls) => calls.filter((c) => c[0].endsWith(':batchUpdate') && c[2] && c[2].requests && c[2].requests.some((r) => r.insertDimension));
+
+await check('sheet copy: a new row goes right below the LAST row with ID even with empty rows in between (2026-12-31: it landed in row 20); rows deleted first are discounted; text is never a formula', async () => {
+  const header = { row: 0, map: new Map([['ID', 0]]), width: 3 };
+  // Como el libro real: fila 1 encabezado, filas 2–748 de Glide con renglones vacíos en medio (la 20, la 23, la 500) y
+  // dos renglones vacíos al final, que no cuentan.
+  const keys = [['ID']];
+  for (let r = 2; r <= 748; r++) keys.push([r === 20 || r === 23 || r === 500 ? '' : 'glide' + r]);
+  keys.push(['']); keys.push(['']);
+  assert.equal(sheet.appendIndex(header, keys), 748, 'index 748 = row 749, right below the last row with ID (748)');
+  assert.equal(sheet.appendIndex(header, [['ID']]), 1, 'only the header: right below it');
+  assert.equal(sheet.appendIndex({ ...header, row: 1 }, [['x'], ['ID']]), 2, 'a header in row 2');
+  assert.equal(sheet.appendIndex(header, keys, [10, 3]), 746, 'two rows above are deleted first: the last one moves up two');
+  assert.equal(sheet.appendIndex(header, keys, [747]), 747, 'the last row with ID is deleted first: the new one goes below the previous one');
+  assert.deepEqual(sheet.rowData(['=HYPERLINK("x")', 46387.5, '', null, undefined, 0, true]).values,
+    [{ userEnteredValue: { stringValue: '=HYPERLINK("x")' } }, { userEnteredValue: { numberValue: 46387.5 } }, {}, {}, {}, { userEnteredValue: { numberValue: 0 } }, { userEnteredValue: { boolValue: true } }]);
+  const [ins, cells] = sheet.insertRows(22, 748, [['a', 1], ['b', 2]]);
+  assert.deepEqual(ins, { insertDimension: { range: { sheetId: 22, dimension: 'ROWS', startIndex: 748, endIndex: 750 }, inheritFromBefore: true } });
+  assert.deepEqual(cells.updateCells.start, { sheetId: 22, rowIndex: 748, columnIndex: 0 }); assert.equal(cells.updateCells.fields, 'userEnteredValue');
+  assert.equal(cells.updateCells.rows.length, 2);
+  assert.equal(sheet.insertRows(22, 0, [['a']])[0].insertDimension.inheritFromBefore, false, 'row 1 has nothing above to copy the format from');
+});
+
+await check('sheet copy: never touches Glide rows, updates only its own UUID rows, inserts new ones below the last row with ID (never Google «append»)', async () => {
   const reqHeader = ['PATROCI', 'REQUISICIÓN', 'Número de requisición', 'Imagen Perfil', 'Nombre'];
   const expHeader = ['🔒 Row ID Requisición', 'ID Producto', 'Fecha de registro', 'REQUISICIÓN', 'Imagen Perfil', 'CAPTURÓ', 'Clave Secretaría', 'Secretaría', 'x', 'Concepto', 'y', 'z', ' Precio Unitario', 'Subtotal', 'Gran total Comprobado', 'TIPO DE GASTOS', 'Impuestos ', 'Estatus'];
   const calls = [];
@@ -178,6 +202,7 @@ await check('sheet copy: never touches Glide rows, updates only its own UUID row
     if (u.includes("'Gasto por secretaría'!1:10")) return json({ values: [[], expHeader] });
     if (u.includes(':batchGet') && u.includes("'Requisición'")) return json({ valueRanges: [{ values: [['PATROCI', '-Glide1', REQ.toUpperCase()]] }, { values: [['REQUISICIÓN', 'REQ-2027-5', 'REQ-2027-5']] }] });
     if (u.includes(':batchGet')) return json({ valueRanges: [{ values: [['', '🔒 Row ID Requisición', 'GlideRow', REQ]] }, { values: [['', 'ID Producto', CON, CON]] }] });
+    if (u.includes('?fields=')) return json({ sheets: [{ properties: { sheetId: 11, title: 'Requisición' } }, { properties: { sheetId: 22, title: 'Gasto por secretaría' } }] });
     return json({});
   };
   const snapshot = { id: REQ, folio: 'REQ-2027-5', folio_number: 5, folio_year: 2027, requester_name: '=HYPERLINK("x")', submitted_at: '2027-01-02T09:30:00',
@@ -195,11 +220,16 @@ await check('sheet copy: never touches Glide rows, updates only its own UUID row
   // Gasto: row 3 has Glide row id with the same concept id → untouched; row 4 is ours → updated.
   assert(ranges.includes("'Gasto por secretaría'!R4") && !ranges.some((x) => /secretaría'!\w+3$/.test(x)));
   assert.equal(batch[2].data.find((d) => d.range === "'Gasto por secretaría'!R4").values[0][0], 'Aprobado');
-  const appends = calls.filter((c) => c[0].includes(':append'));
-  assert.equal(appends.length, 1);
-  assert(appends[0][0].includes('valueInputOption=RAW') && appends[0][0].includes('insertDataOption=INSERT_ROWS'));
-  assert.equal(appends[0][2].values.length, 1, 'the pending concept is appended; the removed one is never created');
-  assert.equal(appends[0][2].values[0][1], CON2); assert.equal(appends[0][2].values[0][17], ''); assert.equal(appends[0][2].values[0][4], null);
+  assert(!calls.some((c) => c[0].includes(':append')), 'Google «append» is never used: it stops at the first empty row');
+  const inserts = insertBatches(calls);
+  assert.equal(inserts.length, 1);
+  const [ins, cells] = inserts[0][2].requests;
+  // Gasto: la última fila con ID es la 4 (índice 3) → el renglón nuevo se inserta justo debajo (índice 4 = fila 5).
+  assert.deepEqual(ins, { insertDimension: { range: { sheetId: 22, dimension: 'ROWS', startIndex: 4, endIndex: 5 }, inheritFromBefore: true } });
+  assert.equal(cells.updateCells.rows.length, 1, 'the pending concept is added; the removed one is never created');
+  assert.deepEqual(cells.updateCells.start, { sheetId: 22, rowIndex: 4, columnIndex: 0 });
+  const v = cells.updateCells.rows[0].values;
+  assert.deepEqual(v[1], { userEnteredValue: { stringValue: CON2 } }); assert.deepEqual(v[17], {}); assert.deepEqual(v[4], {});
   const fin = t.log.find((l) => l[2] === 'finish_sutifinanzas_sheet');
   assert.deepEqual(fin[3], { p_requisition: REQ, p_lease_token: 'lt', p_ok: true, p_error: null });
 });
@@ -245,11 +275,13 @@ await check('list copy: Clave Secretarias / Claves Presupuestales follow add, ed
   const update = calls.find((c) => c[0].includes('/values:batchUpdate'));
   assert.equal(update[2].valueInputOption, 'RAW');
   assert.deepEqual(update[2].data, [{ range: "'Clave Secretarias'!B3", values: [[12]] }, { range: "'Clave Secretarias'!A3", values: [['Secretaría de Prensa y Difusión']] }]);
-  const del = calls.find((c) => c[0].endsWith(':batchUpdate') && c[2] && c[2].requests);
+  const del = calls.find((c) => c[0].endsWith(':batchUpdate') && c[2] && c[2].requests && c[2].requests.some((r) => r.deleteDimension));
   assert.deepEqual(del[2].requests, [{ deleteDimension: { range: { sheetId: 1123273004, dimension: 'ROWS', startIndex: 2, endIndex: 3 } } }]);
-  const add = calls.find((c) => c[0].includes(':append'));
-  assert(add[0].includes("'Claves Presupuestales'!A1") && add[0].includes('valueInputOption=RAW') && add[0].includes('insertDataOption=INSERT_ROWS'));
-  assert.deepEqual(add[2].values, [[39, 'Nueva partida', null, null, null, null, null, null]]);
+  assert(!calls.some((c) => c[0].includes(':append')));
+  const adds = insertBatches(calls);assert.equal(adds.length, 1);
+  // Claves Presupuestales: la última fila con clave es la 4 (índice 3) → la nueva va justo debajo (índice 4).
+  assert.deepEqual(adds[0][2].requests[0], { insertDimension: { range: { sheetId: 1123273004, dimension: 'ROWS', startIndex: 4, endIndex: 5 }, inheritFromBefore: true } });
+  assert.deepEqual(adds[0][2].requests[1].updateCells.rows, [{ values: [{ userEnteredValue: { numberValue: 39 } }, { userEnteredValue: { stringValue: 'Nueva partida' } }, {}, {}, {}, {}, {}, {}] }]);
   assert(!calls.some((c) => c[0].includes("'Requisición'") || c[0].includes("'Gasto por secretaría'")), 'list changes never touch the requisition sheets');
   const fins = t.log.filter((l) => l[2] === 'finish_sutifinanzas_sheet_job').map((l) => l[3]);
   assert.deepEqual(fins.map((f) => [f.p_job, f.p_ok, f.p_error]), [[5, true, null], [6, true, null], [7, true, null], [8, false, 'CATALOG_CHANGE_INVALID']]);
@@ -280,15 +312,19 @@ function deletionBench({ own = true } = {}) {
 }
 const base = { id: REQ, folio: 'REQ-2027-5', folio_number: 5, folio_year: 2027, requester_name: 'Persona A', submitted_at: '2027-01-02T09:30:00',
   secretariat: { id: 7, clave: 7, name: 'S7' }, requester_secretariat: { id: 3, clave: 3, name: 'S3' }, budget_item: { id: 2, clave: 2, name: 'P' } };
-const rowDeletes = (calls) => calls.filter((c) => c[0].endsWith(':batchUpdate') && c[2] && c[2].requests);
+const rowDeletes = (calls) => calls.filter((c) => c[0].endsWith(':batchUpdate') && c[2] && c[2].requests && c[2].requests.some((r) => r.deleteDimension));
+const cell = (c) => c.userEnteredValue && (c.userEnteredValue.stringValue ?? c.userEnteredValue.numberValue);
 const cellWrites = (calls) => calls.filter((c) => c[0].includes('/values:batchUpdate'));
 
 await check('sheet copy: the relation column is «ID» (formerly «PATROCI», which still works: test above); a new requisition writes its id there', async () => {
   const b = deletionBench();
   const snapshot = { ...base, id: '12121212-1212-4121-8121-121212121212', folio: 'REQ-2027-6', state: 'pending', concepts: [] };
   assert.deepEqual(await sheet.writeSnapshot(snapshot, 'gtoken', b.fetchGoogle), { updated: 0, appended: 1, removed: 0 });
-  const add = b.calls.find((c) => c[0].includes(':append'));
-  assert(add[0].includes("'Requisición'!A1"));assert.equal(add[2].values[0][0], snapshot.id);assert.equal(add[2].values[0][1], 'REQ-2027-6');
+  const adds = insertBatches(b.calls);assert.equal(adds.length, 1);
+  // Requisición: la última fila con ID es la 3 (índice 2) → la nueva va justo debajo (índice 3 = fila 4).
+  assert.deepEqual(adds[0][2].requests[0].insertDimension.range, { sheetId: 11, dimension: 'ROWS', startIndex: 3, endIndex: 4 });
+  const v = adds[0][2].requests[1].updateCells.rows[0].values;
+  assert.equal(cell(v[0]), snapshot.id);assert.equal(cell(v[1]), 'REQ-2027-6');
   assert.equal(rowDeletes(b.calls).length, 0, 'nothing is deleted');
 });
 
@@ -302,7 +338,7 @@ await check('sheet copy: deleting a requisition deletes its row and the rows of 
     { deleteDimension: { range: { sheetId: 11, dimension: 'ROWS', startIndex: 2, endIndex: 3 } } },
     { deleteDimension: { range: { sheetId: 22, dimension: 'ROWS', startIndex: 4, endIndex: 5 } } },
     { deleteDimension: { range: { sheetId: 22, dimension: 'ROWS', startIndex: 2, endIndex: 3 } } }]);
-  assert.equal(cellWrites(b.calls).length, 0);assert(!b.calls.some((c) => c[0].includes(':append')));
+  assert.equal(cellWrites(b.calls).length, 0);assert(!b.calls.some((c) => c[0].includes(':append')));assert.equal(insertBatches(b.calls).length, 0);
   // Ya borrada (reintento): no encuentra filas propias y no borra nada más.
   const again = deletionBench({ own: false });
   assert.deepEqual(await sheet.writeSnapshot(snapshot, 'gtoken', again.fetchGoogle), { updated: 0, appended: 0, removed: 0 });
@@ -313,9 +349,13 @@ await check('sheet copy: a recovered requisition (its rows were deleted) is appe
   const b = deletionBench({ own: false });
   const snapshot = { ...base, state: 'approved', concepts: [{ id: CON, status: 'approved', total: 10 }, { id: CON2, status: 'removed', total: 5 }] };
   assert.deepEqual(await sheet.writeSnapshot(snapshot, 'gtoken', b.fetchGoogle), { updated: 0, appended: 2, removed: 0 });
-  const adds = b.calls.filter((c) => c[0].includes(':append'));
-  assert.equal(adds.length, 2);assert.equal(adds[0][2].values[0][0], REQ);
-  assert.deepEqual(adds[1][2].values.map((v) => [v[0], v[1], v[6]]), [[REQ, CON, 'Aprobado']]);
+  const adds = insertBatches(b.calls);
+  assert.equal(adds.length, 1, 'both sheets in one request to Google (all or nothing)');
+  const r = adds[0][2].requests;
+  // Requisición: última fila con ID = índice 2 → índice 3. Gasto: última = índice 4 → índice 5.
+  assert.deepEqual(r.map((x) => x.insertDimension && x.insertDimension.range), [{ sheetId: 11, dimension: 'ROWS', startIndex: 3, endIndex: 4 }, undefined, { sheetId: 22, dimension: 'ROWS', startIndex: 5, endIndex: 6 }, undefined]);
+  assert.equal(cell(r[1].updateCells.rows[0].values[0]), REQ);
+  assert.deepEqual(r[3].updateCells.rows.map((x) => [cell(x.values[0]), cell(x.values[1]), cell(x.values[6])]), [[REQ, CON, 'Aprobado']]);
   assert.equal(rowDeletes(b.calls).length, 0);
 });
 

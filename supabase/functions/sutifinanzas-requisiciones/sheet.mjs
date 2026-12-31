@@ -5,7 +5,11 @@
 //   «Gasto por secretaría»  → fila cuyo «🔒 Row ID Requisición» y «ID Producto» son los UUID de
 //                              la requisición y del concepto.
 // Glide nunca generó UUID en esas columnas, así que una fila de Glide jamás coincide: no se
-// modifica, no se borra y no se agregan columnas. Una fila nueva se agrega al final (INSERT_ROWS).
+// modifica, no se borra y no se agregan columnas. Una fila nueva se inserta justo debajo de la última fila que tiene
+// ID, aunque haya renglones vacíos en medio (orden del dueño, 2026-12-31: con el «agregar al final» de Google, que se
+// detiene en el primer renglón vacío, la primera requisición real cayó en la fila 20 de «Requisición» y no hasta abajo).
+// Insertar el renglón y escribirlo es una sola operación de Google (todo o nada) y nunca escribe sobre un renglón que ya
+// existía.
 // Eliminar (orden del dueño, 2026-12-27): al eliminar una requisición se borran su fila de «Requisición» y las
 // filas de TODOS sus productos en «Gasto por secretaría» (fila completa; columnas y encabezados no se tocan); si se
 // recupera, vuelven a agregarse. Al quitar un concepto autorizado se borra la fila de ese producto.
@@ -113,6 +117,28 @@ export function planSheet(sheet, header, keys, items) {
   return { updates, appends, removes: [...new Set(removes)].sort((a, b) => b - a) };
 }
 
+// Dónde va una fila nueva: índice (0 = fila 1 del libro) del renglón justo debajo de la última fila con valor en la
+// primera columna llave (el ID; en las listas, la clave), sin importar los renglones vacíos de en medio. `removed`: filas
+// que se borran antes en el mismo paso (no cuentan como última y las de abajo suben un lugar por cada una).
+export function appendIndex(header, keys, removed = []) {
+  const gone = new Set(removed);
+  let last = header.row;
+  keys.forEach((k, i) => { if (i > header.row && !gone.has(i) && String(k[0] ?? '').trim() !== '') last = i; });
+  return last + 1 - removed.filter((i) => i < last).length;
+}
+// Una fila para updateCells con el mismo efecto que valueInputOption=RAW: número → número; texto → texto (nunca
+// fórmula); vacío o null → celda vacía.
+export function rowData(row) {
+  return { values: row.map((v) => typeof v === 'number' && Number.isFinite(v) ? { userEnteredValue: { numberValue: v } }
+    : typeof v === 'boolean' ? { userEnteredValue: { boolValue: v } }
+    : v === null || v === undefined || v === '' ? {} : { userEnteredValue: { stringValue: String(v) } }) };
+}
+// Inserta renglones nuevos en `index` (con el formato del renglón de arriba) y los escribe; van en la misma petición.
+export function insertRows(sheetId, index, rows) {
+  return [{ insertDimension: { range: { sheetId, dimension: 'ROWS', startIndex: index, endIndex: index + rows.length }, inheritFromBefore: index > 0 } },
+    { updateCells: { start: { sheetId, rowIndex: index, columnIndex: 0 }, rows: rows.map(rowData), fields: 'userEnteredValue' } }];
+}
+
 export async function googleToken(env, fetcher) {
   const raw = env('SUTIFINANZAS_GOOGLE_SERVICE_ACCOUNT_JSON');
   if (!raw) throw new SheetError('GOOGLE_NOT_CONFIGURED');
@@ -179,11 +205,12 @@ export async function writeSnapshot(snapshot, token, fetcher) {
       cells: expenseCells(snapshot, c), appendable: true, remove: c.status === 'removed',
       match: ([req, id]) => own(req) && UUID.test(id) && id.toLowerCase() === c.id.toLowerCase() })));
   // Orden: primero se actualizan celdas (los índices leídos siguen valiendo), luego se borran filas de abajo hacia
-  // arriba y al final se agregan las nuevas.
+  // arriba y al final se insertan las nuevas debajo de la última fila con ID.
   const updates = [...reqPlan.updates, ...expPlan.updates];
   if (updates.length) await google(fetcher, token, '/values:batchUpdate', { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: updates }) });
+  let ids = null;
   if (reqPlan.removes.length || expPlan.removes.length) {
-    const ids = await sheetIds(fetcher, token);
+    ids = await sheetIds(fetcher, token);
     const requests = [];
     for (const [sheet, plan] of [[REQUISITIONS, reqPlan], [EXPENSES, expPlan]]) if (plan.removes.length) {
       if (!ids.has(sheet)) throw new SheetError('SHEET_NOT_FOUND');
@@ -191,9 +218,16 @@ export async function writeSnapshot(snapshot, token, fetcher) {
     }
     await google(fetcher, token, ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests }) });
   }
-  for (const [sheet, plan, header] of [[REQUISITIONS, reqPlan, reqSheet.header], [EXPENSES, expPlan, expSheet.header]]) if (plan.appends.length)
-    await google(fetcher, token, '/values/' + encodeURIComponent(quote(sheet) + '!A' + (header.row + 1)) + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
-      { method: 'POST', body: JSON.stringify({ values: plan.appends }) });
+  const adds = [[REQUISITIONS, reqPlan, reqSheet], [EXPENSES, expPlan, expSheet]].filter(([, plan]) => plan.appends.length);
+  if (adds.length) {
+    ids = ids || await sheetIds(fetcher, token);
+    const requests = [];
+    for (const [sheet, plan, data] of adds) {
+      if (!ids.has(sheet)) throw new SheetError('SHEET_NOT_FOUND');
+      requests.push(...insertRows(ids.get(sheet), appendIndex(data.header, data.keys, plan.removes), plan.appends));
+    }
+    await google(fetcher, token, ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests }) });
+  }
   return { updated: updates.length, appended: reqPlan.appends.length + expPlan.appends.length, removed: reqPlan.removes.length + expPlan.removes.length };
 }
 
@@ -225,8 +259,10 @@ export async function writeCatalog(payload, token, fetcher) {
   } else if (plan.append) {
     const row = new Array(header.width).fill(null);
     row[header.map.get(spec.clave)] = Number(plan.append.clave);row[header.map.get(spec.name)] = String(plan.append.name);
-    await google(fetcher, token, '/values/' + encodeURIComponent(quote(spec.sheet) + '!A' + (header.row + 1)) + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',
-      { method: 'POST', body: JSON.stringify({ values: [row] }) });
+    // Igual que las requisiciones: debajo de la última fila que tiene clave, aunque haya renglones vacíos en medio.
+    const ids = await sheetIds(fetcher, token);
+    if (!ids.has(spec.sheet)) throw new SheetError('SHEET_NOT_FOUND');
+    await google(fetcher, token, ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: insertRows(ids.get(spec.sheet), appendIndex(header, keys), [row]) }) });
   } else if (plan.remove !== undefined) {
     const meta = await google(fetcher, token, '?fields=' + encodeURIComponent('sheets.properties(sheetId,title)'));
     const found = (meta.sheets || []).find((x) => x.properties && x.properties.title === spec.sheet);

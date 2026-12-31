@@ -1300,6 +1300,40 @@ async function main(){
    await send(SIG2,false);assert.equal(await saved(),s1);
    await send(SIG2,true);assert.notEqual(await saved(),s1);
   });
+  // Nombre completo en el libro (orden del propietario, 2026-12-31). La huella es la de producción ese día.
+  const NC_HASH='8fc1f8828f6fb5ef8e3eea301a6d5ed0';
+  const ncMigration=read('supabase/migrations/20261231000100_sutifinanzas_nombre_completo.sql');
+  const ncRecovery=read('supabase/recovery/20261231000100_sutifinanzas_nombre_completo.sql');
+  await check('nombre completo: the book gets the full name of the ficha in «Nombre» / «CAPTURÓ» (the requisition keeps its stored name; a ficha without full name keeps it too); needs the exact installed snapshot, kept byte for byte as a copy with the same grants; a second run is refused; its recovery restores the exact definition and removes the copy',async()=>{
+   const md5=async(sig='public.sutifinanzas_sheet_snapshot(uuid)')=>(await sys('select md5(pg_get_functiondef($1::regprocedure)) v',[sig]))[0].v;
+   const meta=async()=>(await sys("select proacl::text a,prosecdef s,proconfig::text c from pg_proc where oid='public.sutifinanzas_sheet_snapshot(uuid)'::regprocedure"))[0];
+   const snap=async id=>(await sys('select public.sutifinanzas_sheet_snapshot($1) v',[id]))[0].v;
+   const stored=async id=>(await sys('select requester_name v from sutifinanzas_private.requisitions where id=$1',[id]))[0].v;
+   assert.equal(await md5(),NC_HASH);const before=await meta();
+   const [real]=await sys(`select r.id from sutifinanzas_private.requisitions r join sutifinanzas_private.members m on m.id=r.member_id
+    where m.affiliate_id=$1 and r.status='submitted' and not r.is_test and r.source='native' order by r.submitted_at desc limit 1`,[uid(7)]);
+   assert(real,'a submitted requisition of Persona Siete');
+   // El nombre guardado es el corto del perfil (como la primera requisición real); la ficha tiene el completo.
+   await sys('update sutifinanzas_private.requisitions set requester_name=$2 where id=$1',[real.id,'Siete']);
+   const old=await snap(real.id);assert.equal(old.requester_name,'Siete');
+   await db.exec('reset role');await db.exec(ncMigration);
+   assert.match((await execFails(ncMigration)).message,/SF_NOMBRE_COMPLETO_ALREADY_APPLIED/);
+   assert.equal(await sys("select md5(replace(pg_get_functiondef('sutifinanzas_private.sheet_snapshot_seguimiento(uuid)'::regprocedure),'sutifinanzas_private.sheet_snapshot_seguimiento(','public.sutifinanzas_sheet_snapshot(')) v").then(r=>r[0].v),NC_HASH);
+   assert.notEqual(await md5(),NC_HASH);assert.deepEqual(await meta(),before);
+   for(const r of ['anon','authenticated'])assert.equal((await sys(`select has_function_privilege('${r}','sutifinanzas_private.sheet_snapshot_seguimiento(uuid)','EXECUTE') v`))[0].v,false,r);
+   const now=await snap(real.id);assert.equal(now.requester_name,'Persona Siete');
+   assert.deepEqual({...now,requester_name:null},{...old,requester_name:null},'only the name changes');
+   assert.equal(await stored(real.id),'Siete','the requisition keeps its stored name');
+   await sys(`update public.affiliates set full_name='   ' where id='${uid(7)}'`);assert.equal((await snap(real.id)).requester_name,'Siete','no full name → the usual one');
+   await sys(`update public.affiliates set full_name='Persona Siete' where id='${uid(7)}'`);
+   const [test]=await sys("select id from sutifinanzas_private.requisitions where is_test limit 1");if(test)assert.equal(await snap(test.id),null,'test requisitions still never go to the book');
+   await db.exec('reset role');await db.exec(ncRecovery);
+   assert.match((await execFails(ncRecovery)).message,/SF_NOMBRE_COMPLETO_NOT_APPLIED/);
+   assert.equal(await md5(),NC_HASH);assert.deepEqual(await meta(),before);
+   assert.equal((await sys("select to_regprocedure('sutifinanzas_private.sheet_snapshot_seguimiento(uuid)') is null v"))[0].v,true);
+   assert.equal((await snap(real.id)).requester_name,'Siete');
+   await sys('update sutifinanzas_private.requisitions set requester_name=$2 where id=$1',[real.id,'Persona Siete']);
+  });
   await check('ver como recovery (before the stage 6 recovery): the 7 functions return to their exact definitions (same grants and options); the copies and helpers go; the tables and their data stay; nobody gets the block any more; a second run is refused',async()=>{
    const counts=async()=>(await sys(`select (select count(*) from sutifinanzas_private.view_as_actions)::int a,(select count(*) from sutifinanzas_private.owner_tests)::int t,
     (select count(*) from sutifinanzas_private.view_as_settings where owner_email is not null)::int s`))[0];

@@ -1,5 +1,27 @@
 # Bitácora de agentes
 
+## H-SUTIFINANZAS-FOLIO-NOMBRE-001 — 2026-12-31 — PUBLISHED (función v4; sin versión nueva de la app)
+
+Dos hallazgos del propietario con la primera requisición real (ADR-136), con sus órdenes del mismo día:
+- **Folio**: salió `REQ-2026-1` porque el contador sólo cuenta las requisiciones de SutiApp (las de Glide no se
+  migraron). Pasó a `REQ-2026-747` (número 747), número elegido por el propietario sabiendo que la última fila de
+  Glide del libro también dice REQ-2026-747; el contador de 2026 queda en 747 y el historial tiene el evento
+  `FOLIO_CHANGED`. Desde el 1 de enero empieza en REQ-2027-1 (regla del 2026-12-27; ya nadie captura en Glide).
+- **Libro**: la copia sí se hizo, pero en la fila 20 de «Requisición» y no hasta abajo: el «agregar al final» de
+  Google (`values.append`) se detiene en el primer renglón vacío y la hoja tiene renglones vacíos entre filas de
+  Glide. Ahora la función inserta el renglón justo debajo de la última fila que tiene ID y lo escribe en la misma
+  petición (`insertDimension` + `updateCells`; un texto nunca se vuelve fórmula), en las dos hojas y en las listas
+  de secretarías y claves. La fila de esa requisición se movió al final de «Requisición» (sólo esa fila).
+- **Nombre**: «Nombre» y «CAPTURÓ» llevan el nombre completo de la ficha (antes, el corto del perfil). Sólo
+  cambia lo que se copia al libro.
+Base: migración `20261231000100_sutifinanzas_nombre_completo` (foto del libro copiada byte a byte y envuelta),
+guion `scripts/release-sutifinanzas-folio-nombre.js`. Función `sutifinanzas-requisiciones` v3 → v4.
+Pruebas: base local 61/61 y función 14/14 PASS; hoja de prueba propia en Google (datos inventados) que reproduce
+el error y comprueba el arreglo; en producción, preflight y ensayo revertido PASS (35 tablas, 0 filas cambiadas).
+Publicado: `edge-update` y `edge-verify` PASS; `apply` PASS (0 filas de otras tablas cambiadas), copia al libro
+`done` al primer intento; `verify` PASS; en el libro, «Requisición» fila 748 y «Gasto por secretaría» filas
+1627–1628 con REQ-2026-747 y el nombre completo. [Auditoría](audits/H-SUTIFINANZAS-FOLIO-NOMBRE.md).
+
 ## H-SUTIFINANZAS-REDISENO-011 — 2026-12-29 — PUBLISHED (v2026122904)
 
 Arreglo de pantalla en Requisiciones, por pedido del propietario (encontrado al preparar los manuales). Dentro de

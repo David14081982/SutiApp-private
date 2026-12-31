@@ -631,7 +631,9 @@ Classify the obligation program before resolving a loan fund. Never blanket-igno
   función de servidor después de que la base autoriza (subida a una ruta única por archivo; lectura de
   300 s); la clave de servicio sólo vive ahí.
 - **INV-260:** el folio es `REQ-AAAA-N` (o `PRUEBA-AAAA-N` con el módulo apagado), asignado al enviar
-  con un contador por año; nunca se reutiliza ni se reescribe.
+  con un contador por año; nunca se reutiliza ni se reescribe, salvo por orden expresa del propietario
+  y con el evento `FOLIO_CHANGED` en el historial (2026-12-31: la primera requisición real pasó de REQ-2026-1 a
+  REQ-2026-747, ADR-136).
 - **INV-261:** firmas, historial y decisiones son inmutables; algo autorizado sólo cambia por una
   petición con motivo decidida por quien tenga el permiso, y queda en el historial.
 - **INV-262:** Finanzas sólo lista, cuenta y revisa comprobantes de conceptos autorizados.
@@ -683,3 +685,8 @@ Classify the obligation program before resolving a loan fund. Never blanket-igno
   se anota en `view_as_actions` (de prueba o real).
 - **INV-277:** en Requisiciones, la primera firma de una persona siempre se guarda; con firma guardada, sólo se
   reemplaza si se pide.
+- **INV-278 (ADR-136):** la copia al libro agrega una fila insertando un renglón justo debajo de la última fila
+  que tiene ID (o clave, en las listas), aunque haya renglones vacíos en medio, y lo escribe en la misma petición;
+  nunca usa el «agregar al final» de Google ni escribe sobre un renglón que ya existía.
+- **INV-279 (ADR-136):** en el libro, «Nombre» y «CAPTURÓ» llevan el nombre completo de la ficha de quien hizo la
+  requisición (si la ficha no lo tiene, el nombre guardado); la requisición conserva su nombre guardado.

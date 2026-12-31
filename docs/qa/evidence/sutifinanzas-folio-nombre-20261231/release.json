@@ -1,0 +1,135 @@
+{
+  "preflight": {
+    "status": "PASS",
+    "state": {
+      "recorded": 0,
+      "copy_present": false,
+      "snapshot_is_baseline": true,
+      "copy_exact": null,
+      "old_folio": 1,
+      "new_folio": 0,
+      "new_folio_taken": 0,
+      "counter": 1,
+      "folio_events": 0,
+      "outbox_open": 0,
+      "folio_jobs": 0,
+      "sheet_sync_enabled": true
+    },
+    "files": {
+      "20261231000100.sql": "61cbcf87be6e830b701d4965dc9f201c7231c722ba38aa380c447bbf76466b36",
+      "20261231000100.recovery.sql": "58ae5506ccc14de4627b17d81b6afd67fead427adf9b07ea0720efbb54a6729d"
+    },
+    "at": "2026-12-31T23:29:08.994Z"
+  },
+  "rehearsal": {
+    "status": "PASS",
+    "state": {
+      "recorded": 1,
+      "copy_present": true,
+      "snapshot_is_baseline": false,
+      "copy_exact": true,
+      "old_folio": 0,
+      "new_folio": 1,
+      "new_folio_taken": 0,
+      "counter": 747,
+      "folio_events": 1,
+      "outbox_open": 1,
+      "folio_jobs": 1,
+      "sheet_sync_enabled": true
+    },
+    "snapshot": {
+      "snapshot_new_folio": true,
+      "snapshot_new_number": true,
+      "snapshot_full_name": true,
+      "snapshot_name_differs_from_stored": true,
+      "snapshot_concepts": 2
+    },
+    "other_tables_compared": 35,
+    "other_rows_changed": 0,
+    "after_rollback": {
+      "recorded": 0,
+      "copy_present": false,
+      "snapshot_is_baseline": true,
+      "copy_exact": null,
+      "old_folio": 1,
+      "new_folio": 0,
+      "new_folio_taken": 0,
+      "counter": 1,
+      "folio_events": 0,
+      "outbox_open": 0,
+      "folio_jobs": 0,
+      "sheet_sync_enabled": true
+    },
+    "files": {
+      "20261231000100.sql": "61cbcf87be6e830b701d4965dc9f201c7231c722ba38aa380c447bbf76466b36",
+      "20261231000100.recovery.sql": "58ae5506ccc14de4627b17d81b6afd67fead427adf9b07ea0720efbb54a6729d"
+    },
+    "at": "2026-12-31T23:29:21.828Z"
+  },
+  "apply": {
+    "status": "PASS",
+    "state": {
+      "recorded": 1,
+      "copy_present": true,
+      "snapshot_is_baseline": false,
+      "copy_exact": true,
+      "old_folio": 0,
+      "new_folio": 1,
+      "new_folio_taken": 0,
+      "counter": 747,
+      "folio_events": 1,
+      "outbox_open": 1,
+      "folio_jobs": 1,
+      "sheet_sync_enabled": true
+    },
+    "snapshot": {
+      "snapshot_new_folio": true,
+      "snapshot_new_number": true,
+      "snapshot_full_name": true,
+      "snapshot_name_differs_from_stored": true,
+      "snapshot_concepts": 2
+    },
+    "other_tables_compared": 35,
+    "other_rows_changed": 0,
+    "book_copy": {
+      "status": "done",
+      "attempts": 1,
+      "last_error": null
+    },
+    "files": {
+      "20261231000100.sql": "61cbcf87be6e830b701d4965dc9f201c7231c722ba38aa380c447bbf76466b36",
+      "20261231000100.recovery.sql": "58ae5506ccc14de4627b17d81b6afd67fead427adf9b07ea0720efbb54a6729d"
+    },
+    "at": "2026-12-31T23:30:18.585Z"
+  },
+  "verify": {
+    "status": "PASS",
+    "state": {
+      "recorded": 1,
+      "copy_present": true,
+      "snapshot_is_baseline": false,
+      "copy_exact": true,
+      "old_folio": 0,
+      "new_folio": 1,
+      "new_folio_taken": 0,
+      "counter": 747,
+      "folio_events": 1,
+      "outbox_open": 0,
+      "folio_jobs": 1,
+      "sheet_sync_enabled": true
+    },
+    "snapshot": {
+      "snapshot_new_folio": true,
+      "snapshot_new_number": true,
+      "snapshot_full_name": true,
+      "snapshot_name_differs_from_stored": true,
+      "snapshot_concepts": 2
+    },
+    "book_copy": {
+      "status": "done",
+      "attempts": 1,
+      "last_error": null
+    },
+    "at": "2026-12-31T23:30:33.799Z"
+  }
+}
